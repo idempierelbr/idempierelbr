@@ -151,8 +151,9 @@ Layout **NF-e 4.00**, modelos **55** (NF-e) e **65** (NFC-e).
   **Manifestação do Destinatário**, cada um com seu lote de envio.
 - **Inutilizar Numeração de NF-e** — e a janela **Numeração Inutilizada** com o
   protocolo.
-- **DANFE** — impressão em retrato A4, DANFE simplificado, **DANFE NFC-e** (com
-  QR Code e CSC) e DANFE NFC-e por mensagem eletrônica.
+- **DANFE** — impressão em retrato A4 no leiaute da NT 2026.010 (IBS, CBS e IS),
+  DANFE simplificado, **DANFE NFC-e** (com QR Code e CSC) e DANFE NFC-e por
+  mensagem eletrônica.
 - **Exportar XMLs de NF-e** — extração dos XMLs autorizados por período.
 - **Vincular / Desvincular Nota Fiscal** — liga a Nota Fiscal aos documentos do
   ERP quando o vínculo precisa ser refeito.
