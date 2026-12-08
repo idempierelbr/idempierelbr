@@ -223,6 +223,33 @@
 	<field name="detCount" class="java.lang.String">
 		<fieldDescription><![CDATA[count(//det)]]></fieldDescription>
 	</field>
+	<field name="totVCBS" class="java.lang.String">
+		<fieldDescription><![CDATA[/nfeProc/NFe/infNFe/total/IBSCBSTot/gCBS/vCBS]]></fieldDescription>
+	</field>
+	<field name="totVIBSUF" class="java.lang.String">
+		<fieldDescription><![CDATA[/nfeProc/NFe/infNFe/total/IBSCBSTot/gIBS/gIBSUF/vIBSUF]]></fieldDescription>
+	</field>
+	<field name="totVIBSMun" class="java.lang.String">
+		<fieldDescription><![CDATA[/nfeProc/NFe/infNFe/total/IBSCBSTot/gIBS/gIBSMun/vIBSMun]]></fieldDescription>
+	</field>
+	<field name="totVIS" class="java.lang.String">
+		<fieldDescription><![CDATA[/nfeProc/NFe/infNFe/total/ISTot/vIS]]></fieldDescription>
+	</field>
+	<field name="totVIBSMono" class="java.lang.String">
+		<fieldDescription><![CDATA[/nfeProc/NFe/infNFe/total/IBSCBSTot/gMono/vIBSMono]]></fieldDescription>
+	</field>
+	<field name="totVCBSMono" class="java.lang.String">
+		<fieldDescription><![CDATA[/nfeProc/NFe/infNFe/total/IBSCBSTot/gMono/vCBSMono]]></fieldDescription>
+	</field>
+	<field name="totVIBSMonoReten" class="java.lang.String">
+		<fieldDescription><![CDATA[/nfeProc/NFe/infNFe/total/IBSCBSTot/gMono/vIBSMonoReten]]></fieldDescription>
+	</field>
+	<field name="totVCBSMonoReten" class="java.lang.String">
+		<fieldDescription><![CDATA[/nfeProc/NFe/infNFe/total/IBSCBSTot/gMono/vCBSMonoReten]]></fieldDescription>
+	</field>
+	<variable name="fmtValor" class="java.text.DecimalFormat" calculation="System">
+		<initialValueExpression><![CDATA[new java.text.DecimalFormat("#,##0.00", new java.text.DecimalFormatSymbols(new java.util.Locale("pt", "BR")))]]></initialValueExpression>
+	</variable>
 	<group name="group">
 		<groupExpression><![CDATA[$F{nNF}]]></groupExpression>
 		<groupHeader>
@@ -443,6 +470,69 @@ $F{xPag} != null ? $F{xPag} :
 						</jr:listContents>
 					</jr:list>
 				</componentElement>
+			</band>
+			<!-- Tributos totais da operação, depois das formas de pagamento (Manual de Padrões do DANFE NFC-e, versão 6.1, item 3.1.3).
+			     Só os grupos informados no XML; os valores já estão no valor a pagar e não se somam a ele. -->
+			<band height="69">
+				<printWhenExpression><![CDATA[$F{totVCBS} != null || $F{totVIBSUF} != null || $F{totVIBSMun} != null || $F{totVIS} != null || $F{totVIBSMono} != null]]></printWhenExpression>
+				<line>
+					<reportElement x="0" y="1" width="226" height="1" uuid="2d4b4cc9-591f-45b7-984b-d2c50435f0a8"/>
+					<graphicElement>
+						<pen lineStyle="Dotted"/>
+					</graphicElement>
+				</line>
+				<staticText>
+					<reportElement x="0" y="4" width="226" height="10" uuid="b389acb2-ddfc-4291-8864-17845efb2f6a"/>
+					<textElement textAlignment="Center" verticalAlignment="Middle">
+						<font fontName="Liberation Sans" size="8" isBold="true"/>
+					</textElement>
+					<text><![CDATA[TRIBUTOS MERAMENTE INFORMATIVOS]]></text>
+				</staticText>
+				<staticText>
+					<reportElement x="0" y="14" width="226" height="9" uuid="b43272b9-91b6-4205-bd65-d49ebd44b7ed"/>
+					<textElement textAlignment="Center" verticalAlignment="Middle">
+						<font fontName="Liberation Sans" size="7"/>
+					</textElement>
+					<text><![CDATA[(Já incluídos no valor a pagar)]]></text>
+				</staticText>
+				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+					<reportElement x="0" y="23" width="226" height="10" isRemoveLineWhenBlank="true" uuid="b9fc85ca-03d1-4c52-9ae4-22392e14355a"/>
+					<textElement textAlignment="Center" verticalAlignment="Middle">
+						<font fontName="Liberation Sans" size="7"/>
+					</textElement>
+					<textFieldExpression><![CDATA[(($F{totVCBS} != null ? " | CBS R$ " + $V{fmtValor}.format(new java.math.BigDecimal($F{totVCBS})) : "")
+	+ ($F{totVIBSUF} != null ? " | IBS UF R$ " + $V{fmtValor}.format(new java.math.BigDecimal($F{totVIBSUF})) : "")
+	+ ($F{totVIBSMun} != null ? " | IBS Mun R$ " + $V{fmtValor}.format(new java.math.BigDecimal($F{totVIBSMun})) : "")
+	+ ($F{totVIS} != null ? " | IS R$ " + $V{fmtValor}.format(new java.math.BigDecimal($F{totVIS})) : "")).replaceFirst("^ \\| ", "")]]></textFieldExpression>
+				</textField>
+				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+					<reportElement positionType="Float" x="0" y="33" width="226" height="10" isRemoveLineWhenBlank="true" uuid="0b83794a-7780-45d7-bda6-aa3517ae044e">
+						<printWhenExpression><![CDATA[$F{totVIBSMono} != null]]></printWhenExpression>
+					</reportElement>
+					<textElement textAlignment="Center" verticalAlignment="Middle">
+						<font fontName="Liberation Sans" size="7"/>
+					</textElement>
+					<textFieldExpression><![CDATA["CBS Monof. R$ " + $V{fmtValor}.format(new java.math.BigDecimal($F{totVCBSMono}))
+	+ " | IBS Monof. R$ " + $V{fmtValor}.format(new java.math.BigDecimal($F{totVIBSMono}))]]></textFieldExpression>
+				</textField>
+				<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+					<reportElement positionType="Float" x="0" y="43" width="226" height="10" isRemoveLineWhenBlank="true" uuid="ab8be85a-b4f2-4902-8c57-486a15d2963b">
+						<printWhenExpression><![CDATA[$F{totVIBSMonoReten} != null
+	&& new java.math.BigDecimal($F{totVIBSMonoReten}).add(new java.math.BigDecimal($F{totVCBSMonoReten})).signum() != 0]]></printWhenExpression>
+					</reportElement>
+					<textElement textAlignment="Center" verticalAlignment="Middle">
+						<font fontName="Liberation Sans" size="7"/>
+					</textElement>
+					<textFieldExpression><![CDATA["CBS Monof. Ret. R$ " + $V{fmtValor}.format(new java.math.BigDecimal($F{totVCBSMonoReten}))
+	+ " | IBS Monof. Ret. R$ " + $V{fmtValor}.format(new java.math.BigDecimal($F{totVIBSMonoReten}))]]></textFieldExpression>
+				</textField>
+				<staticText>
+					<reportElement positionType="Float" x="0" y="54" width="226" height="15" uuid="a1fbfc6d-3b0f-4b02-bc96-9242a23de323"/>
+					<textElement textAlignment="Center" verticalAlignment="Middle">
+						<font fontName="Liberation Sans" size="6"/>
+					</textElement>
+					<text><![CDATA[Valores exibidos apenas para transparência tributária. Não alteram o valor total da NFC-e nem o valor a pagar.]]></text>
+				</staticText>
 			</band>
 			<band height="23">
 				<printWhenExpression><![CDATA[$F{informacoesComplementares2}!=null]]></printWhenExpression>
