@@ -94,10 +94,13 @@
 	</subDataset>
 	<subDataset name="pagamentos" uuid="1578a218-3fb7-4aef-ae21-4e6142002704">
 		<queryString language="xPath">
-			<![CDATA[//pag]]>
+			<![CDATA[//pag/detPag]]>
 		</queryString>
 		<field name="tPag" class="java.lang.String">
 			<fieldDescription><![CDATA[tPag]]></fieldDescription>
+		</field>
+		<field name="xPag" class="java.lang.String">
+			<fieldDescription><![CDATA[xPag]]></fieldDescription>
 		</field>
 		<field name="vPag" class="java.lang.String">
 			<fieldDescription><![CDATA[vPag]]></fieldDescription>
@@ -174,6 +177,18 @@
 	</field>
 	<field name="valorTotalNota" class="java.lang.String">
 		<fieldDescription><![CDATA[/nfeProc/NFe/infNFe/total/ICMSTot/vNF]]></fieldDescription>
+	</field>
+	<field name="totVDesc" class="java.lang.String">
+		<fieldDescription><![CDATA[/nfeProc/NFe/infNFe/total/ICMSTot/vDesc]]></fieldDescription>
+	</field>
+	<field name="totVFrete" class="java.lang.String">
+		<fieldDescription><![CDATA[/nfeProc/NFe/infNFe/total/ICMSTot/vFrete]]></fieldDescription>
+	</field>
+	<field name="totVSeg" class="java.lang.String">
+		<fieldDescription><![CDATA[/nfeProc/NFe/infNFe/total/ICMSTot/vSeg]]></fieldDescription>
+	</field>
+	<field name="totVOutro" class="java.lang.String">
+		<fieldDescription><![CDATA[/nfeProc/NFe/infNFe/total/ICMSTot/vOutro]]></fieldDescription>
 	</field>
 	<field name="nProt" class="java.lang.String">
 		<fieldDescription><![CDATA[/nfeProc/protNFe/infProt/nProt]]></fieldDescription>
@@ -280,7 +295,7 @@
 					</jr:list>
 				</componentElement>
 			</band>
-			<band height="64">
+			<band height="103">
 				<staticText>
 					<reportElement x="0" y="10" width="100" height="13" uuid="5ef84e79-5441-4a36-8f1e-f2fae381befa"/>
 					<textElement verticalAlignment="Middle">
@@ -297,8 +312,59 @@
 					</textElement>
 					<textFieldExpression><![CDATA[new Double($F{valorTotalProduto})]]></textFieldExpression>
 				</textField>
+				<!-- Desconto, acréscimos e valor a pagar (Manual de Padrões do DANFE NFC-e, item 3.1.3): as duas primeiras linhas só quando houver valor. -->
 				<staticText>
-					<reportElement x="0" y="36" width="100" height="13" uuid="014b39f2-cd87-4056-a522-3cc4e3b0eaf6"/>
+					<reportElement x="0" y="36" width="100" height="13" isRemoveLineWhenBlank="true" uuid="b0e0ee5c-8cb4-4a38-abeb-f431e8804e46">
+						<printWhenExpression><![CDATA[new java.math.BigDecimal($F{totVDesc}).signum() != 0]]></printWhenExpression>
+					</reportElement>
+					<textElement verticalAlignment="Middle">
+						<font fontName="Liberation Sans" size="8"/>
+					</textElement>
+					<text><![CDATA[Desconto R$]]></text>
+				</staticText>
+				<textField pattern="#,##0.00" isBlankWhenNull="true">
+					<reportElement x="135" y="36" width="88" height="13" isRemoveLineWhenBlank="true" uuid="fc0213e2-a5ed-44e2-a280-66cf4c35d373">
+						<printWhenExpression><![CDATA[new java.math.BigDecimal($F{totVDesc}).signum() != 0]]></printWhenExpression>
+					</reportElement>
+					<textElement textAlignment="Right" verticalAlignment="Middle">
+						<font fontName="Liberation Sans" size="8"/>
+					</textElement>
+					<textFieldExpression class="java.math.BigDecimal"><![CDATA[new java.math.BigDecimal($F{totVDesc}).negate()]]></textFieldExpression>
+				</textField>
+				<staticText>
+					<reportElement positionType="Float" x="0" y="49" width="100" height="13" isRemoveLineWhenBlank="true" uuid="fcd2ddb2-012b-4ef6-acdc-a669ec7ec51c">
+						<printWhenExpression><![CDATA[new java.math.BigDecimal($F{totVFrete}).add(new java.math.BigDecimal($F{totVSeg})).add(new java.math.BigDecimal($F{totVOutro})).signum() != 0]]></printWhenExpression>
+					</reportElement>
+					<textElement verticalAlignment="Middle">
+						<font fontName="Liberation Sans" size="8"/>
+					</textElement>
+					<text><![CDATA[Acréscimos R$]]></text>
+				</staticText>
+				<textField pattern="#,##0.00" isBlankWhenNull="true">
+					<reportElement positionType="Float" x="135" y="49" width="88" height="13" isRemoveLineWhenBlank="true" uuid="e587cfe6-2188-495d-8197-3fff7619a0d8">
+						<printWhenExpression><![CDATA[new java.math.BigDecimal($F{totVFrete}).add(new java.math.BigDecimal($F{totVSeg})).add(new java.math.BigDecimal($F{totVOutro})).signum() != 0]]></printWhenExpression>
+					</reportElement>
+					<textElement textAlignment="Right" verticalAlignment="Middle">
+						<font fontName="Liberation Sans" size="8"/>
+					</textElement>
+					<textFieldExpression class="java.math.BigDecimal"><![CDATA[new java.math.BigDecimal($F{totVFrete}).add(new java.math.BigDecimal($F{totVSeg})).add(new java.math.BigDecimal($F{totVOutro}))]]></textFieldExpression>
+				</textField>
+				<staticText>
+					<reportElement positionType="Float" x="0" y="62" width="100" height="13" uuid="e633800b-e568-4433-a4da-08e4563daead"/>
+					<textElement verticalAlignment="Middle">
+						<font fontName="Liberation Sans" size="9" isBold="true"/>
+					</textElement>
+					<text><![CDATA[Valor a Pagar R$]]></text>
+				</staticText>
+				<textField pattern="#,##0.00" isBlankWhenNull="true">
+					<reportElement positionType="Float" x="135" y="62" width="88" height="13" uuid="bcf049fc-de72-44fc-9525-d87dda1c4bb0"/>
+					<textElement textAlignment="Right" verticalAlignment="Middle">
+						<font fontName="Liberation Sans" size="9" isBold="true"/>
+					</textElement>
+					<textFieldExpression class="java.math.BigDecimal"><![CDATA[new java.math.BigDecimal($F{valorTotalNota})]]></textFieldExpression>
+				</textField>
+				<staticText>
+					<reportElement positionType="Float" x="0" y="75" width="100" height="13" uuid="014b39f2-cd87-4056-a522-3cc4e3b0eaf6"/>
 					<textElement verticalAlignment="Middle">
 						<font fontName="Liberation Sans" size="8" isBold="true"/>
 					</textElement>
@@ -312,7 +378,7 @@
 					<text><![CDATA[Valor Total]]></text>
 				</staticText>
 				<staticText>
-					<reportElement x="135" y="36" width="88" height="13" uuid="dd5efe40-01b1-4ede-baf8-3e4803566b39">
+					<reportElement positionType="Float" x="135" y="75" width="88" height="13" uuid="dd5efe40-01b1-4ede-baf8-3e4803566b39">
 						<property name="com.jaspersoft.studio.unit.x" value="px"/>
 					</reportElement>
 					<textElement textAlignment="Right" verticalAlignment="Middle">
@@ -331,18 +397,18 @@
 					<textFieldExpression><![CDATA[new Double($F{detCount})]]></textFieldExpression>
 				</textField>
 				<componentElement>
-					<reportElement x="0" y="49" width="226" height="13" uuid="23e246f5-7bfa-4d79-bd8e-c5cce9750c45"/>
+					<reportElement positionType="Float" x="0" y="88" width="226" height="13" uuid="23e246f5-7bfa-4d79-bd8e-c5cce9750c45"/>
 					<jr:list xmlns:jr="http://jasperreports.sourceforge.net/jasperreports/components" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports/components http://jasperreports.sourceforge.net/xsd/components.xsd" printOrder="Vertical">
 						<datasetRun subDataset="pagamentos" uuid="dd1d55d7-168f-472b-8bab-097ba14c8566">
-							<dataSourceExpression><![CDATA[((net.sf.jasperreports.engine.data.JRXmlDataSource)$P{REPORT_DATA_SOURCE}).subDataSource("//pag")]]></dataSourceExpression>
+							<dataSourceExpression><![CDATA[((net.sf.jasperreports.engine.data.JRXmlDataSource)$P{REPORT_DATA_SOURCE}).subDataSource("//pag/detPag")]]></dataSourceExpression>
 						</datasetRun>
 						<jr:listContents height="13" width="226">
-							<textField pattern="#,##0.00">
+							<textField pattern="#,##0.00" isBlankWhenNull="true">
 								<reportElement positionType="FixRelativeToBottom" x="158" y="0" width="65" height="13" uuid="94c651e6-8236-473a-aaf8-d585ebb1a66b"/>
 								<textElement textAlignment="Right" verticalAlignment="Middle">
 									<font fontName="Liberation Sans" size="8"/>
 								</textElement>
-								<textFieldExpression><![CDATA[new Double($F{vPag})]]></textFieldExpression>
+								<textFieldExpression class="java.math.BigDecimal"><![CDATA[$F{vPag} == null ? null : new java.math.BigDecimal($F{vPag})]]></textFieldExpression>
 							</textField>
 							<textField isStretchWithOverflow="true" pattern="">
 								<reportElement x="0" y="0" width="158" height="13" uuid="8525d390-6d68-47d3-8ae6-b4c405f6fc52"/>
@@ -353,11 +419,25 @@
 $F{tPag}.equals("02")?"Cheque":
 $F{tPag}.equals("03")?"Cartão de Crédito":
 $F{tPag}.equals("04")?"Cartão de Débito":
-$F{tPag}.equals("05")?"Crédito Loja":
+$F{tPag}.equals("05")?"Cartão da Loja / Crediário":
 $F{tPag}.equals("10")?"Vale Alimentação":
 $F{tPag}.equals("11")?"Vale Refeição":
 $F{tPag}.equals("12")?"Vale Presente":
 $F{tPag}.equals("13")?"Vale Combustível":
+$F{tPag}.equals("14")?"Duplicata Mercantil":
+$F{tPag}.equals("15")?"Boleto Bancário":
+$F{tPag}.equals("16")?"Depósito Bancário":
+$F{tPag}.equals("17")?"PIX Dinâmico":
+$F{tPag}.equals("18")?"Transferência / Carteira Digital":
+$F{tPag}.equals("19")?"Fidelidade / Cashback":
+$F{tPag}.equals("20")?"PIX Estático":
+$F{tPag}.equals("21")?"Crédito em Loja":
+$F{tPag}.equals("22")?"Pagamento Eletrônico não Informado":
+$F{tPag}.equals("23")?"PIX Automático":
+$F{tPag}.equals("24")?"TEF (Book Transfer)":
+$F{tPag}.equals("90")?"Sem Pagamento":
+$F{tPag}.equals("91")?"Pagamento Posterior":
+$F{xPag} != null ? $F{xPag} :
 "Outros"]]></textFieldExpression>
 							</textField>
 						</jr:listContents>
@@ -387,7 +467,7 @@ $F{tPag}.equals("13")?"Vale Combustível":
 					<text><![CDATA[Informações de interesse do contribuinte:]]></text>
 				</staticText>
 				<line>
-					<reportElement positionType="FixRelativeToBottom" x="0" y="0" width="226" height="1" uuid="d2d9f836-8df5-486b-8983-fa702be74dbf">
+					<reportElement x="0" y="0" width="226" height="1" uuid="d2d9f836-8df5-486b-8983-fa702be74dbf">
 						<property name="local_mesure_unity" value="pixel"/>
 						<property name="com.jaspersoft.studio.unit.y" value="px"/>
 						<property name="local_mesure_unitx" value="pixel"/>
@@ -483,7 +563,7 @@ $F{chaveAcesso}.substring(43,47)]]></textFieldExpression>
 					<textFieldExpression><![CDATA[$F{destinatarioRazaoSocial}]]></textFieldExpression>
 				</textField>
 				<line>
-					<reportElement positionType="FixRelativeToBottom" x="0" y="1" width="225" height="1" uuid="8ebff3e9-af42-4928-8c75-b382db6da654">
+					<reportElement x="0" y="1" width="225" height="1" uuid="8ebff3e9-af42-4928-8c75-b382db6da654">
 						<property name="local_mesure_unitx" value="pixel"/>
 						<property name="com.jaspersoft.studio.unit.x" value="px"/>
 						<property name="local_mesure_unity" value="pixel"/>
