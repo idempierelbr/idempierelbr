@@ -151,8 +151,9 @@ Layout **NF-e 4.00**, modelos **55** (NF-e) e **65** (NFC-e).
   **Manifestação do Destinatário**, cada um com seu lote de envio.
 - **Inutilizar Numeração de NF-e** — e a janela **Numeração Inutilizada** com o
   protocolo.
-- **DANFE** — impressão em retrato A4, DANFE simplificado, **DANFE NFC-e** (com
-  QR Code e CSC) e DANFE NFC-e por mensagem eletrônica.
+- **DANFE** — impressão em retrato A4 no leiaute da NT 2026.010 (IBS, CBS e IS),
+  DANFE simplificado, **DANFE NFC-e** (com QR Code e CSC e os totais de IBS, CBS
+  e IS do Manual do DANFE NFC-e 6.1) e DANFE NFC-e por mensagem eletrônica.
 - **Exportar XMLs de NF-e** — extração dos XMLs autorizados por período.
 - **Vincular / Desvincular Nota Fiscal** — liga a Nota Fiscal aos documentos do
   ERP quando o vínculo precisa ser refeito.
@@ -199,11 +200,22 @@ conciliar produtos e virar documento no ERP.
 
 ### Reforma tributária — IBS, CBS e IS
 
-O LBR acompanha a **NT 2025.002** (grupos IBS/CBS/IS no layout da NF-e):
+O LBR acompanha a **NT 2025.002** (grupos IBS/CBS/IS no layout da NF-e), com os
+schemas do pacote de liberação **PL_010h v1.03** do Portal da NF-e:
 
 - **Tributos por item** — IBS (UF e município), CBS e IS, com CST e Classificação
   Tributária próprias (**CST e Classificação Tributária de IBS/CBS** e
   **… de IS**), incluindo os grupos de totalização do XML.
+- **Cálculo do IBS/CBS igual ao da Calculadora RTC da Receita** — base unificada
+  (sem ICMS, DIFAL, PIS e COFINS, com a vigência de cada um), alíquota, redução e
+  diferimento das tabelas oficiais carregadas por migração e arredondamento da
+  Receita. Na Definição de Impostos informam-se só a CST e a cClassTrib; alíquota
+  própria de UF, município ou cClassTrib vai na janela **Alíquota de IBS/CBS**. O
+  NCM é conferido contra a lista de NCM aplicáveis à cClassTrib.
+- **Tributação regular** (grupo `gTribRegular`) — na suspensão (CST 550) e nas
+  operações originadas fora da ZFM/ALC (200022 e 200024), o IBS/CBS sai zerado e
+  o XML informa como a operação seria tributada sem a condição, a partir da CST e
+  da cClassTrib regulares informadas na Definição de Impostos.
 - **NF-e de Débito e de Crédito** (`finNFe` 5 e 6) — os 13 tipos da NT, com as
   regras de referência, direção e tributos admitidos de cada um; o processo
   **Generate Debit/Credit NF-e** monta a nota como réplica proporcional do
@@ -442,7 +454,8 @@ Os testes ficam em `org.idempierelbr.test`:
 
 - **Testes unitários** (`*Test.java`) — lógica pura, sem banco: parser de XML,
   regras da NT 2025.002, ordem de elementos do XML, filtros de DF-e, utilitários
-  de NF-e. Rodam no `mvn verify` (Tycho, JUnit 5).
+  de NF-e. Rodam com `mvn verify -Ptestes` (Tycho, JUnit 5). O `mvn verify`
+  sozinho só compila o bundle de testes.
 - **Testes de integração** (`*IT.java`) — precisam do `Adempiere.startup` e de
   banco/rede: certificado digital, web services da SEFAZ. Rodam como
   **JUnit Plug-in Test** no Eclipse.
@@ -468,7 +481,7 @@ provedores de NFS-e, testes.
 - Mudanças de dicionário (tabelas, colunas, janelas, processos) são feitas pelo
   **Application Dictionary** e precisam vir descritas na PR, para que possam ser
   reproduzidas. É necessário também utilizar o servidor de ID centralizado.
-- Rode `mvn verify` antes de abrir a PR.
+- Rode `mvn verify -Ptestes` antes de abrir a PR.
 
 Problemas e dúvidas: [issues](https://github.com/idempierelbr/idempierelbr/issues).
 

@@ -6,10 +6,13 @@ import java.sql.ResultSet;
 import java.sql.Timestamp;
 import java.util.Calendar;
 import java.util.GregorianCalendar;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 
 import org.adempiere.model.POWrapper;
+import org.compiere.model.I_M_InOut;
 import org.compiere.model.MBPartner;
 import org.compiere.model.MBPartnerLocation;
 import org.compiere.model.MInvoiceLine;
@@ -22,6 +25,7 @@ import org.compiere.model.MTax;
 import org.compiere.model.PO;
 import org.compiere.util.CLogger;
 import org.compiere.util.Env;
+import org.idempierelbr.base.ibscbs.IBSCBSCalculator;
 import org.idempierelbr.base.util.TextUtil;
 import org.idempierelbr.base.wrapper.I_W_C_BPartner;
 import org.idempierelbr.base.wrapper.I_W_C_Tax;
@@ -284,12 +288,36 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details
 	}
 
 	/**
+	 * 	Obtém a data do documento destes detalhes (pedido, fatura, autorização de devolução
+	 * 	ou Nota Fiscal), a mesma usada no cálculo dos impostos.
+	 *	@return data do documento ou null se não houver documento
+	 */
+	public Timestamp getDocumentDate() {
+		if (getC_OrderLine_ID() > 0)
+			return new MOrderLine(getCtx(), getC_OrderLine_ID(), get_TrxName()).getParent().getDateOrdered();
+		else if (getC_InvoiceLine_ID() > 0)
+			return new MInvoiceLine(getCtx(), getC_InvoiceLine_ID(), get_TrxName()).getParent().getDateInvoiced();
+		else if (getM_RMALine_ID() > 0) {
+			I_M_InOut inOut = new MRMALine(getCtx(), getM_RMALine_ID(), get_TrxName()).getParent().getInOut();
+			return inOut != null ? inOut.getMovementDate() : null;
+		}
+		else if (getLBR_NotaFiscalLine_ID() > 0)
+			return new MLBRNotaFiscalLine(getCtx(), getLBR_NotaFiscalLine_ID(), get_TrxName()).getParent().getDateDoc();
+
+		return null;
+	}
+
+	/**
 	 * 	Create all children (taxes) of Doc Line Details
 	 */
 	public void createChildren(Map<Integer, Object[]> taxes, MLBRTax tax,
 			int C_Tax_ID, MProduct product, int C_BPartner_ID,
 			int C_BPartnerLocationTo_ID, String LBR_TransactionType,
 			Timestamp dateDoc) {
+		
+		// IBS/CBS calculado pelo motor depois dos demais impostos, pois a base desconta ICMS, PIS, COFINS...
+		boolean ibscbsEngine = IBSCBSDocLineCalculator.isApplicable(this);
+		Map<MLBRTaxLine, Integer> ibscbsLines = new LinkedHashMap<MLBRTaxLine, Integer>();
 		
 		for (MLBRTaxLine tl : tax.getLines()) {
 			//if (tl.getLBR_TaxAmt() == null || tl.getLBR_TaxAmt().compareTo(Env.ZERO) == 0 || !tl.isLBR_PostTax())
@@ -375,7 +403,10 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details
 						taxChildW.getLBR_TaxGroup_ID() == MLBRTax.getTaxGroupID(MLBRTax.TAX_GROUP_IBS_MUN_NAME) ||
 						taxChildW.getLBR_TaxGroup_ID() == MLBRTax.getTaxGroupID(MLBRTax.TAX_GROUP_CBS_NAME)) {					
 					
-					createIBSCBS(tl);
+					if (ibscbsEngine)
+						ibscbsLines.put(tl, taxChildW.getLBR_TaxGroup_ID());
+					else
+						createIBSCBS(tl);
 				} 
 				// IS
 				else if (taxChildW.getLBR_TaxGroup_ID() == MLBRTax.getTaxGroupID(MLBRTax.TAX_GROUP_IS_NAME)) {					
@@ -383,8 +414,202 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details
 				} 
 			}
 		}
+
+		if (!ibscbsLines.isEmpty())
+			calculateIBSCBS(ibscbsLines, product, dateDoc);
 	}
-	
+
+	/**
+	 * 	Recalcula só o IBS/CBS da linha com o motor, a partir dos valores gravados nos detalhes
+	 * 	e dos demais impostos já calculados. ICMS, IPI, PIS, COFINS e os outros filhos não mudam.
+	 * 	<p>
+	 * 	A base unificada do IBS/CBS soma frete, seguro e outras despesas e desconta o desconto,
+	 * 	o ICMS e, em 2026, o PIS e a COFINS. Chame este método depois de alterar um desses valores
+	 * 	sem recalcular a linha inteira, como um processo que troca a CST do ICMS ou zera o PIS.
+	 * 	Frete, seguro e outras despesas gravados nos detalhes já disparam o recálculo sozinhos.
+	 * 	<p>
+	 * 	Não atualiza os impostos do cabeçalho do documento. No pedido e na fatura eles são
+	 * 	recalculados ao preparar; na Nota Fiscal, use o NFeLineUtil.updateHeaderTax.
+	 *
+	 * 	@return true se a linha tem IBS/CBS calculado pelo motor e ele foi recalculado
+	 */
+	public boolean recalculateIBSCBS() {
+		if (getLBR_Tax_ID() <= 0 || !IBSCBSDocLineCalculator.isApplicable(this))
+			return false;
+
+		int C_Tax_ID = getSourceC_Tax_ID();
+		if (C_Tax_ID <= 0)
+			return false;
+
+		Map<MLBRTaxLine, Integer> ibscbsLines = getIBSCBSLines(new MLBRTax(getCtx(), getLBR_Tax_ID(), get_TrxName()),
+				C_Tax_ID);
+		if (ibscbsLines.isEmpty())
+			return false;
+
+		calculateIBSCBS(ibscbsLines, getProduct(), getDocumentDate());
+		return true;
+	}
+
+	/**
+	 * 	Linhas de CBS, IBS da UF e IBS do município da transação de impostos, com o grupo do
+	 * 	tributo, pelo mesmo critério do {@link #createChildren}.
+	 */
+	private Map<MLBRTaxLine, Integer> getIBSCBSLines(MLBRTax tax, int C_Tax_ID) {
+		Map<MLBRTaxLine, Integer> ibscbsLines = new LinkedHashMap<MLBRTaxLine, Integer>();
+
+		for (MLBRTaxLine tl : tax.getLines()) {
+			if (!tl.isLBR_PostTax())
+				continue;
+
+			int key = tl.getChild_Tax_ID(C_Tax_ID);
+			if (key <= 0)
+				continue;
+
+			int LBR_TaxGroup_ID = POWrapper.create(new MTax(getCtx(), key, get_TrxName()), I_W_C_Tax.class)
+					.getLBR_TaxGroup_ID();
+			if (LBR_TaxGroup_ID == MLBRTax.getTaxGroupID(MLBRTax.TAX_GROUP_IBS_UF_NAME)
+					|| LBR_TaxGroup_ID == MLBRTax.getTaxGroupID(MLBRTax.TAX_GROUP_IBS_MUN_NAME)
+					|| LBR_TaxGroup_ID == MLBRTax.getTaxGroupID(MLBRTax.TAX_GROUP_CBS_NAME))
+				ibscbsLines.put(tl, LBR_TaxGroup_ID);
+		}
+
+		return ibscbsLines;
+	}
+
+	/**
+	 * 	Imposto (C_Tax) da linha do documento destes detalhes
+	 */
+	private int getSourceC_Tax_ID() {
+		if (getC_OrderLine_ID() > 0)
+			return new MOrderLine(getCtx(), getC_OrderLine_ID(), get_TrxName()).getC_Tax_ID();
+		else if (getC_InvoiceLine_ID() > 0)
+			return new MInvoiceLine(getCtx(), getC_InvoiceLine_ID(), get_TrxName()).getC_Tax_ID();
+		else if (getM_RMALine_ID() > 0)
+			return new MRMALine(getCtx(), getM_RMALine_ID(), get_TrxName()).getC_Tax_ID();
+		else if (getLBR_NotaFiscalLine_ID() > 0)
+			return new MLBRNotaFiscalLine(getCtx(), getLBR_NotaFiscalLine_ID(), get_TrxName()).getC_Tax_ID();
+
+		return 0;
+	}
+
+	/**
+	 * 	Calcula o IBS/CBS da linha com o motor nativo (IBSCBSCalculator), grava o resultado
+	 * 	nas linhas de imposto do documento e cria o filho de IBS/CBS.
+	 *
+	 * 	@param ibscbsLines linhas de imposto de CBS, IBS da UF e IBS do município, com o grupo
+	 * 	@param product produto da linha
+	 * 	@param dateDoc data do fato gerador
+	 */
+	private void calculateIBSCBS(Map<MLBRTaxLine, Integer> ibscbsLines, MProduct product, Timestamp dateDoc) {
+		// Base com os valores gravados: um evento de outro plugin pode ter alterado frete, outras
+		// despesas ou desconto destes detalhes em outra instância enquanto os filhos eram criados
+		MLBRDocLineDetails current = get_ID() > 0 ? new MLBRDocLineDetails(getCtx(), get_ID(), get_TrxName()) : this;
+		IBSCBSDocLineCalculator calc = new IBSCBSDocLineCalculator(current, product, dateDoc);
+		BigDecimal base = calc.getBase();
+		BigDecimal sign = BigDecimal.valueOf(calc.getSign());
+
+		for (Map.Entry<MLBRTaxLine, Integer> entry : ibscbsLines.entrySet()) {
+			MLBRTaxLine tl = entry.getKey();
+			IBSCBSCalculator.Resultado r = calc.calculate(tl, entry.getValue(), base);
+
+			// A linha de imposto guarda a CST e a cClassTrib; alíquota, reduções e valores vêm do motor
+			tl.setLBR_TaxRate(r != null ? r.getAliquota() : Env.ZERO);
+			tl.set_ValueOfColumn("LBR_TaxRedRate", r != null ? r.getPercentualReducao() : null);
+			tl.set_ValueOfColumn("LBR_TaxRedEfetRate", r != null ? r.getAliquotaEfetiva() : null);
+			tl.set_ValueOfColumn("LBR_TaxDeferralRate", r != null ? r.getPercentualDiferimento() : null);
+			tl.setLBR_TaxBaseAmt(r != null ? r.getBaseCalculo().multiply(sign) : Env.ZERO);
+			tl.setLBR_TaxAmt(r != null ? r.getValorDevido().multiply(sign) : Env.ZERO);
+			tl.saveEx();
+
+			createIBSCBS(tl, entry.getValue(), r, sign);
+		}
+
+		// Validações que não impedem o cálculo: aviso aqui, erro ao preparar ou completar a Nota Fiscal
+		MLBRTaxLine first = ibscbsLines.keySet().iterator().next();
+		List<String> warnings = calc.validate(first.get_ValueAsInt(I_LBR_DocLine_IBSCBS.COLUMNNAME_LBR_CST_IBSCBS_ID),
+				first.get_ValueAsInt(I_LBR_DocLine_IBSCBS.COLUMNNAME_LBR_ClassTrib_IBSCBS_ID),
+				first.getLBR_CSTReg_IBSCBS_ID(), first.getLBR_ClassTribReg_IBSCBS_ID());
+		if (!warnings.isEmpty())
+			log.saveWarning("Warning", "IBS/CBS: " + String.join(" ", warnings));
+	}
+
+	/**
+	 * 	Grava no filho de IBS/CBS o resultado do motor para um tributo.
+	 * 	Sem resultado (CST sem o grupo de IBS/CBS), só a CST e a cClassTrib vão para o XML.
+	 */
+	private void createIBSCBS(MLBRTaxLine tl, int LBR_TaxGroup_ID, IBSCBSCalculator.Resultado r, BigDecimal sign) {
+		MLBRDocLineIBSCBS[] ibscbsArray = MLBRDocLineIBSCBS.getOfDetails(this);
+		MLBRDocLineIBSCBS ibscbs = null;
+
+		if (ibscbsArray.length > 0)
+			ibscbs = ibscbsArray[0];
+		else {
+			ibscbs = new MLBRDocLineIBSCBS(getCtx(), 0, get_TrxName());
+			ibscbs.setLBR_DocLine_Details_ID(get_ID());
+		}
+
+		ibscbs.setAD_Org_ID(getAD_Org_ID());
+		ibscbs.setLBR_CST_IBSCBS_ID(tl.get_ValueAsInt(I_LBR_DocLine_IBSCBS.COLUMNNAME_LBR_CST_IBSCBS_ID));
+		ibscbs.setLBR_ClassTrib_IBSCBS_ID(tl.get_ValueAsInt(I_LBR_DocLine_IBSCBS.COLUMNNAME_LBR_ClassTrib_IBSCBS_ID));
+		ibscbs.setLBR_TaxBaseAmt(r != null ? r.getBaseCalculo().multiply(sign) : null);
+
+		// Tributação regular (gTribRegular): a classificação regular acompanha a cClassTrib que a exige,
+		// e os valores só existem quando ela foi informada
+		boolean regular = IBSCBSDocLineCalculator.requiresRegularTaxation(ibscbs.getLBR_ClassTrib_IBSCBS());
+		ibscbs.setLBR_CSTReg_IBSCBS_ID(regular ? tl.getLBR_CSTReg_IBSCBS_ID() : 0);
+		ibscbs.setLBR_ClassTribReg_IBSCBS_ID(regular ? tl.getLBR_ClassTribReg_IBSCBS_ID() : 0);
+		BigDecimal regRate = r != null && r.hasTributacaoRegular() ? r.getAliquotaEfetivaRegular() : null;
+		BigDecimal regAmt = r != null && r.hasTributacaoRegular() ? r.getValorRegular().multiply(sign) : null;
+
+		BigDecimal rate = r != null ? r.getAliquota() : null;
+		BigDecimal deferralRate = r != null ? r.getPercentualDiferimento() : null;
+		BigDecimal deferralAmt = r != null && r.getValorDiferimento() != null ? r.getValorDiferimento().multiply(sign) : null;
+		BigDecimal amt = r != null ? r.getValorDevido().multiply(sign) : null;
+
+		// gRed só nas CSTs que o exigem; pRedAliq e pAliqEfet vão juntos
+		BigDecimal redRate = null;
+		BigDecimal redEfetRate = null;
+		X_LBR_CST_IBSCBS cst = new X_LBR_CST_IBSCBS(getCtx(), ibscbs.getLBR_CST_IBSCBS_ID(), get_TrxName());
+		if (r != null && X_LBR_CST_IBSCBS.LBR_INDGIBSCBSRED_1_Required.equals(cst.getLBR_IndgIBSCBSRed())) {
+			redRate = r.getPercentualReducao();
+			redEfetRate = r.getAliquotaEfetiva();
+		}
+
+		if (LBR_TaxGroup_ID == MLBRTax.getTaxGroupID(MLBRTax.TAX_GROUP_IBS_UF_NAME)) {
+			ibscbs.setLBR_IBS_UF_TaxRate(rate);
+			ibscbs.setLBR_IBS_UF_TaxDeferralRate(deferralRate);
+			ibscbs.setLBR_IBS_UF_TaxDeferralAmt(deferralAmt);
+			ibscbs.setLBR_IBS_UF_TaxDevAmt(null);
+			ibscbs.setLBR_IBS_UF_TaxRedRate(redRate);
+			ibscbs.setLBR_IBS_UF_TaxRedEfetRate(redEfetRate);
+			ibscbs.setLBR_IBS_UF_TaxAmt(amt);
+			ibscbs.setLBR_IBS_UF_TaxRegEfetRate(regRate);
+			ibscbs.setLBR_IBS_UF_TaxRegAmt(regAmt);
+		} else if (LBR_TaxGroup_ID == MLBRTax.getTaxGroupID(MLBRTax.TAX_GROUP_IBS_MUN_NAME)) {
+			ibscbs.setLBR_IBS_Mun_TaxRate(rate);
+			ibscbs.setLBR_IBS_Mun_TaxDeferralRate(deferralRate);
+			ibscbs.setLBR_IBS_Mun_TaxDeferralAmt(deferralAmt);
+			ibscbs.setLBR_IBS_Mun_TaxDevAmt(null);
+			ibscbs.setLBR_IBS_Mun_TaxRedRate(redRate);
+			ibscbs.setLBR_IBS_Mun_TaxRedEfetRate(redEfetRate);
+			ibscbs.setLBR_IBS_Mun_TaxAmt(amt);
+			ibscbs.setLBR_IBS_Mun_TaxRegEfetRate(regRate);
+			ibscbs.setLBR_IBS_Mun_TaxRegAmt(regAmt);
+		} else if (LBR_TaxGroup_ID == MLBRTax.getTaxGroupID(MLBRTax.TAX_GROUP_CBS_NAME)) {
+			ibscbs.setLBR_CBS_TaxRate(rate);
+			ibscbs.setLBR_CBS_TaxDeferralRate(deferralRate);
+			ibscbs.setLBR_CBS_TaxDeferralAmt(deferralAmt);
+			ibscbs.setLBR_CBS_TaxDevAmt(null);
+			ibscbs.setLBR_CBS_TaxRedRate(redRate);
+			ibscbs.setLBR_CBS_TaxRedEfetRate(redEfetRate);
+			ibscbs.setLBR_CBS_TaxAmt(amt);
+			ibscbs.setLBR_CBS_TaxRegEfetRate(regRate);
+			ibscbs.setLBR_CBS_TaxRegAmt(regAmt);
+		}
+
+		ibscbs.saveEx();
+	}
+
 	private void createIBSCBS(MLBRTaxLine tl) {
 		MLBRDocLineIBSCBS[] ibscbsArray = MLBRDocLineIBSCBS.getOfDetails(this);
 		MLBRDocLineIBSCBS ibscbs = null;
@@ -604,11 +829,11 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details
 
 		/*
 		 * Fill cBenef (Código de Benefício Fiscal)
-		 * Reconsulta o código na Situação Tributária (CST) permitindo que o Produto sobrescreva.
-		 * A resolução é centralizada em MLBRDocLineICMS.updateCBenef(), que também é executada
-		 * pelo beforeSave quando o CST é alterado manualmente.
+		 * Reconsulta o código pela regra por UF do emitente, pelo Produto e pela Situação
+		 * Tributária (CST). A resolução é centralizada em MLBRDocLineICMS.updateCBenef(), que
+		 * também é executada pelo beforeSave quando o CST é alterado manualmente.
 		 */
-		icms.updateCBenef(product);
+		icms.updateCBenef(this, product, dateDoc);
 
 
 		/* 

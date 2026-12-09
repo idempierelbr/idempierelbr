@@ -259,6 +259,8 @@ public class MLBRTax extends X_LBR_Tax
 				taxAmt = getTaxAmt (taxBase, taxLine.getLBR_TaxRate(), false);
 			}
 			
+			//	Cálculo simplificado do IBS/CBS/IS. Em pedido, fatura, autorização de devolução e Nota
+			//	Fiscal, o IBS/CBS é recalculado pelo IBSCBSDocLineCalculator, com a base unificada.
 			if (taxName != null) {
 				if (taxName.getName().equalsIgnoreCase("IBSUF") || 
 						taxName.getName().equalsIgnoreCase("IBSMun") ||
@@ -554,7 +556,11 @@ public class MLBRTax extends X_LBR_Tax
 			
 			if (lines[i].get_ValueAsInt("LBR_ClassTrib_IBSCBS_ID") > 0)
 				newLine.set_ValueOfColumn("LBR_ClassTrib_IBSCBS_ID", lines[i].get_ValueAsInt("LBR_ClassTrib_IBSCBS_ID"));
-			
+
+			// Tributação regular (gTribRegular)
+			newLine.setLBR_CSTReg_IBSCBS_ID(lines[i].getLBR_CSTReg_IBSCBS_ID());
+			newLine.setLBR_ClassTribReg_IBSCBS_ID(lines[i].getLBR_ClassTribReg_IBSCBS_ID());
+
 			newLine.set_ValueOfColumn("LBR_TaxDeferralRate", lines[i].get_Value("LBR_TaxDeferralRate"));
 			newLine.set_ValueOfColumn("LBR_TaxRedRate", lines[i].get_Value("LBR_TaxRedRate"));
 			newLine.set_ValueOfColumn("LBR_TaxRedEfetRate", lines[i].get_Value("LBR_TaxRedEfetRate"));

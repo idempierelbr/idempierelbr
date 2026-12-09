@@ -765,12 +765,16 @@ public class NFeXMLGenerator {
 		 * Preenche tags necessárias para homologação com dados fixos.
 		 */
 		if (isHomolog){
-			if (uf != null){
+			// Algumas SEFAZ (ex.: MS) validam o destinatário no cadastro também em homologação: rejeitam o
+			// CNPJ padrão (181) e, com o CNPJ real de um contribuinte, exigem a IE (232).
+			// Com LBR_NFE_HOMOLOG_REAL_DEST=Y, o destinatário vai como em produção, só com o nome trocado
+			boolean realDest = MSysConfig.getBooleanValue("LBR_NFE_HOMOLOG_REAL_DEST", false, nf.getAD_Client_ID(), nf.getAD_Org_ID());
+			if (uf != null && !realDest){
 				destinatario.setCPF(null);
 				destinatario.setCNPJ("99999999000191");
 			}
 			destinatario.setxNome("NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL");
-			if (bpLoc.getC_Country_ID() == BPartnerUtil.BRASIL && !isNFCe) {
+			if (bpLoc.getC_Country_ID() == BPartnerUtil.BRASIL && !isNFCe && !realDest) {
 				destinatario.setIE(null);
 				destinatario.setIndIEDest("9");
 				identNFe.setIndFinal("1");
@@ -985,8 +989,10 @@ public class NFeXMLGenerator {
 			if (nfLine.getC_UOM_ID() < 1)
 				return "@Line@: " + nfLine.getLine() + prefixLineMandatory + "'@C_UOM_ID@'";
 			
+			// Símbolo da unidade traduzido para pt_BR, como no SPED (registro 0190): o
+			// UOMSymbol base é o do iDempiere, em inglês ("Ea" para Each)
 			MUOM uomC = new MUOM(ctx, nfLine.getC_UOM_ID(), trxName);
-			produtos.setuCom(RemoverAcentos.remover(uomC.getUOMSymbol()));
+			produtos.setuCom(RemoverAcentos.remover(AdempiereLBR.getUOM_trl(uomC)));
 			
 			if (nfLine.getQty() == null)
 				return "@Line@: " + nfLine.getLine() + prefixLineMandatory + "'@Qty@'";
@@ -1003,11 +1009,17 @@ public class NFeXMLGenerator {
 			
 			produtos.setvProd(TextUtil.bigdecimalToString(details.getLBR_GrossAmt()));
 			
-			// check ean trib. mesma regra do cEAN: em branco a SEFAZ rejeita com 888
+			// GTIN da unidade tributável, com a mesma regra do cEAN: em branco a SEFAZ
+			// rejeita com 888. Na mesma unidade da comercial, vai o próprio cEAN. O
+			// LBR_UPCTax é o UPC copiado quando a linha do pedido foi criada e fica
+			// desatualizado quando o EAN do produto muda depois; o par "GTIN" e
+			// "SEM GTIN" a SEFAZ rejeita com 885 ou 886
 			produtos.setcEANTrib(UPC_EAN);
 
 			String productEANTrib = details.getLBR_UPCTax();
-			if (productEANTrib != null && !productEANTrib.contains("GTIN")
+			if (details.getLBR_UOMTax_ID() == nfLine.getC_UOM_ID())
+				produtos.setcEANTrib(produtos.getcEAN());
+			else if (productEANTrib != null && !productEANTrib.contains("GTIN")
 					&& NFeUtil.isValidEAN(productEANTrib))
 				produtos.setcEANTrib(productEANTrib);
 			
@@ -1015,7 +1027,7 @@ public class NFeXMLGenerator {
 				return "@Line@: " + nfLine.getLine() + prefixLineMandatory + "'@LBR_UOMTax_ID@'";
 			
 			MUOM uomT = new MUOM(ctx, details.getLBR_UOMTax_ID(), trxName);			
-			produtos.setuTrib(RemoverAcentos.remover(uomT.getUOMSymbol()));
+			produtos.setuTrib(RemoverAcentos.remover(AdempiereLBR.getUOM_trl(uomT)));
 			
 			if (details.getLBR_QtyTax() == null)
 				return "@Line@: " + nfLine.getLine() + prefixLineMandatory + "'@LBR_QtyTax@'";

@@ -11,6 +11,8 @@ import org.compiere.model.MTax;
 import org.compiere.model.MTaxProvider;
 import org.compiere.util.CLogger;
 import org.compiere.util.Env;
+import org.idempierelbr.base.ibscbs.ArredondamentoUtils;
+import org.idempierelbr.base.model.IBSCBSDocLineCalculator;
 import org.idempierelbr.base.model.I_LBR_DI;
 import org.idempierelbr.base.model.MLBRDocLineCOFINS;
 import org.idempierelbr.base.model.MLBRDocLineDetailsNfe;
@@ -48,6 +50,7 @@ import org.idempierelbr.nfe.beans.PISBean;
 import org.idempierelbr.nfe.beans.PISGrupoBean;
 import org.idempierelbr.nfe.beans.PISSTBean;
 import org.idempierelbr.nfe.beans.RedGrupoBean;
+import org.idempierelbr.nfe.beans.TribRegularGrupoBean;
 import org.idempierelbr.nfe.model.NFTaxProvider;
 
 public class NFeLineUtil {
@@ -116,12 +119,12 @@ public class NFeLineUtil {
 			// IBS UF
 			if (ibsCbsLines[0].getLBR_IBS_UF_TaxRate() != null) {
 				IBSUFGrupoBean gIBSUF = new IBSUFGrupoBean();
-				gIBSUF.setpIBSUF(TextUtil.bigdecimalToString(ibsCbsLines[0].getLBR_IBS_UF_TaxRate()));
+				gIBSUF.setpIBSUF(aliquota(ibsCbsLines[0].getLBR_IBS_UF_TaxRate()));
 				
 				// Diferimento
 				if (ibsCbsLines[0].getLBR_IBS_UF_TaxDeferralRate() != null) {
 					DifGrupoBean gDif = new DifGrupoBean();					
-					gDif.setpDif(TextUtil.bigdecimalToString(ibsCbsLines[0].getLBR_IBS_UF_TaxDeferralRate()));
+					gDif.setpDif(aliquota(ibsCbsLines[0].getLBR_IBS_UF_TaxDeferralRate()));
 					
 					if (ibsCbsLines[0].getLBR_IBS_UF_TaxDeferralAmt() != null)
 						gDif.setvDif(TextUtil.bigdecimalToString(ibsCbsLines[0].getLBR_IBS_UF_TaxDeferralAmt()));
@@ -137,13 +140,14 @@ public class NFeLineUtil {
 					gIBSUF.setgDevTrib(gDevTrib);
 				}
 				
-				// Redução
+				// Redução (pRedAliq e pAliqEfet são obrigatórios no grupo gRed)
 				if (ibsCbsLines[0].getLBR_IBS_UF_TaxRedRate() != null) {
+					if (ibsCbsLines[0].getLBR_IBS_UF_TaxRedEfetRate() == null)
+						throw new AdempiereException(prefixException + "'@LBR_IBS_UF_TaxRedEfetRate@'");
+
 					RedGrupoBean gRed = new RedGrupoBean();					
-					gRed.setpRedAliq(TextUtil.bigdecimalToString(ibsCbsLines[0].getLBR_IBS_UF_TaxRedRate()));
-					
-					if (ibsCbsLines[0].getLBR_IBS_UF_TaxDeferralAmt() != null)
-						gRed.setpAliqEfet(TextUtil.bigdecimalToString(ibsCbsLines[0].getLBR_IBS_UF_TaxRedEfetRate()));
+					gRed.setpRedAliq(aliquota(ibsCbsLines[0].getLBR_IBS_UF_TaxRedRate()));
+					gRed.setpAliqEfet(aliquota(ibsCbsLines[0].getLBR_IBS_UF_TaxRedEfetRate()));
 					
 					gIBSUF.setgRed(gRed);
 				}
@@ -161,12 +165,12 @@ public class NFeLineUtil {
 			// IBS Mun.
 			if (ibsCbsLines[0].getLBR_IBS_Mun_TaxRate() != null) {
 				IBSMunGrupoBean gIBSMun = new IBSMunGrupoBean();
-				gIBSMun.setpIBSMun(TextUtil.bigdecimalToString(ibsCbsLines[0].getLBR_IBS_Mun_TaxRate()));
+				gIBSMun.setpIBSMun(aliquota(ibsCbsLines[0].getLBR_IBS_Mun_TaxRate()));
 				
 				// Diferimento
 				if (ibsCbsLines[0].getLBR_IBS_Mun_TaxDeferralRate() != null) {
 					DifGrupoBean gDif = new DifGrupoBean();					
-					gDif.setpDif(TextUtil.bigdecimalToString(ibsCbsLines[0].getLBR_IBS_Mun_TaxDeferralRate()));
+					gDif.setpDif(aliquota(ibsCbsLines[0].getLBR_IBS_Mun_TaxDeferralRate()));
 					
 					if (ibsCbsLines[0].getLBR_IBS_Mun_TaxDeferralAmt() != null)
 						gDif.setvDif(TextUtil.bigdecimalToString(ibsCbsLines[0].getLBR_IBS_Mun_TaxDeferralAmt()));
@@ -182,13 +186,14 @@ public class NFeLineUtil {
 					gIBSMun.setgDevTrib(gDevTrib);
 				}
 				
-				// Redução
+				// Redução (pRedAliq e pAliqEfet são obrigatórios no grupo gRed)
 				if (ibsCbsLines[0].getLBR_IBS_Mun_TaxRedRate() != null) {
+					if (ibsCbsLines[0].getLBR_IBS_Mun_TaxRedEfetRate() == null)
+						throw new AdempiereException(prefixException + "'@LBR_IBS_Mun_TaxRedEfetRate@'");
+
 					RedGrupoBean gRed = new RedGrupoBean();					
-					gRed.setpRedAliq(TextUtil.bigdecimalToString(ibsCbsLines[0].getLBR_IBS_Mun_TaxRedRate()));
-					
-					if (ibsCbsLines[0].getLBR_IBS_Mun_TaxDeferralAmt() != null)
-						gRed.setpAliqEfet(TextUtil.bigdecimalToString(ibsCbsLines[0].getLBR_IBS_Mun_TaxRedEfetRate()));
+					gRed.setpRedAliq(aliquota(ibsCbsLines[0].getLBR_IBS_Mun_TaxRedRate()));
+					gRed.setpAliqEfet(aliquota(ibsCbsLines[0].getLBR_IBS_Mun_TaxRedEfetRate()));
 					
 					gIBSMun.setgRed(gRed);
 				}
@@ -210,12 +215,12 @@ public class NFeLineUtil {
 			// CBS
 			if (ibsCbsLines[0].getLBR_CBS_TaxRate() != null) {
 				CBSGrupoBean gCBS = new CBSGrupoBean();
-				gCBS.setpCBS(TextUtil.bigdecimalToString(ibsCbsLines[0].getLBR_CBS_TaxRate()));
+				gCBS.setpCBS(aliquota(ibsCbsLines[0].getLBR_CBS_TaxRate()));
 				
 				// Diferimento
 				if (ibsCbsLines[0].getLBR_CBS_TaxDeferralRate() != null) {
 					DifGrupoBean gDif = new DifGrupoBean();					
-					gDif.setpDif(TextUtil.bigdecimalToString(ibsCbsLines[0].getLBR_CBS_TaxDeferralRate()));
+					gDif.setpDif(aliquota(ibsCbsLines[0].getLBR_CBS_TaxDeferralRate()));
 					
 					if (ibsCbsLines[0].getLBR_CBS_TaxDeferralAmt() != null)
 						gDif.setvDif(TextUtil.bigdecimalToString(ibsCbsLines[0].getLBR_CBS_TaxDeferralAmt()));
@@ -231,13 +236,14 @@ public class NFeLineUtil {
 					gCBS.setgDevTrib(gDevTrib);
 				}
 				
-				// Redução
+				// Redução (pRedAliq e pAliqEfet são obrigatórios no grupo gRed)
 				if (ibsCbsLines[0].getLBR_CBS_TaxRedRate() != null) {
+					if (ibsCbsLines[0].getLBR_CBS_TaxRedEfetRate() == null)
+						throw new AdempiereException(prefixException + "'@LBR_CBS_TaxRedEfetRate@'");
+
 					RedGrupoBean gRed = new RedGrupoBean();					
-					gRed.setpRedAliq(TextUtil.bigdecimalToString(ibsCbsLines[0].getLBR_CBS_TaxRedRate()));
-					
-					if (ibsCbsLines[0].getLBR_CBS_TaxDeferralAmt() != null)
-						gRed.setpAliqEfet(TextUtil.bigdecimalToString(ibsCbsLines[0].getLBR_CBS_TaxRedEfetRate()));
+					gRed.setpRedAliq(aliquota(ibsCbsLines[0].getLBR_CBS_TaxRedRate()));
+					gRed.setpAliqEfet(aliquota(ibsCbsLines[0].getLBR_CBS_TaxRedEfetRate()));
 					
 					gCBS.setgRed(gRed);
 				}
@@ -248,11 +254,53 @@ public class NFeLineUtil {
 
 				gIBSCBS.setgCBS(gCBS);
 			}
-			
-			return ibsCbs;			
+
+			// Tributação regular (gTribRegular, UB68): obrigatória quando a cClassTrib a exige, como a
+			// suspensão (CST 550); sem ela, rejeição 1065 (UB68-10)
+			if (IBSCBSDocLineCalculator.requiresRegularTaxation(ibsCbsLines[0].getLBR_ClassTrib_IBSCBS()))
+				gIBSCBS.setgTribRegular(getTribRegularBean(ibsCbsLines[0], prefixException));
+
+			return ibsCbs;
 		}
-		
+
 		return null;
+	}
+
+	/**
+	 * 	Grupo gTribRegular a partir da classificação e dos valores regulares da linha
+	 */
+	private static TribRegularGrupoBean getTribRegularBean(MLBRDocLineIBSCBS line, String prefixException) {
+		if (line.getLBR_CSTReg_IBSCBS_ID() <= 0)
+			throw new AdempiereException(prefixException + "'@LBR_CSTReg_IBSCBS_ID@'");
+		if (line.getLBR_ClassTribReg_IBSCBS_ID() <= 0)
+			throw new AdempiereException(prefixException + "'@LBR_ClassTribReg_IBSCBS_ID@'");
+
+		TribRegularGrupoBean g = new TribRegularGrupoBean();
+		g.setCSTReg(line.getLBR_CSTReg_IBSCBS().getValue());
+		g.setcClassTribReg(line.getLBR_ClassTribReg_IBSCBS().getValue());
+		g.setpAliqEfetRegIBSUF(aliquota(required(line.getLBR_IBS_UF_TaxRegEfetRate(), "LBR_IBS_UF_TaxRegEfetRate", prefixException)));
+		g.setvTribRegIBSUF(TextUtil.bigdecimalToString(required(line.getLBR_IBS_UF_TaxRegAmt(), "LBR_IBS_UF_TaxRegAmt", prefixException)));
+		g.setpAliqEfetRegIBSMun(aliquota(required(line.getLBR_IBS_Mun_TaxRegEfetRate(), "LBR_IBS_Mun_TaxRegEfetRate", prefixException)));
+		g.setvTribRegIBSMun(TextUtil.bigdecimalToString(required(line.getLBR_IBS_Mun_TaxRegAmt(), "LBR_IBS_Mun_TaxRegAmt", prefixException)));
+		g.setpAliqEfetRegCBS(aliquota(required(line.getLBR_CBS_TaxRegEfetRate(), "LBR_CBS_TaxRegEfetRate", prefixException)));
+		g.setvTribRegCBS(TextUtil.bigdecimalToString(required(line.getLBR_CBS_TaxRegAmt(), "LBR_CBS_TaxRegAmt", prefixException)));
+		return g;
+	}
+
+	private static BigDecimal required(BigDecimal value, String columnName, String prefixException) {
+		if (value == null)
+			throw new AdempiereException(prefixException + "'@" + columnName + "@'");
+		return value;
+	}
+
+	/**
+	 * 	Alíquota ou percentual de IBS/CBS no XML (TDec_0302_04): de 2 a 4 casas, como a
+	 * 	Calculadora RTC publica. Com 2 casas fixas, uma alíquota como 8,8123 % perderia precisão.
+	 */
+	private static String aliquota(BigDecimal value) {
+		if (value == null)
+			return TextUtil.ZERO_STRING;
+		return ArredondamentoUtils.formatarAliquota(value);
 	}
 	
 	/**
@@ -282,7 +330,7 @@ public class NFeLineUtil {
 				is.setpIS(TextUtil.bigdecimalToString(isLines[0].getLBR_TaxRate()));
 			
 			if (isLines[0].getLBR_TaxRateEspec() != null)
-				is.setpISEspec(TextUtil.bigdecimalToString(isLines[0].getLBR_TaxRateEspec()));
+				is.setadRemIS(TextUtil.bigdecimalToString(isLines[0].getLBR_TaxRateEspec()));
 			
 			if (isLines[0].getLBR_UOMTax() != null)
 				is.setuTrib(isLines[0].getLBR_UOMTax().getName());
