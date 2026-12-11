@@ -3,6 +3,7 @@ package org.idempierelbr.nfe.util;
 import java.io.File;
 import java.io.StringReader;
 import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.util.Properties;
 import java.util.logging.Level;
@@ -18,6 +19,7 @@ import javax.xml.transform.stream.StreamResult;
 
 import org.adempiere.exceptions.AdempiereException;
 import org.compiere.model.MAttachment;
+import org.compiere.model.MAttachmentEntry;
 import org.compiere.model.MBPartner;
 import org.compiere.model.MDocType;
 import org.compiere.model.MLocation;
@@ -25,15 +27,18 @@ import org.compiere.model.MOrg;
 import org.compiere.model.MOrgInfo;
 import org.compiere.model.MRegion;
 import org.compiere.util.CLogger;
+import org.idempierelbr.base.model.MLBRNFeContingency;
 import org.idempierelbr.base.model.MLBRNFeWebService;
 import org.idempierelbr.base.model.MLBRNFeXML;
 import org.idempierelbr.base.model.MLBRNotaFiscal;
 import org.idempierelbr.base.model.MLBRNotaFiscalEvent;
 import org.idempierelbr.base.model.MLBRNotaFiscalEventLine;
 import org.idempierelbr.base.util.AdempiereLBR;
+import org.idempierelbr.base.util.NFeContingency;
 import org.idempierelbr.base.util.TextUtil;
 import org.idempierelbr.nfe.beans.DetEventoCancelamento;
 import org.idempierelbr.nfe.beans.DetEventoCartaDeCorrecao;
+import org.idempierelbr.nfe.beans.DetEventoEPEC;
 import org.idempierelbr.nfe.beans.DetEventoManifestacaoDest;
 import org.idempierelbr.nfe.beans.EnvEvento;
 import org.idempierelbr.nfe.beans.Evento;
@@ -42,6 +47,7 @@ import org.idempierelbr.nfe.beans.InfEvento;
 import org.idempierelbr.nfe.beans.Signature;
 import javax.net.ssl.SSLContext;
 import org.w3c.dom.Document;
+import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 import org.xml.sax.InputSource;
@@ -54,6 +60,12 @@ import com.thoughtworks.xstream.security.AnyTypePermission;
 public class NFeEventUtil {
 	protected transient CLogger	log = CLogger.getCLogger (getClass());
 	private MLBRNotaFiscalEvent event;
+
+	/** Extensão do XML individual do EPEC assinado */
+	private static final String INDIVIDUAL_EPEC_FILE_EXT = "-epec.xml";
+
+	/** Avisos do retorno, devolvidos por {@link #sendLot()}: hoje, EPEC rejeitado */
+	private final StringBuilder warnings = new StringBuilder();
 	
 	public NFeEventUtil(MLBRNotaFiscalEvent event) {
 		if (event == null)
@@ -114,7 +126,8 @@ public class NFeEventUtil {
 		boolean isAmbienteNacional = false;
 		
 		for (MLBRNotaFiscalEventLine line : lines) {
-			if (line.getLBR_NFeEventType().equals("MAN"))
+			if (line.getLBR_NFeEventType().equals("MAN")
+					|| line.getLBR_NFeEventType().equals(MLBRNotaFiscalEventLine.LBR_NFEEVENTTYPE_EPEC))
 				isAmbienteNacional = true;
 		}
 		
@@ -127,7 +140,8 @@ public class NFeEventUtil {
 			service = MLBRNFeWebService.SERVICE_NFCE_RECEPCAO_EVENTO;
 
 		SefazHttpClient client = new SefazHttpClient(sslContext, NFeUtil.VERSAO_EVENTO,
-				orgRegion.get_ID(), service, isHomologacao(xmlLot), LBR_NFeModel, null);
+				orgRegion.get_ID(), service, isHomologacao(xmlLot), LBR_NFeModel,
+				isAmbienteNacional ? null : getSVCAutorizador(lines));
 		String result = client.send(xmlLot);
 		
 		if (result == null || result.trim().equals(""))
@@ -178,7 +192,38 @@ public class NFeEventUtil {
         event.setLBR_LotSentOn(sentOn);
         event.saveEx();
         
-		return "";
+		return warnings.toString();
+	}
+
+	/**
+	 * O cancelamento de NF-e autorizada pelo SVC vai para o próprio SVC enquanto a
+	 * contingência estiver em vigor na organização (MOC 7.0, Anexo III). O SVC não
+	 * recebe outros eventos, e a nota autorizada pela SEFAZ de origem fica com ela.
+	 *
+	 * @return autorizador do SVC (AN ou RS), ou null para a SEFAZ de origem
+	 */
+	private String getSVCAutorizador(MLBRNotaFiscalEventLine[] lines) {
+		MLBRNotaFiscal nf = null;
+
+		for (MLBRNotaFiscalEventLine line : lines) {
+			if (!MLBRNotaFiscalEventLine.LBR_NFEEVENTTYPE_Cancellation.equals(line.getLBR_NFeEventType())
+					|| line.getLBR_NotaFiscal_ID() <= 0)
+				return null;
+
+			if (nf == null)
+				nf = new MLBRNotaFiscal(event.getCtx(), line.getLBR_NotaFiscal_ID(), event.get_TrxName());
+		}
+
+		if (nf == null || !NFeContingency.isSVC(nf.getLBR_NFeTpEmis()))
+			return null;
+
+		MLBRNFeContingency active = MLBRNFeContingency.getActive(event.getCtx(), nf.getAD_Org_ID(),
+				nf.getLBR_NFeModel(), new Timestamp(System.currentTimeMillis()), event.get_TrxName());
+
+		if (active == null || !nf.getLBR_NFeTpEmis().equals(active.getLBR_NFeTpEmis()))
+			return null;
+
+		return NFeContingency.getAutorizador(nf.getLBR_NFeTpEmis());
 	}
 	
 	/**
@@ -203,8 +248,13 @@ public class NFeEventUtil {
 				line.setLBR_NFeStatus(cStat);
 				line.saveEx();					
 
+				if (line.getLBR_NFeEventType().equals(MLBRNotaFiscalEventLine.LBR_NFEEVENTTYPE_EPEC)
+						&& line.getLBR_NFeID().equals(chNFe) && !cStat.equals("135") && !cStat.equals("136"))
+					warnings.append(describeEPECRejection(node));
+
 				if (line.getLBR_NFeID().equals(chNFe)) {
-					if (line.getLBR_NFeEventType().equals("CAN") || line.getLBR_NFeEventType().equals("CCE")) {
+					if (line.getLBR_NFeEventType().equals("CAN") || line.getLBR_NFeEventType().equals("CCE")
+							|| line.getLBR_NFeEventType().equals(MLBRNotaFiscalEventLine.LBR_NFEEVENTTYPE_EPEC)) {
 						// Find the NF-e object
 						MLBRNotaFiscal nf = new MLBRNotaFiscal(event.getCtx(), line.getLBR_NotaFiscal_ID(), event.get_TrxName());
 	
@@ -250,6 +300,7 @@ public class NFeEventUtil {
 	// Classes usadas para annotation
 	private Class<?>[] classForAnnotation = new Class[]{DetEventoCartaDeCorrecao.class,
 			DetEventoCancelamento.class,
+			DetEventoEPEC.class,
 			InfEvento.class,
 			Evento.class,
 			EnvEvento.class,
@@ -494,10 +545,179 @@ public class NFeEventUtil {
 					return validation;*/
 				
 				linesXml.append(xml.toString());
+			} else if (line.getLBR_NFeEventType().equals(MLBRNotaFiscalEventLine.LBR_NFEEVENTTYPE_EPEC)) {
+				// Detalhes, tirados do XML da NF-e: a SEFAZ de origem confere a nota
+				// transmitida depois com o EPEC registrado
+				DetEventoEPEC det = createEPECDetail(readNFeXML(nf));
+				det.setVersao(NFeUtil.VERSAO_EPEC);
+
+				// Informações: o EPEC é registrado no Ambiente Nacional (cOrgao 91)
+				InfEvento epec = new InfEvento();
+				epec.setCOrgao(DetEventoEPEC.CORGAO_AN);
+				epec.setTpAmb(nfDocType.get_ValueAsString("LBR_NFeEnv"));
+				epec.setCNPJ(TextUtil.removeCNPJMask(bpLinked2Org.get_ValueAsString("LBR_CNPJ")));
+				epec.setChNFe(line.getLBR_NFeID());
+
+				String DEv 	= TextUtil.timeToString(line.getCreated(), "yyyy-MM-dd");
+				String TEv 	= TextUtil.timeToString(line.getCreated(), "HH:mm:ss");
+				String timezone = AdempiereLBR.getTimezone(nf.getAD_Client_ID(), nf.getAD_Org_ID());
+				epec.setDhEvento(DEv + "T" + TEv + timezone);
+
+				epec.setNSeqEvento("" + line.getLBR_NFeEventSeqNo());
+				epec.setVerEvento(NFeUtil.VERSAO_EPEC);
+				epec.setDetEvento(det);
+				epec.setTpEvento(DetEventoEPEC.TP_EVENTO);
+				epec.setId();
+
+				// Dados
+				Evento evento = new Evento();
+				evento.setVersao(NFeUtil.VERSAO_EPEC);
+				evento.setInfEvento(epec);
+
+				envEvento.addEvento(signEvent(evento, epec.getId() + INDIVIDUAL_EPEC_FILE_EXT, orgInfo,
+						DetEventoEPEC.class));
 			}
 		}
 
 		return envEvento;
+	}
+
+	/**
+	 * Assina o evento e o lê de volta, já com a assinatura.
+	 *
+	 * @param fileName nome do arquivo temporário do XML individual
+	 * @param detClass classe do detalhe do evento, para a leitura
+	 */
+	private Evento signEvent(Evento evento, String fileName, MOrgInfo orgInfo,
+			Class<? extends I_DetEvento> detClass) throws Exception {
+		XStream xstream = new XStream();
+		xstream.aliasSystemAttribute(null, "class");
+		xstream.autodetectAnnotations(true);
+
+		StringWriter sw = new StringWriter();
+		xstream.marshal(evento, new CompactWriter(sw));
+		String xmlFile = TextUtil.generateTmpFile(sw.toString(), fileName);
+
+		log.fine("Signing NF-e XML");
+		AssinaturaDigital.Assinar(xmlFile, orgInfo, AssinaturaDigital.CARTADECORRECAO_CCE);
+
+		// Lê o arquivo assinado
+		xstream = new XStream(new DomDriver("UTF-8"));
+		xstream.alias("detEvento", I_DetEvento.class, detClass);
+		xstream.processAnnotations(classForAnnotation);
+		xstream.addPermission(AnyTypePermission.ANY);
+		xstream.allowTypesByWildcard(new String[] { "org.idempierelbr.nfe.beans.**" });
+
+		return (Evento) xstream.fromXML(TextUtil.readFile(new File(xmlFile)));
+	}
+
+	/**
+	 * XML individual da NF-e (ainda sem protocolo), anexado à nota no preparar.
+	 */
+	private String readNFeXML(MLBRNotaFiscal nf) {
+		String name = nf.getLBR_NFeID() + MLBRNotaFiscal.INDIVIDUAL_FILE_EXT;
+		MAttachment attach = nf.getAttachment();
+
+		if (attach != null) {
+			for (MAttachmentEntry entry : attach.getEntries()) {
+				if (entry.getName().equals(name))
+					return new String(entry.getData(), StandardCharsets.UTF_8);
+			}
+		}
+
+		throw new AdempiereException("XML da NF-e " + nf.getDocumentNo()
+				+ " não está anexado à nota. Reative e complete a nota de novo para gerar o XML.");
+	}
+
+	/**
+	 * Monta o detalhe do EPEC a partir do XML da NF-e (leiaute e110140_v1.00.xsd):
+	 * UF, IE e versão do emitente, data de emissão, tipo da operação, destinatário e
+	 * os totais vNF, vICMS e vST.
+	 *
+	 * @param nfeXml XML da NF-e, assinado ou não
+	 * @return detalhe sem a versão
+	 * @throws AdempiereException se a nota não for uma NF-e em contingência EPEC
+	 */
+	public static DetEventoEPEC createEPECDetail(String nfeXml) throws Exception {
+		DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+		factory.setNamespaceAware(true);
+		factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+		Document doc = factory.newDocumentBuilder().parse(new InputSource(new StringReader(nfeXml)));
+
+		Element ide = firstElement(doc, "ide");
+		Element emit = firstElement(doc, "emit");
+		Element dest = firstElement(doc, "dest");
+		Element icmsTot = firstElement(doc, "ICMSTot");
+
+		if (ide == null || emit == null || dest == null || icmsTot == null)
+			throw new AdempiereException("O EPEC precisa do XML de uma NF-e com emitente, destinatário e totais");
+
+		if (!MLBRNotaFiscal.MODEL_NFE.equals(childText(ide, "mod"))
+				|| !NFeContingency.TPEMIS_EPEC.equals(childText(ide, "tpEmis")))
+			throw new AdempiereException("O EPEC só vale para NF-e (modelo 55) com forma de emissão 4 (Rejeição 484)");
+
+		DetEventoEPEC det = new DetEventoEPEC();
+		det.setCOrgaoAutor(childText(ide, "cUF"));
+		String verProc = childText(ide, "verProc");
+		det.setVerAplic(verProc != null && verProc.length() > 20 ? verProc.substring(0, 20) : verProc);
+		det.setDhEmi(childText(ide, "dhEmi"));
+		det.setTpNF(childText(ide, "tpNF"));
+		det.setIE(childText(emit, "IE"));
+
+		DetEventoEPEC.Dest epecDest = new DetEventoEPEC.Dest();
+		Element enderDest = firstChild(dest, "enderDest");
+		String idEstrangeiro = childText(dest, "idEstrangeiro");
+		epecDest.setUF(enderDest == null || idEstrangeiro != null ? "EX" : childText(enderDest, "UF"));
+		epecDest.setCNPJ(childText(dest, "CNPJ"));
+		epecDest.setCPF(childText(dest, "CPF"));
+		epecDest.setIdEstrangeiro(idEstrangeiro);
+		epecDest.setIE(childText(dest, "IE"));
+		epecDest.setVNF(childText(icmsTot, "vNF"));
+		epecDest.setVICMS(childText(icmsTot, "vICMS"));
+		epecDest.setVST(childText(icmsTot, "vST"));
+		det.setDest(epecDest);
+
+		return det;
+	}
+
+	private static Element firstElement(Document doc, String localName) {
+		NodeList nodes = doc.getElementsByTagNameNS("*", localName);
+		return nodes.getLength() > 0 ? (Element) nodes.item(0) : null;
+	}
+
+	private static Element firstChild(Element parent, String localName) {
+		for (Node child = parent.getFirstChild(); child != null; child = child.getNextSibling()) {
+			if (child.getNodeType() == Node.ELEMENT_NODE && localName.equals(child.getLocalName()))
+				return (Element) child;
+		}
+		return null;
+	}
+
+	private static String childText(Element parent, String localName) {
+		Element child = firstChild(parent, localName);
+		return child == null ? null : child.getTextContent().trim();
+	}
+
+	/**
+	 * Mensagem do EPEC recusado. Na Rejeição 142, o Ambiente Nacional bloqueia novos
+	 * EPEC enquanto houver NF-e com EPEC sem transmissão à SEFAZ de origem no prazo, e
+	 * devolve as chaves delas (chNFePend).
+	 */
+	private String describeEPECRejection(Node retEvento) {
+		StringBuilder msg = new StringBuilder("EPEC da NF-e ").append(NFeUtil.getValue(retEvento, "chNFe"))
+				.append(" recusado: ").append(NFeUtil.getValue(retEvento, "cStat")).append(" - ")
+				.append(NFeUtil.getValue(retEvento, "xMotivo")).append(". ");
+
+		// a resposta é lida sem namespace (sendLot)
+		NodeList pending = ((Element) retEvento).getElementsByTagName("chNFePend");
+		if (pending.getLength() > 0) {
+			msg.append("Transmita à SEFAZ de origem as NF-e com EPEC pendente:");
+			for (int i = 0; i < pending.getLength(); i++)
+				msg.append(" ").append(pending.item(i).getTextContent().trim());
+			msg.append(". ");
+		}
+
+		return msg.toString();
 	}
 	
 	public String envToString ( EnvEvento env ) {

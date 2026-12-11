@@ -51,6 +51,7 @@ import org.idempierelbr.base.model.X_LBR_NotaFiscalTrailer;
 import org.idempierelbr.base.model.X_LBR_TaxGroup;
 import org.idempierelbr.base.util.AdempiereLBR;
 import org.idempierelbr.base.util.BPartnerUtil;
+import org.idempierelbr.base.util.NFeContingency;
 import org.idempierelbr.base.util.RemoverAcentos;
 import org.idempierelbr.base.util.TextUtil;
 import org.idempierelbr.base.wrapper.I_W_C_BPartner;
@@ -222,12 +223,13 @@ public class NFeXMLGenerator {
 		String verProc = NFeUtil.VERSAO_APP;
 
 		/**
-		 * Forma de emissão da NF-e:
+		 * Forma de emissão da NF-e (definida no preparar, conforme a janela Contingência da NF-e):
 		 * 1 - Normal
-		 * 2 - Contingência FS
-		 * 3 - Contingência SCAN
-		 * 4 - Contingência DPEC
-		 * 5 - Contingência FSDA
+		 * 4 - Contingência EPEC
+		 * 5 - Contingência FS-DA
+		 * 6 - Contingência SVC-AN
+		 * 7 - Contingência SVC-RS
+		 * 9 - Contingência off-line da NFC-e
 		 */
 		String tpEmis = nf.getLBR_NFeTpEmis();
 
@@ -305,9 +307,13 @@ public class NFeXMLGenerator {
 		chaveNFE.setTpEmis(tpEmis);
 		chaveNFE.setNNF(TextUtil.lPad(nf.getDocumentNo(), 9));
 
-		// Gera codigo fiscal para nota
+		// Gera codigo fiscal para nota. A nota já impressa em contingência (EPEC, FS-DA ou
+		// NFC-e off-line) mantém o código da chave do DANFE entregue
+		chaveNFE.setCNF("");
+		String reusedCNF = NFeContingency.isPrintedBeforeAuthorization(tpEmis)
+				? NFeContingency.getReusableCNF(nf.getLBR_NFeID(), chaveNFE.toString()) : null;
 		Random random = new Random();
-		chaveNFE.setCNF(TextUtil.lPad("" + random.nextInt(99999999), 8));
+		chaveNFE.setCNF(reusedCNF != null ? reusedCNF : TextUtil.lPad("" + random.nextInt(99999999), 8));
 
 		int digitochave = chaveNFE.gerarDigito();
 		dados.setId("NFe" + chaveNFE.toString() + digitochave);
@@ -358,6 +364,32 @@ public class NFeXMLGenerator {
 		identNFe.setIndIntermed(nf.getLBR_NFeIndIntermed());
 		identNFe.setProcEmi(procEmi);
 		identNFe.setVerProc(verProc);
+
+		// Entrada em contingência (ide/dhCont e ide/xJust): obrigatórias quando tpEmis
+		// for diferente de 1 e proibidas na emissão normal (leiaute NF-e 4.00, grupo B)
+		if (NFeContingency.isContingency(tpEmis)) {
+			if (!NFeContingency.isSupported(modNF, tpEmis))
+				return "@LBR_NFeTpEmis@ " + tpEmis + " não é aceito em contingência para o modelo " + modNF;
+
+			Timestamp dhCont = nf.getLBR_ContingencyDate();
+
+			if (dhCont == null)
+				return "@LBR_ContingencyDate@ @IsMandatory@ (emissão em contingência)";
+			String entryDateError = NFeContingency.validateEntryDate(dhCont, datedoc);
+			if (entryDateError != null)
+				return entryDateError;
+
+			String xJust = nf.getLBR_ContingencyReason() == null ? ""
+					: TextUtil.retiraEspecial(nf.getLBR_ContingencyReason()).trim();
+			String justificationError = NFeContingency.validateJustification(xJust);
+
+			if (justificationError != null)
+				return justificationError;
+
+			identNFe.setDhCont(TextUtil.timeToString(dhCont, "yyyy-MM-dd") + "T"
+					+ TextUtil.timeToString(dhCont, "HH:mm:ss") + timezone);
+			identNFe.setxJust(xJust);
+		}
 		
 		// BA. Documento Fiscal Referenciado
 		// Chave da NF-e referenciada, reutilizada no grupo det/DFeReferenciado das Notas de Débito/Crédito (NT 2025.002)

@@ -19,6 +19,7 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.StringWriter;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.sql.Timestamp;
@@ -51,11 +52,15 @@ import org.compiere.model.X_C_TaxProviderCfg;
 import org.compiere.util.CLogger;
 import org.compiere.util.DB;
 import org.idempierelbr.base.model.MLBRCSC;
+import org.idempierelbr.base.model.MLBRNFeContingency;
 import org.idempierelbr.base.model.MLBRNFeWebService;
 import org.idempierelbr.base.model.MLBRNotaFiscal;
 import org.idempierelbr.base.model.MLBRNotaFiscalEvent;
+import org.idempierelbr.base.model.MLBRNotaFiscalEventLine;
+import org.idempierelbr.base.util.NFeContingency;
 import org.idempierelbr.base.util.TextUtil;
 import org.idempierelbr.nfe.base.NFeXMLGenerator;
+import org.idempierelbr.nfe.beans.DetEventoEPEC;
 import org.idempierelbr.nfe.beans.InfRespTec;
 import org.idempierelbr.nfe.model.NFTaxProvider;
 import org.idempierelbr.tax.provider.TaxProviderFactory;
@@ -98,7 +103,10 @@ public class NFeUtil {
 	 * @return JasperPrint
 	 */
 	public JasperPrint getJasperPrint() {
-		if (!p_NF.isStatusAutorizado() && !p_NF.isStatusCancelado())
+		// FS-DA, EPEC e NFC-e off-line: o DANFE é impresso antes da autorização (MOC 7.0, Anexo II)
+		boolean isContingency = !p_NF.isStatusAutorizado() && !p_NF.isStatusCancelado()
+				&& isPrintableInContingency(p_NF);
+		if (!p_NF.isStatusAutorizado() && !p_NF.isStatusCancelado() && !isContingency)
 			return null;
 
 		//
@@ -108,9 +116,19 @@ public class NFeUtil {
 		InputStream xmlInputStream = null;
 		MAttachment attachNFe = p_NF.createAttachment();
 		String events = "";
+		String nfeXml = null;
+		String epecXml = null;
 
 		for (int i = 0; i < attachNFe.getEntryCount(); i++) {
 			MAttachmentEntry entry = attachNFe.getEntry(i);
+			if (isContingency && entry.getData() != null) {
+				if (entry.getName().equals(p_NF.getLBR_NFeID() + MLBRNotaFiscal.INDIVIDUAL_FILE_EXT))
+					nfeXml = new String(entry.getData(), StandardCharsets.UTF_8);
+				else if (entry.getName().equals(p_NF.getLBR_NFeID() + "_" + DetEventoEPEC.TP_EVENTO
+						+ MLBRNotaFiscalEvent.DISTRIBUICAO_FILE_EXT))
+					epecXml = new String(entry.getData(), StandardCharsets.UTF_8);
+			}
+
 			if (entry.getName().endsWith(MLBRNotaFiscal.DISTRIBUICAO_FILE_EXT) || entry.getName().endsWith(MLBRNotaFiscal.DISTRIBUICAO_OLD_FILE_EXT)
 					|| entry.getName().startsWith(MLBRNotaFiscal.IMPORTED_FILE_PREFIX)) 
 				xmlInputStream = entry.getInputStream();
@@ -125,6 +143,38 @@ public class NFeUtil {
 				}
 		}
 
+		Map<String, Object> extraParameters = new HashMap<String, Object>();
+
+		if (isContingency) {
+			// O XML ainda não tem protocolo: o DANFE lê a NF-e assinada dentro de um nfeProc
+			if (nfeXml == null)
+				return null;
+
+			xmlInputStream = new ByteArrayInputStream(
+					NFeContingencyDanfe.wrapInNfeProc(nfeXml).getBytes(StandardCharsets.UTF_8));
+
+			if (!isNFCe) {
+				try {
+					extraParameters.put("TextoContingencia", NFeContingencyDanfe.getNotice(nfeXml));
+
+					if (NFeContingency.TPEMIS_FSDA.equals(p_NF.getLBR_NFeTpEmis()))
+						extraParameters.put("DadosNFe", NFeContingencyDanfe.getDadosNFe(nfeXml));
+				} catch (Exception e) {
+					log.log(Level.SEVERE, "Não foi possível montar o DANFE em contingência.", e);
+					throw new AdempiereException("Não foi possível montar o DANFE em contingência: " + e.getMessage(), e);
+				}
+
+				if (NFeContingency.TPEMIS_EPEC.equals(p_NF.getLBR_NFeTpEmis())) {
+					String protocol = NFeContingencyDanfe.getEPECProtocol(epecXml);
+					if (protocol == null) {
+						MLBRNotaFiscalEventLine epec = MLBRNFeContingency.getRegisteredEPEC(p_NF);
+						protocol = epec == null ? null : epec.getLBR_LotSendingProt();
+					}
+					extraParameters.put("ProtocoloEPEC", protocol);
+				}
+			}
+		}
+
 		if (xmlInputStream == null)
 			return null;
 
@@ -136,8 +186,6 @@ public class NFeUtil {
 		} else {
 			logoID = p_NF.getC_BPartner().getLogo_ID();
 		}
-
-		Map<String, Object> extraParameters = new HashMap<String, Object>();
 
 		// generate NFCe QRCode inputstream
 		if (isNFCe) {
@@ -169,6 +217,22 @@ public class NFeUtil {
 
 		return createDanfe(p_NF.getCtx(), xmlInputStream, events, logoID, isNFCe,
 				extraParameters, p_NF.get_TrxName());
+	}
+
+	/**
+	 * NF-e cujo DANFE vale antes da autorização: FS-DA, NFC-e off-line e EPEC já
+	 * registrado no Ambiente Nacional. Nota denegada ou ainda sem XML não imprime.
+	 */
+	private static boolean isPrintableInContingency(MLBRNotaFiscal nf) {
+		if (!NFeContingency.isPrintedBeforeAuthorization(nf.getLBR_NFeTpEmis())
+				|| nf.getLBR_NFeID() == null || nf.getLBR_NFeID().trim().isEmpty()
+				|| nf.isStatusDenegado())
+			return false;
+
+		if (NFeContingency.TPEMIS_EPEC.equals(nf.getLBR_NFeTpEmis()))
+			return MLBRNFeContingency.hasRegisteredEPEC(nf);
+
+		return true;
 	}
 
 	/**
@@ -359,6 +423,7 @@ public class NFeUtil {
 	public static final String VERSAO_CCE		= "1.00";
 	public static final String VERSAO_CAN		= "1.00";
 	public static final String VERSAO_MAN		= "1.00";
+	public static final String VERSAO_EPEC		= "1.00";
 	public static final String VERSAO_QR_CODE 	= "2";
 	public static final String VERSAO_DISTRIBUICAO = "1.00";
 	
@@ -845,9 +910,7 @@ public class NFeUtil {
 		int idx = xml.indexOf("<tpEmis>");
 		if (idx < 0) return null;
 		String tpEmis = xml.substring(idx + 8, idx + 9);
-		if ("6".equals(tpEmis)) return "AN";
-		if ("7".equals(tpEmis)) return "RS";
-		return null;
+		return NFeContingency.getAutorizador(tpEmis);
 	}
 
 	/**
@@ -878,8 +941,52 @@ public class NFeUtil {
 		String token = csc.getName();
 		Timestamp dhEmi = nf.getDateDoc();
 
+		// NFC-e emitida em contingência off-line: o QR Code leva os dados da nota, porque
+		// a SEFAZ ainda não a conhece quando o consumidor consulta
+		if (NFeContingency.TPEMIS_OFFLINE.equals(nf.getLBR_NFeTpEmis())) {
+			if (url == null || url.isEmpty())
+				throw new Exception("URL de consulta pelo QrCode é inválida");
+
+			return url + "?p=" + generateQRCodeNFCeOfflineParams(chNFe, tpAmb,
+					Integer.parseInt(TextUtil.timeToString(dhEmi, "dd")), nf.getGrandTotal(), digest, tokenID, token);
+		}
+
 		// generate
 		return generateQRCodeNFCeURL(chNFe, nVersao, tpAmb, cDest, dhEmi, vNF, vICMS, digest, tokenID, token, url);
+	}
+
+	/**
+	 * Parâmetros do QR Code versão 2 da NFC-e emitida em contingência off-line
+	 * (tpEmis 9): {@code chave|2|tpAmb|dia da emissão|vNF|digVal|cIdToken|hash}.
+	 *
+	 * <p>O digVal vai em hexadecimal (o texto do DigestValue da assinatura), o
+	 * identificador do CSC sem zeros à esquerda, e o hash é o SHA-1, em hexadecimal
+	 * maiúsculo, dos sete primeiros parâmetros separados por "|" e seguidos do CSC
+	 * (Manual de Padrões Técnicos do DANFE NFC-e e QR Code, versão 6.1, item 4.3).
+	 *
+	 * @param chNFe chave de acesso
+	 * @param tpAmb ambiente (1 ou 2)
+	 * @param day dia da emissão (ide/dhEmi)
+	 * @param vNF valor total da nota
+	 * @param digest DigestValue da assinatura do XML
+	 * @param tokenID identificador do CSC
+	 * @param token CSC
+	 * @return o valor do parâmetro {@code p} da URL do QR Code
+	 */
+	public static String generateQRCodeNFCeOfflineParams(String chNFe, String tpAmb, int day, BigDecimal vNF,
+			String digest, String tokenID, String token) throws Exception {
+		if (tokenID == null || tokenID.isEmpty() || token == null || token.isEmpty())
+			throw new Exception(
+					"CSC inválido! Empresa não possui chave de segurança para o QR-Code cadastrada na UF, ou as chaves existentes foram revogadas");
+
+		if (digest == null || digest.isEmpty())
+			throw new Exception("O XML da NFC-e não foi assinado: falta o DigestValue para o QR Code off-line");
+
+		String params = chNFe + "|" + VERSAO_QR_CODE + "|" + tpAmb + "|" + TextUtil.lPad(String.valueOf(day), 2)
+				+ "|" + TextUtil.bigdecimalToString(vNF) + "|" + TextUtil.convertStringToHex(digest)
+				+ "|" + zerosEsquerda(tokenID);
+
+		return params + "|" + TextUtil.byteArrayToHexString(TextUtil.generateSHA1(params + token));
 	}
 	
 	

@@ -23,7 +23,7 @@ import org.compiere.model.*;
 
 /** Generated Model for LBR_NotaFiscalEventLine
  *  @author iDempiere (generated)
- *  @version Release 11 - $Id$ */
+ *  @version Release 13 - $Id$ */
 @org.adempiere.base.Model(table="LBR_NotaFiscalEventLine")
 public class X_LBR_NotaFiscalEventLine extends PO implements I_LBR_NotaFiscalEventLine, I_Persistent
 {
@@ -31,7 +31,7 @@ public class X_LBR_NotaFiscalEventLine extends PO implements I_LBR_NotaFiscalEve
 	/**
 	 *
 	 */
-	private static final long serialVersionUID = 20240603L;
+	private static final long serialVersionUID = 20261211L;
 
     /** Standard Constructor */
     public X_LBR_NotaFiscalEventLine (Properties ctx, int LBR_NotaFiscalEventLine_ID, String trxName)
@@ -197,6 +197,8 @@ public class X_LBR_NotaFiscalEventLine extends PO implements I_LBR_NotaFiscalEve
 	public static final String LBR_NFEEVENTTYPE_Cancellation = "CAN";
 	/** Correction = CCE */
 	public static final String LBR_NFEEVENTTYPE_Correction = "CCE";
+	/** EPEC = EPC */
+	public static final String LBR_NFEEVENTTYPE_EPEC = "EPC";
 	/** Manifest = MAN */
 	public static final String LBR_NFEEVENTTYPE_Manifest = "MAN";
 	/** Set NF-e Event Type.
@@ -1158,6 +1160,7 @@ public class X_LBR_NotaFiscalEventLine extends PO implements I_LBR_NotaFiscalEve
 		return (String)get_Value(COLUMNNAME_LBR_NFeStatus);
 	}
 
+	@Deprecated(since="13") // use better methods with cache
 	public I_LBR_NFeXML getLBR_NFeXML() throws RuntimeException
 	{
 		return (I_LBR_NFeXML)MTable.get(getCtx(), I_LBR_NFeXML.Table_ID)
@@ -1223,6 +1226,7 @@ public class X_LBR_NotaFiscalEventLine extends PO implements I_LBR_NotaFiscalEve
 		return (String)get_Value(COLUMNNAME_LBR_NotaFiscalEventLine_UU);
 	}
 
+	@Deprecated(since="13") // use better methods with cache
 	public I_LBR_NotaFiscalEvent getLBR_NotaFiscalEvent() throws RuntimeException
 	{
 		return (I_LBR_NotaFiscalEvent)MTable.get(getCtx(), I_LBR_NotaFiscalEvent.Table_ID)
@@ -1251,6 +1255,7 @@ public class X_LBR_NotaFiscalEventLine extends PO implements I_LBR_NotaFiscalEve
 		return ii.intValue();
 	}
 
+	@Deprecated(since="13") // use better methods with cache
 	public I_LBR_NotaFiscal getLBR_NotaFiscal() throws RuntimeException
 	{
 		return (I_LBR_NotaFiscal)MTable.get(getCtx(), I_LBR_NotaFiscal.Table_ID)
