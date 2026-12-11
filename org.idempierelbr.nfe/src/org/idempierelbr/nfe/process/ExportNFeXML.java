@@ -107,9 +107,24 @@ public class ExportNFeXML extends SvrProcess
 					MAttachmentEntry[] entries = attach.getEntries();
 					
 					for (MAttachmentEntry mAttachmentEntry : entries) {
-						if (mAttachmentEntry.getFile().getName().endsWith(".xml")) {
-							files.add(mAttachmentEntry.getFile());
+						String name = mAttachmentEntry.getName();
+						// O storage FileSystem devolve "~nome~" sem conteúdo quando o arquivo não existe em disco
+						boolean missing = name.length() > 1 && name.startsWith("~") && name.endsWith("~");
+						if (missing)
+							name = name.substring(1, name.length() - 1);
+
+						if (!name.toLowerCase().endsWith(".xml"))
+							continue;
+
+						File file = missing ? null : mAttachmentEntry.getFile();
+						if (file == null) {
+							String msg = "NF " + nf.getDocumentNo() + ": arquivo do anexo não encontrado - " + name;
+							log.warning(msg);
+							addLog(msg);
+							continue;
 						}
+
+						files.add(file);
 					}
 				}
 			}
