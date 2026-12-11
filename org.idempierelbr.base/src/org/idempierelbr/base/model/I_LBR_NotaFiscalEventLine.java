@@ -23,7 +23,7 @@ import org.compiere.util.KeyNamePair;
 
 /** Generated Interface for LBR_NotaFiscalEventLine
  *  @author iDempiere (generated) 
- *  @version Release 11
+ *  @version Release 13
  */
 @SuppressWarnings("all")
 public interface I_LBR_NotaFiscalEventLine 
@@ -182,6 +182,7 @@ public interface I_LBR_NotaFiscalEventLine
 	/** Get NFe XML	  */
 	public int getLBR_NFeXML_ID();
 
+	@Deprecated(since="13") // use better methods with cache
 	public I_LBR_NFeXML getLBR_NFeXML() throws RuntimeException;
 
     /** Column name LBR_NotaFiscalEventLine_ID */
@@ -223,6 +224,7 @@ public interface I_LBR_NotaFiscalEventLine
 	  */
 	public int getLBR_NotaFiscalEvent_ID();
 
+	@Deprecated(since="13") // use better methods with cache
 	public I_LBR_NotaFiscalEvent getLBR_NotaFiscalEvent() throws RuntimeException;
 
     /** Column name LBR_NotaFiscal_ID */
@@ -238,6 +240,7 @@ public interface I_LBR_NotaFiscalEventLine
 	  */
 	public int getLBR_NotaFiscal_ID();
 
+	@Deprecated(since="13") // use better methods with cache
 	public I_LBR_NotaFiscal getLBR_NotaFiscal() throws RuntimeException;
 
     /** Column name LBR_TipoDeManifestacao */

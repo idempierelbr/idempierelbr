@@ -144,9 +144,10 @@ Layout **NF-e 4.00**, modelos **55** (NF-e) e **65** (NFC-e).
 - **Lote de Nota Fiscal** — envio à SEFAZ em processamento **síncrono ou
   assíncrono**, com **Consultar Recibo na Sefaz** para o retorno do lote.
   O lote pode ser criado automaticamente ao completar a nota.
-- **Contingência** — o tipo de emissão da nota cobre os modos previstos pela
-  SEFAZ (SVC-AN, SVC-RS, FS-DA, off-line para NFC-e, entre outros), para quando
-  o autorizador está indisponível.
+- **Contingência** — janela **Contingência da NF-e** com o período de cada
+  organização e modelo: SVC-AN e SVC-RS conforme a UF, EPEC, FS-DA e NFC-e
+  off-line, com o DANFE de cada forma e o processo **Consultar Status da
+  SEFAZ**. Ver [Contingência da NF-e e da NFC-e](docs/contingencia-nfe.md).
 - **Eventos de NF-e** — **Cancelamento**, **Carta de Correção (CC-e)** e
   **Manifestação do Destinatário**, cada um com seu lote de envio.
 - **Inutilizar Numeração de NF-e** — e a janela **Numeração Inutilizada** com o

@@ -57,6 +57,7 @@ import org.compiere.util.CLogger;
 import org.compiere.util.DB;
 import org.compiere.util.Env;
 import org.compiere.util.Msg;
+import org.idempierelbr.base.util.NFeContingency;
 import org.idempierelbr.base.util.TextUtil;
 
 /**
@@ -540,6 +541,16 @@ public class MLBRNotaFiscal extends X_LBR_NotaFiscal implements DocAction, DocOp
 					if (lot != null && lot.get_ID() > 0)
 						lot.delete(true);
 				}
+
+				// Contingência EPEC: o evento prévio vai ao Ambiente Nacional antes do DANFE,
+				// e o lote acima só é transmitido quando a SEFAZ de origem voltar
+				if (NFeContingency.TPEMIS_EPEC.equals(getLBR_NFeTpEmis())) {
+					try {
+						createEPECEvent();
+					} catch (Exception e) {
+						log.log(Level.SEVERE, "Couldn't create EPEC event", e);
+					}
+				}
 			}
 		}
 		
@@ -548,6 +559,42 @@ public class MLBRNotaFiscal extends X_LBR_NotaFiscal implements DocAction, DocOp
 
 		setDocAction(DOCACTION_Close);
 		return DocAction.STATUS_Completed;	
+	}
+
+	/**
+	 * Cria o lote de evento com o EPEC (Evento Prévio de Emissão em Contingência) da
+	 * nota, para ser enviado ao Ambiente Nacional na janela de eventos da NF-e.
+	 *
+	 * <p>Nota reativada e completada de novo mantém a chave: se ela já tem EPEC
+	 * registrado ou ainda não enviado, não cria outro.
+	 */
+	private void createEPECEvent() {
+		String where = MLBRNotaFiscalEventLine.COLUMNNAME_LBR_NotaFiscal_ID + "=?"
+				+ " AND " + MLBRNotaFiscalEventLine.COLUMNNAME_LBR_NFeID + "=?"
+				+ " AND " + MLBRNotaFiscalEventLine.COLUMNNAME_LBR_NFeEventType + "=?"
+				+ " AND (" + MLBRNotaFiscalEventLine.COLUMNNAME_LBR_NFeStatus + " IS NULL OR "
+				+ MLBRNotaFiscalEventLine.COLUMNNAME_LBR_NFeStatus + " IN ('135','136'))";
+		if (new Query(getCtx(), MLBRNotaFiscalEventLine.Table_Name, where, get_TrxName())
+				.setParameters(get_ID(), getLBR_NFeID(), MLBRNotaFiscalEventLine.LBR_NFEEVENTTYPE_EPEC)
+				.match())
+			return;
+
+		MLBRNotaFiscalEvent event = new MLBRNotaFiscalEvent(getCtx(), 0, get_TrxName());
+		event.setAD_Org_ID(getAD_Org_ID());
+		event.saveEx();
+
+		MLBRNotaFiscalEventLine line = new MLBRNotaFiscalEventLine(getCtx(), 0, get_TrxName());
+		line.setAD_Org_ID(getAD_Org_ID());
+		line.setLBR_NotaFiscalEvent_ID(event.get_ID());
+		line.setLBR_NotaFiscal_ID(get_ID());
+		line.setLBR_NFeEventType(MLBRNotaFiscalEventLine.LBR_NFEEVENTTYPE_EPEC);
+		line.setLBR_NFeEventSeqNo(1);
+		try {
+			line.saveEx();
+		} catch (RuntimeException e) {
+			event.deleteEx(true);
+			throw e;
+		}
 	}
 
 	@Override
@@ -664,7 +711,11 @@ public class MLBRNotaFiscal extends X_LBR_NotaFiscal implements DocAction, DocOp
 		// reactive only if is own doc
 		if(isLBR_IsDocIssuedByOrg()) {
 			setLBR_NFeStatus(null);
-			setLBR_NFeID(null);
+
+			// Nota já impressa em EPEC, FS-DA ou NFC-e off-line: a chave fica, para o XML
+			// ser gerado de novo com o mesmo código numérico (cNF) do DANFE entregue
+			if (!NFeContingency.isPrintedBeforeAuthorization(getLBR_NFeTpEmis()) || getLBR_ContingencyDate() == null)
+				setLBR_NFeID(null);
 		}
 		
 		// After reActivate

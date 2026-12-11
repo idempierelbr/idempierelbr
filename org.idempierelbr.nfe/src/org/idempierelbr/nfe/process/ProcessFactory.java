@@ -42,6 +42,8 @@ public class ProcessFactory implements IProcessFactory {
 			return new GenerateDanfeFromDFe();
 		else if (className.equals("org.idempierelbr.nfe.process.GenerateInvoiceFromDFe"))
 			return new GenerateInvoiceFromDFe();
+		else if (className.equals("org.idempierelbr.nfe.process.NFeStatusServico"))
+			return new NFeStatusServico();
 		else
 			return null;
 	}

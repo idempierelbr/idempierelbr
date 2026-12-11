@@ -44,6 +44,9 @@ public class IdentNFE {
 	private String indIntermed;
 	private String procEmi;
 	private String verProc;
+	// Entrada em contingência: só quando tpEmis for diferente de 1 (leiaute NF-e 4.00, grupo B)
+	private String dhCont;
+	private String xJust;
 	private List<NFERefBean> NFrefs = null;
 
 	public String getcUF() {
@@ -258,6 +261,24 @@ public class IdentNFE {
 			verProc = verProc.trim();
 	
 		this.verProc = verProc;
+	}
+	public String getDhCont() {
+		return dhCont;
+	}
+	public void setDhCont(String dhCont) {
+		if (dhCont != null)
+			dhCont = dhCont.trim();
+
+		this.dhCont = dhCont;
+	}
+	public String getxJust() {
+		return xJust;
+	}
+	public void setxJust(String xJust) {
+		if (xJust != null)
+			xJust = xJust.trim();
+
+		this.xJust = xJust;
 	}
 	public List<NFERefBean> getNFrefs() {
 		return NFrefs;

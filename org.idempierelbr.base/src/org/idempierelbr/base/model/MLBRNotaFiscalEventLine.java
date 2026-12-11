@@ -8,6 +8,7 @@ import org.compiere.model.MDocType;
 import org.compiere.util.DB;
 import org.compiere.util.Env;
 import org.compiere.util.Msg;
+import org.idempierelbr.base.util.NFeContingency;
 
 public class MLBRNotaFiscalEventLine extends X_LBR_NotaFiscalEventLine {
 	
@@ -82,6 +83,26 @@ public class MLBRNotaFiscalEventLine extends X_LBR_NotaFiscalEventLine {
 		
 		// Adjust same org from parent
 		setAD_Org_ID(lot.getAD_Org_ID());
+
+		// O EPEC vai para o Ambiente Nacional, e os outros eventos da NF-e emitida
+		// vão para a SEFAZ autorizadora: não cabem no mesmo lote
+		boolean isEPEC = LBR_NFEEVENTTYPE_EPEC.equals(getLBR_NFeEventType());
+		for (MLBRNotaFiscalEventLine other : lines) {
+			if (isEPEC != LBR_NFEEVENTTYPE_EPEC.equals(other.getLBR_NFeEventType())) {
+				log.saveError("Error", "O EPEC vai para o Ambiente Nacional e não pode estar no mesmo lote de outros eventos.");
+				return false;
+			}
+		}
+
+		if (isEPEC) {
+			MLBRNotaFiscal nf = getLBR_NotaFiscal_ID() > 0
+					? new MLBRNotaFiscal(getCtx(), getLBR_NotaFiscal_ID(), get_TrxName()) : null;
+			if (nf == null || !MLBRNotaFiscal.MODEL_NFE.equals(nf.getLBR_NFeModel())
+					|| !NFeContingency.TPEMIS_EPEC.equals(nf.getLBR_NFeTpEmis())) {
+				log.saveError("Error", "O EPEC só vale para NF-e (modelo 55) emitida em contingência EPEC (forma de emissão 4).");
+				return false;
+			}
+		}
 		
 		if (getLBR_NotaFiscal_ID() > 0) {
 			// Check consistency with Lot Org
