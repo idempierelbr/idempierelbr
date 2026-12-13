@@ -196,6 +196,9 @@
 	<field name="dhRecbto" class="java.lang.String">
 		<fieldDescription><![CDATA[/nfeProc/protNFe/infProt/dhRecbto]]></fieldDescription>
 	</field>
+	<field name="tpEmis" class="java.lang.String">
+		<fieldDescription><![CDATA[/nfeProc/NFe/infNFe/ide/tpEmis]]></fieldDescription>
+	</field>
 	<field name="destinatarioRazaoSocial" class="java.lang.String">
 		<fieldDescription><![CDATA[/nfeProc/NFe/infNFe/dest/xNome]]></fieldDescription>
 	</field>
@@ -667,7 +670,16 @@ $F{chaveAcesso}.substring(43,47)]]></textFieldExpression>
 		</groupHeader>
 	</group>
 	<title>
-		<band height="69" splitType="Immediate">
+		<band height="91" splitType="Immediate">
+			<textField>
+				<reportElement positionType="Float" x="0" y="70" width="226" height="20" isRemoveLineWhenBlank="true" uuid="145aeb9f-9642-43ad-9132-2813d8152354">
+					<printWhenExpression><![CDATA[$F{nProt} == null && !"1".equals($F{tpEmis})]]></printWhenExpression>
+				</reportElement>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font fontName="Liberation Sans" size="8" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA["EMITIDA EM CONTINGÊNCIA\nPendente de autorização"]]></textFieldExpression>
+			</textField>
 			<image scaleImage="FillFrame">
 				<reportElement x="0" y="12" width="45" height="30" uuid="6284d318-17d3-4c2b-9770-9942cffa8cdd">
 					<property name="local_mesure_unitheight" value="pixel"/>
@@ -843,12 +855,12 @@ da Nota Fiscal de Consumidor Eletrônica]]></text>
 				</textElement>
 				<text><![CDATA[Consulta via Leitor QR Code]]></text>
 			</staticText>
-			<textField isBlankWhenNull="true">
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
 				<reportElement key="textField-66" mode="Transparent" x="0" y="154" width="226" height="12" uuid="01c0c69e-fe93-445d-8828-1fc2acea0a19"/>
-				<textElement textAlignment="Center" verticalAlignment="Bottom">
+				<textElement textAlignment="Center" verticalAlignment="Bottom" markup="styled">
 					<font fontName="Liberation Sans" size="7" isBold="false"/>
 				</textElement>
-				<textFieldExpression><![CDATA["Protocolo de Autorização: "+$F{nProt}+" "+$F{dhRecbto}.substring(8,10)+"/"+
+				<textFieldExpression><![CDATA[$F{nProt} == null ? (!"1".equals($F{tpEmis}) ? "<style isBold=\"true\" size=\"8\">EMITIDA EM CONTINGÊNCIA\nPendente de autorização</style>" : null) : "Protocolo de Autorização: "+$F{nProt}+" "+$F{dhRecbto}.substring(8,10)+"/"+
 $F{dhRecbto}.substring(5,7)+"/"+
 $F{dhRecbto}.substring(0,4)+" "+
 $F{dhRecbto}.substring(11,19)]]></textFieldExpression>

@@ -63,6 +63,16 @@ class IdentNFEOrderTest {
 	}
 
 	@Test
+	void contingencyFieldsComeRightAfterVerProcAndBeforeNFref() {
+		List<String> order = fieldOrder();
+
+		// Leiaute NF-e 4.00: verProc, (dhCont, xJust)?, NFref*
+		assertThat(order.indexOf("dhCont")).isEqualTo(order.indexOf("verProc") + 1);
+		assertThat(order.indexOf("xJust")).isEqualTo(order.indexOf("dhCont") + 1);
+		assertThat(order.indexOf("NFrefs")).isEqualTo(order.indexOf("xJust") + 1);
+	}
+
+	@Test
 	void advanceGroupStartsEmptyAndRejectsBlankKeys() {
 		PagAntecipadoBean pag = new PagAntecipadoBean();
 

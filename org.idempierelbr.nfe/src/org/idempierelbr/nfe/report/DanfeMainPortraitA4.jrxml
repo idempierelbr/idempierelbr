@@ -38,6 +38,15 @@
 	</subDataset>
 	<parameter name="logotipo" class="java.io.InputStream" isForPrompting="false"/>
 	<parameter name="Eventos_Datasource" class="java.io.InputStream" isForPrompting="false"/>
+	<parameter name="DadosNFe" class="java.lang.String" isForPrompting="false">
+		<parameterDescription><![CDATA[Contingência FS-DA, ainda sem autorização: os 36 dígitos do código de barras adicional "Dados da NF-e" (MOC 7.0, Anexo II, item 3.9.2)]]></parameterDescription>
+	</parameter>
+	<parameter name="ProtocoloEPEC" class="java.lang.String" isForPrompting="false">
+		<parameterDescription><![CDATA[Contingência EPEC, ainda sem autorização: número, data e hora do protocolo do EPEC (MOC 7.0, Anexo II, item 3.9.3)]]></parameterDescription>
+	</parameter>
+	<parameter name="TextoContingencia" class="java.lang.String" isForPrompting="false">
+		<parameterDescription><![CDATA[DANFE impresso em contingência: expressão obrigatória, entrada em contingência e justificativa, em HTML]]></parameterDescription>
+	</parameter>
 	<queryString language="xPath"><![CDATA[/nfeProc/NFe/infNFe/det]]></queryString>
 	<field name="chave" class="java.lang.String">
 		<fieldDescription><![CDATA[/nfeProc/NFe/infNFe/@Id]]></fieldDescription>
@@ -664,8 +673,18 @@ NOTA FISCAL ELETRÔNICA]]></text>
 					</textElement>
 					<textFieldExpression><![CDATA[$F{chave}.substring(3).replaceAll("(.{4})", "$1 ").trim()]]></textFieldExpression>
 				</textField>
+				<componentElement>
+					<reportElement x="312" y="64" width="246" height="33" uuid="5fdcb24b-32b9-46e1-8cac-0c1eecf016a4">
+						<printWhenExpression><![CDATA[$P{DadosNFe} != null]]></printWhenExpression>
+					</reportElement>
+					<jr:barbecue xmlns:jr="http://jasperreports.sourceforge.net/jasperreports/components" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports/components http://jasperreports.sourceforge.net/xsd/components.xsd" type="Code128C" drawText="false" checksumRequired="false" barHeight="0">
+						<jr:codeExpression><![CDATA[$P{DadosNFe}]]></jr:codeExpression>
+					</jr:barbecue>
+				</componentElement>
 				<staticText>
-					<reportElement x="308" y="62" width="254" height="37" uuid="45efaea0-d1c8-5de9-8917-a5a958a1694e"/>
+					<reportElement x="308" y="62" width="254" height="37" uuid="45efaea0-d1c8-5de9-8917-a5a958a1694e">
+						<printWhenExpression><![CDATA[$P{DadosNFe} == null]]></printWhenExpression>
+					</reportElement>
 					<textElement textAlignment="Center" verticalAlignment="Middle">
 						<font fontName="Liberation Serif" size="8"/>
 					</textElement>
@@ -697,19 +716,19 @@ NOTA FISCAL ELETRÔNICA]]></text>
 						<pen lineWidth="0.5"/>
 					</graphicElement>
 				</rectangle>
-				<staticText>
+				<textField>
 					<reportElement x="347" y="101" width="216" height="7" forecolor="#555555" uuid="3590ce26-1833-5d40-8c0f-e297ada76bdc"/>
 					<textElement textAlignment="Left" verticalAlignment="Top">
 						<font fontName="Liberation Serif" size="6"/>
 					</textElement>
-					<text><![CDATA[PROTOCOLO DE AUTORIZAÇÃO DE USO]]></text>
-				</staticText>
+					<textFieldExpression><![CDATA[$P{DadosNFe} != null ? "DADOS DA NF-E" : $P{ProtocoloEPEC} != null ? "PROTOCOLO DE AUTORIZAÇÃO DO EPEC" : "PROTOCOLO DE AUTORIZAÇÃO DE USO"]]></textFieldExpression>
+				</textField>
 				<textField textAdjust="ScaleFont" isBlankWhenNull="true">
 					<reportElement x="347" y="108" width="216" height="12" uuid="ae80db6b-cab7-5380-9ad4-d2de13adf79f"/>
 					<textElement textAlignment="Center" verticalAlignment="Middle">
 						<font fontName="Liberation Serif" size="10" isBold="true"/>
 					</textElement>
-					<textFieldExpression><![CDATA[$F{nProt} + " - " + $F{dhRecbto}.substring(8,10) + "/" + $F{dhRecbto}.substring(5,7) + "/" + $F{dhRecbto}.substring(0,4) + " " + $F{dhRecbto}.substring(11,19)]]></textFieldExpression>
+					<textFieldExpression><![CDATA[$P{DadosNFe} != null ? $P{DadosNFe}.replaceAll("(.{4})", "$1 ").trim() : $P{ProtocoloEPEC} != null ? $P{ProtocoloEPEC} : $F{nProt} == null || $F{dhRecbto} == null ? null : $F{nProt} + " - " + $F{dhRecbto}.substring(8,10) + "/" + $F{dhRecbto}.substring(5,7) + "/" + $F{dhRecbto}.substring(0,4) + " " + $F{dhRecbto}.substring(11,19)]]></textFieldExpression>
 				</textField>
 				<rectangle>
 					<reportElement mode="Transparent" x="0" y="120" width="179" height="20" uuid="a91ad350-161f-5cda-b291-837a85040a41"/>
@@ -2543,7 +2562,7 @@ NOTA FISCAL ELETRÔNICA]]></text>
 				<textElement textAlignment="Left" verticalAlignment="Top" markup="html">
 					<font fontName="Liberation Serif" size="6"/>
 				</textElement>
-				<textFieldExpression><![CDATA[($F{infAdFisco} != null ? "Inf. de interesse do fisco: " + $F{infAdFisco}.replaceAll(" - ", "<br>") + "<br>" : "") + ($F{infCpl} != null ? "Inf. de interesse do contribuinte: " + $F{infCpl}.replaceAll(" - ", "<br>") + "<br>" : "") + ($F{refNFe} != null ? "Chave da NF-e referenciada: " + $F{refNFe} : "")]]></textFieldExpression>
+				<textFieldExpression><![CDATA[($P{TextoContingencia} != null ? $P{TextoContingencia} + "<br>" : "") + ($F{infAdFisco} != null ? "Inf. de interesse do fisco: " + $F{infAdFisco}.replaceAll(" - ", "<br>") + "<br>" : "") + ($F{infCpl} != null ? "Inf. de interesse do contribuinte: " + $F{infCpl}.replaceAll(" - ", "<br>") + "<br>" : "") + ($F{refNFe} != null ? "Chave da NF-e referenciada: " + $F{refNFe} : "")]]></textFieldExpression>
 			</textField>
 			<rectangle>
 				<reportElement mode="Transparent" x="380" y="12" width="185" height="76" uuid="44760814-77a8-526c-aea1-ab4f26ccebc8"/>

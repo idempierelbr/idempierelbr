@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Suporte comercial (LescanoTech)
+    url: https://www.lescano.com.br/idempiere?utm_source=github&utm_medium=issues
+    about: Suporte, atualização de versão, customização e implantação de iDempiere, com ou sem o LBR, pela empresa que mantém o projeto.

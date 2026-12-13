@@ -72685,8 +72685,8 @@ Não Contribuinte</value>
   <value column="PO_PrintName" original=""/>
  </row>
  <row trl="Y" uuid="1cb5384d-0431-4e20-bab8-b4cb974e31cc">
-  <value column="Name" original="Contingency Date">Data de Entrada em Contigência</value>
-  <value column="PrintName" original="Contingency Date">Data de Entrada em Contigência</value>
+  <value column="Name" original="Contingency Date">Data de Entrada em Contingência</value>
+  <value column="PrintName" original="Contingency Date">Data de Entrada em Contingência</value>
   <value column="Description" original=""/>
   <value column="Help" original=""/>
   <value column="Placeholder" original=""/>
@@ -72696,8 +72696,8 @@ Não Contribuinte</value>
   <value column="PO_PrintName" original=""/>
  </row>
  <row trl="Y" uuid="91498426-0c3b-438a-8f28-5d7a4a8b41f7">
-  <value column="Name" original="Contingency Reason">Justificativa de Entrada em Contigência</value>
-  <value column="PrintName" original="Contingency Reason">Justificativa de Entrada em Contigência</value>
+  <value column="Name" original="Contingency Reason">Justificativa de Entrada em Contingência</value>
+  <value column="PrintName" original="Contingency Reason">Justificativa de Entrada em Contingência</value>
   <value column="Description" original=""/>
   <value column="Help" original=""/>
   <value column="Placeholder" original=""/>

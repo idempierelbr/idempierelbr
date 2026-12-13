@@ -21,6 +21,7 @@ import org.compiere.util.CLogger;
 import org.compiere.util.Env;
 import org.idempierelbr.base.model.MLBRDocLineDetailsNfe;
 import org.idempierelbr.base.model.MLBRDocLineDetailsTax;
+import org.idempierelbr.base.model.MLBRNFeContingency;
 import org.idempierelbr.base.model.MLBRNotaFiscal;
 import org.idempierelbr.base.model.MLBRNotaFiscalLine;
 import org.idempierelbr.base.model.MLBRNotaFiscalPay;
@@ -71,6 +72,10 @@ public class EventHandler extends AbstractEventHandler {
 		if (po instanceof MLBRNotaFiscal && (event.getTopic().equals(IEventTopics.DOC_AFTER_PREPARE))) {
 			MLBRNotaFiscal nf = (MLBRNotaFiscal)po;
 			NFeUtil nfeUtil = new NFeUtil(nf);
+
+			// Forma de emissão (normal ou contingência) com que o XML vai ser gerado
+			if (nf.isLBR_IsDocIssuedByOrg())
+				MLBRNFeContingency.applyTo(nf);
 			
 			// Calculate Taxes
 			if (!nfeUtil.calculateTaxTotal())
