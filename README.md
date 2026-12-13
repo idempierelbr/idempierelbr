@@ -12,6 +12,8 @@ NF-e · NFC-e · NFS-e · Recepção de DF-e · SPED EFD · Boleto e CNAB 240 ·
 [![NF-e](https://img.shields.io/badge/NF--e-4.00-555)](https://www.nfe.fazenda.gov.br/)
 [![Licença](https://img.shields.io/badge/licen%C3%A7a-GPL--2.0-2ea043)](#licença)
 
+Mantido pela [LescanoTech](https://www.lescano.com.br/idempiere?utm_source=github&utm_medium=readme&utm_content=topo) · [suporte comercial](#suporte-comercial)
+
 </div>
 
 ## Sumário
@@ -38,6 +40,7 @@ NF-e · NFC-e · NFS-e · Recepção de DF-e · SPED EFD · Boleto e CNAB 240 ·
 - [Configuração](#configuração)
 - [Testes](#testes)
 - [Como contribuir](#como-contribuir)
+- [Suporte comercial](#suporte-comercial)
 - [Agradecimentos](#agradecimentos)
 - [Licença](#licença)
 
@@ -485,6 +488,31 @@ provedores de NFS-e, testes.
 - Rode `mvn verify -Ptestes` antes de abrir a PR.
 
 Problemas e dúvidas: [issues](https://github.com/idempierelbr/idempierelbr/issues).
+
+## Suporte comercial
+
+<a href="https://www.lescano.com.br/idempiere?utm_source=github&utm_medium=readme&utm_content=secao">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/lescanotech-escuro.svg">
+    <img src="docs/img/lescanotech-claro.svg" alt="LescanoTech" height="40">
+  </picture>
+</a>
+
+O iDempiereLBR é mantido principalmente pela **LescanoTech**, que trabalha com
+o iDempiere há 15 anos e contribui também com o código do próprio iDempiere.
+Para empresas que usam ou vão adotar o iDempiere, com ou sem o LBR:
+
+- suporte contínuo, por contrato mensal;
+- atualização de versão, com as customizações migradas e testadas;
+- customizações e plugins pelos pontos de extensão oficiais;
+- fiscal brasileiro e adaptação à reforma tributária;
+- implantação.
+
+Contato: [lescano.com.br/idempiere](https://www.lescano.com.br/idempiere?utm_source=github&utm_medium=readme&utm_content=secao) ·
+[alan@lescano.com.br](mailto:alan@lescano.com.br)
+
+As issues continuam abertas a todos: o suporte comercial é para quem precisa de
+atendimento dedicado, prazo ou desenvolvimento sob medida.
 
 ## Agradecimentos
 
