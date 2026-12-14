@@ -9,6 +9,7 @@ Bundle-ActivationPolicy: lazy
 Require-Bundle: org.adempiere.base;bundle-version="13.0.0",
  org.idempiere.test;bundle-version="13.0.0",
  org.idempierelbr.nfe;bundle-version="13.0.0",
+ org.idempierelbr.nfs.nacional;bundle-version="13.0.0",
  org.idempierelbr.base;bundle-version="13.0.0",
  org.idempierelbr.rtc;bundle-version="13.0.0",
  org.idempierelbr.sped;bundle-version="13.0.0",
@@ -23,4 +24,5 @@ Import-Package: org.adempiere.webui.component,
  org.junit.jupiter.params;version="5.9.0",
  org.junit.jupiter.params.provider;version="5.9.0",
  org.mockito,
- org.mockito.junit.jupiter
+ org.mockito.junit.jupiter,
+ org.osgi.framework
