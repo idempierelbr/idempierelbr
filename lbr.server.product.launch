@@ -500,6 +500,7 @@
         <setEntry value="org.idempierelbr.mdfe@4:true"/>
         <setEntry value="org.idempierelbr.nfe@4:true"/>
         <setEntry value="org.idempierelbr.nfs@4:true"/>
+        <setEntry value="org.idempierelbr.nfs.nacional@4:true"/>
         <setEntry value="org.idempierelbr.open-items@4:true"/>
         <setEntry value="org.idempierelbr.sped@4:true"/>
         <setEntry value="org.idempierelbr.tax@4:true"/>
