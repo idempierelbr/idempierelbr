@@ -8,6 +8,7 @@ import java.time.format.DateTimeFormatter;
 import org.compiere.model.MBPartner;
 import org.compiere.model.MOrgInfo;
 import org.compiere.model.MSysConfig;
+import org.compiere.model.Query;
 import org.compiere.util.CLogger;
 import org.idempierelbr.base.model.MLBRNFS;
 import org.idempierelbr.base.model.MLBRNFSConfig;
@@ -45,8 +46,9 @@ import org.idempierelbr.nfs.nacional.xml.EventoXmlWriter;
  *   - generateXML: PRONTO (DPS validado contra o XSD v1.01 e assinado).
  *   - sendNFSe / cancelNFSe / queryNFSeByRPS: conforme o contrato da API
  *     Sefin Nacional; nunca testados contra a homologacao real.
- *   - substituteNFSe: PRONTO (DPS com grupo subst); falta so' um status
- *     proprio de "substituida" no LBR_NFS para acionar a marca d'agua.
+ *   - substituteNFSe: PRONTO (DPS com grupo subst); depois do envio marca a
+ *     NFS-e antiga, se existir no sistema, com o status "Substituida" (valor
+ *     "3" da lista LBR_NFSeStatus, que precisa existir no dicionario).
  *   - Lote (sendRPSLot/queryRPSLot) nao se aplica ao padrao nacional.
  *
  * Colunas opcionais do LBR_NFS (lidas so' se existirem na tabela):
@@ -57,6 +59,16 @@ import org.idempierelbr.nfs.nacional.xml.EventoXmlWriter;
 public class NFSeNacional implements INFSe {
 
 	private static final CLogger log = CLogger.getCLogger(NFSeNacional.class);
+
+	/**
+	 * Valor "Substituida" da lista LBR_NFSeStatus (AD_Reference 800030).
+	 *
+	 * Literal de proposito: a constante gerada (X_LBR_NFS.LBR_NFSESTATUS_Substituida)
+	 * so' existe depois que o valor "3" for criado no dicionario e o modelo
+	 * regenerado. Quando isso acontecer, trocar este valor por ela.
+	 * Atencao: a mesma lista 800030 e' usada por LBR_NFS.LBR_RPSStatus.
+	 */
+	public static final String STATUS_SUBSTITUIDA = "3";
 
 	private static final String VER_APLIC = "idempierelbr-1.0";
 
@@ -201,14 +213,57 @@ public class NFSeNacional implements INFSe {
 		// fluxo de envio e' o mesmo do sendNFSe.
 		sendNFSe(m_nfs);
 
-		// TODO: a NFS-e antiga (identificada por LBR_NFSeSubstituida) deveria
-		// ficar marcada de alguma forma como substituida, para o DANFSe dela
-		// passar a exibir a marca d'agua "SUBSTITUIDA" (ver
-		// DanfeNacionalUtil.generateWatermark). Isso exige um valor novo na
-		// lista de referencia LBR_NFSeStatus (AD_Ref_List 800030) - hoje so'
-		// existem Normal e Cancelado - por isso a nota antiga NAO e' tocada
-		// aqui de proposito, em vez de marca-la com um status que nao seria
-		// exatamente correto (ela nao foi "cancelada", foi "substituida").
+		// A nova NFS-e ja' foi autorizada. Marca a antiga (se ela existir neste
+		// sistema) como substituida, para o DANFSe dela exibir a marca d'agua
+		// "SUBSTITUIDA" (NT-008, item 2.5.2).
+		marcarSubstituida(m_nfs);
+	}
+
+	/**
+	 * Marca como "Substituida" a LBR_NFS cuja chave de acesso (LBR_NFSeID) e'
+	 * a chave substituida informada em {@code nova.getLBR_NFSeSubstituida()}.
+	 *
+	 * Chamado DEPOIS do envio bem-sucedido da nova nota: a substituicao ja'
+	 * existe na Sefin Nacional, entao uma falha aqui NAO e' relancada (isso
+	 * desfaria a transacao e perderia a nova nota ja' gravada). Fica no log
+	 * com as duas chaves para ajuste manual.
+	 *
+	 * A nota antiga pode nao existir neste sistema (emitida por outro
+	 * sistema ou em outra base): nesse caso nao ha o que marcar.
+	 */
+	private void marcarSubstituida(MLBRNFS nova) {
+
+		String chaveSubstituida = nova.getLBR_NFSeSubstituida().trim();
+
+		try {
+			MLBRNFS antiga = new Query(nova.getCtx(), MLBRNFS.Table_Name,
+					MLBRNFS.COLUMNNAME_LBR_NFSeID + "=? AND " + MLBRNFS.COLUMNNAME_LBR_NFS_ID + "<>?",
+					nova.get_TrxName())
+					.setClient_ID()
+					.setParameters(chaveSubstituida, nova.get_ID())
+					.first();
+
+			if (antiga == null) {
+				log.info("NFS-e substituida " + chaveSubstituida
+						+ " nao existe neste sistema; nada a marcar. Nova NFS-e: " + nova.getLBR_NFSeID());
+				return;
+			}
+
+			// Uma nota cancelada nao volta a ser "substituida"
+			if (X_LBR_NFS.LBR_NFSESTATUS_Cancelado.equals(antiga.getLBR_NFSeStatus())) {
+				log.warning("NFS-e substituida " + chaveSubstituida
+						+ " esta cancelada; status mantido. Nova NFS-e: " + nova.getLBR_NFSeID());
+				return;
+			}
+
+			antiga.setLBR_NFSeStatus(STATUS_SUBSTITUIDA);
+			antiga.saveEx();
+
+			log.info("NFS-e " + chaveSubstituida + " marcada como substituida pela " + nova.getLBR_NFSeID());
+		} catch (Exception e) {
+			log.severe("NFS-e " + nova.getLBR_NFSeID() + " autorizada, mas falhou ao marcar a "
+					+ chaveSubstituida + " como substituida (ajustar o status manualmente): " + e);
+		}
 	}
 
 	@Override
