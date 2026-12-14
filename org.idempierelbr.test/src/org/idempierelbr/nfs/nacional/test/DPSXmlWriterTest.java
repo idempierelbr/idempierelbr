@@ -1,0 +1,180 @@
+package org.idempierelbr.nfs.nacional.test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.StringReader;
+import java.net.URL;
+
+import javax.xml.XMLConstants;
+import javax.xml.transform.stream.StreamSource;
+import javax.xml.validation.Schema;
+import javax.xml.validation.SchemaFactory;
+import javax.xml.validation.Validator;
+
+import org.idempierelbr.nfs.nacional.xml.DPSData;
+import org.idempierelbr.nfs.nacional.xml.DPSXmlWriter;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.osgi.framework.Bundle;
+import org.osgi.framework.BundleContext;
+import org.osgi.framework.FrameworkUtil;
+
+/**
+ * Valida os cenários essenciais do DPSXmlWriter diretamente contra o XSD
+ * oficial v1.01, sem inicializar o iDempiere ou acessar banco de dados.
+ */
+class DPSXmlWriterTest {
+
+	private static final String BUNDLE_NAME = "org.idempierelbr.nfs.nacional";
+	private static final String XSD_PATH = "org/idempierelbr/nfs/nacional/xsd/DPS_v1.01.xsd";
+
+	private static Schema schema;
+
+	@BeforeAll
+	static void carregarSchemaDPS() throws Exception {
+		Bundle bundle = localizarBundleNacional();
+		URL schemaUrl = bundle.getEntry(XSD_PATH);
+		assertThat(schemaUrl).as("XSD oficial da DPS v1.01").isNotNull();
+
+		SchemaFactory factory = SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI);
+		factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+		schema = factory.newSchema(schemaUrl);
+	}
+
+	@Test
+	void validaPrestadorETomadorCnpjComEndereco() throws Exception {
+		DPSData d = dadosBasicos();
+		d.tomaCNPJ = "12345678000195";
+		d.tomaNome = "Tomador Ltda";
+		d.tomaEnd = enderecoTomador();
+
+		validar(d);
+	}
+
+	@Test
+	void validaTomadorCpf() throws Exception {
+		DPSData d = dadosBasicos();
+		d.tomaCPF = "12345678909";
+		d.tomaNome = "Pessoa Física";
+
+		validar(d);
+	}
+
+	@Test
+	void validaDpsSemTomador() throws Exception {
+		validar(dadosBasicos());
+	}
+
+	@Test
+	void validaDescontosCondicionadoEIncondicionado() throws Exception {
+		DPSData d = dadosBasicos();
+		d.vDescIncond = "5.00";
+		d.vDescCond = "10.00";
+
+		validar(d);
+	}
+
+	@Test
+	void validaGrupoDeSubstituicao() throws Exception {
+		DPSData d = dadosBasicos();
+		d.chSubstda = repetir('1', 50);
+		d.substCMotivo = "99";
+		d.substXMotivo = "Substituição para correção de dados";
+
+		validar(d);
+	}
+
+	@Test
+	void validaSimplesNacionalMeEppSemAliquota() throws Exception {
+		DPSData d = dadosBasicos();
+		d.opSimpNac = "3";
+		d.regApTribSN = "1";
+		d.pAliq = null;
+
+		String xml = DPSXmlWriter.toXml(d);
+		assertThat(xml).contains("<regApTribSN>1</regApTribSN>")
+				.doesNotContain("<pAliq>");
+		validar(xml);
+	}
+
+	@Test
+	void escapaTextoERemoveCaractereDeControle() throws Exception {
+		DPSData d = dadosBasicos();
+		d.xDescServ = "Serviço & manutenção <especial>" + (char) 0x01 + " concluída";
+
+		String xml = DPSXmlWriter.toXml(d);
+		assertThat(xml).contains("Serviço &amp; manutenção &lt;especial&gt;")
+				.doesNotContain(String.valueOf((char) 0x01));
+
+		validar(xml);
+	}
+
+	private static DPSData dadosBasicos() {
+		DPSData d = new DPSData();
+		d.id = DPSXmlWriter.buildId("3550308", "2", "12345678000195", "1", "1");
+		d.tpAmb = "2";
+		d.dhEmi = "2026-12-14T10:00:00-03:00";
+		d.verAplic = "iDempiereLBR";
+		d.serie = "1";
+		d.nDPS = "1";
+		d.dCompet = "2026-12-14";
+		d.tpEmit = "1";
+		d.cLocEmi = "3550308";
+
+		d.prestCNPJ = "12345678000195";
+		d.opSimpNac = "1";
+		d.regEspTrib = "0";
+
+		d.cLocPrestacao = "3550308";
+		d.cTribNac = "010101";
+		d.xDescServ = "Serviço de teste";
+		d.vServ = "100.00";
+		d.tribISSQN = "1";
+		d.tpRetISSQN = "1";
+		d.indTotTrib = "0";
+		return d;
+	}
+
+	private static DPSData.Endereco enderecoTomador() {
+		DPSData.Endereco e = new DPSData.Endereco();
+		e.cMun = "3550308";
+		e.cep = "01001000";
+		e.xLgr = "Praça da Sé";
+		e.nro = "100";
+		e.xCpl = "Sala 1";
+		e.xBairro = "Sé";
+		return e;
+	}
+
+	private static void validar(DPSData d) throws Exception {
+		validar(DPSXmlWriter.toXml(d));
+	}
+
+	private static void validar(String xml) throws Exception {
+		Validator validator = schema.newValidator();
+		validator.validate(new StreamSource(new StringReader(xml)));
+	}
+
+	private static String repetir(char caractere, int quantidade) {
+		StringBuilder valor = new StringBuilder(quantidade);
+		for (int i = 0; i < quantidade; i++) {
+			valor.append(caractere);
+		}
+		return valor.toString();
+	}
+
+	private static Bundle localizarBundleNacional() {
+		Bundle testBundle = FrameworkUtil.getBundle(DPSXmlWriterTest.class);
+		assertThat(testBundle).as("Bundle de testes OSGi").isNotNull();
+
+		BundleContext context = testBundle.getBundleContext();
+		assertThat(context).as("Contexto OSGi do bundle de testes").isNotNull();
+
+		for (Bundle bundle : context.getBundles()) {
+			if (BUNDLE_NAME.equals(bundle.getSymbolicName())) {
+				return bundle;
+			}
+		}
+		throw new AssertionError("Bundle não encontrado: " + BUNDLE_NAME);
+	}
+}
