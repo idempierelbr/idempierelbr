@@ -175,10 +175,13 @@ public class EventHandler extends AbstractEventHandler {
 					if (iLine.getC_OrderLine_ID() > 0) { // Invoice generated to an order
 						lineFrom = new MOrderLine(details.getCtx(), iLine.getC_OrderLine_ID(), details.get_TrxName());
 						qtyFrom = ((MOrderLine) lineFrom).getQtyOrdered();
-					} else if (iLine.getM_InOutLine_ID() > 0) { // Invoice generated to an RMA
+					} else if (iLine.getM_InOutLine_ID() > 0) { // Invoice generated from a receipt/shipment
 						MInOutLine inOutLine = new MInOutLine(details.getCtx(), iLine.getM_InOutLine_ID(), details.get_TrxName());
-						lineFrom = new MRMALine(details.getCtx(), inOutLine.getM_RMALine_ID(), details.get_TrxName());
-						qtyFrom = ((MRMALine) lineFrom).getQty();
+						// Copy taxes only from an RMA; a receipt without order or RMA gets its taxes calculated
+						if (inOutLine.getM_RMALine_ID() > 0) {
+							lineFrom = new MRMALine(details.getCtx(), inOutLine.getM_RMALine_ID(), details.get_TrxName());
+							qtyFrom = ((MRMALine) lineFrom).getQty();
+						}
 					}
 					
 					qtyTo = iLine.getQtyInvoiced();
