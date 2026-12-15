@@ -161,7 +161,7 @@
 			<staticText>
 				<reportElement x="298" y="84" width="144" height="8"/>
 				<textElement><font fontName="DejaVu Sans" size="6" isBold="true"/></textElement>
-				<text><![CDATA[DATA E HORA DA EMISSAO DA DPS]]></text>
+				<text><![CDATA[DATA E HORA DA EMISSÃO DA DPS]]></text>
 			</staticText>
 
 			<textField textAdjust="ScaleFont">
@@ -665,7 +665,7 @@
 			<staticText>
 				<reportElement x="153" y="612" width="144" height="8"/>
 				<textElement><font fontName="DejaVu Sans" size="6" isBold="true"/></textElement>
-				<text><![CDATA[VALOR LIQUIDO DA NFS-e]]></text>
+				<text><![CDATA[VALOR LÍQUIDO DA NFS-e]]></text>
 			</staticText>
 
 			<textField textAdjust="ScaleFont">
