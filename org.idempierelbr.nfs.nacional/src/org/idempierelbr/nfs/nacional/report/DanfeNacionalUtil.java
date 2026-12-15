@@ -109,7 +109,7 @@ public class DanfeNacionalUtil {
 		if (marca != null)
 			params.put("watermark", new ByteArrayInputStream(generateWatermark(marca)));
 
-		JasperPrint print = JasperFillManager.fillReport(getCompiledReport(), params, new JREmptyDataSource(1));
+		JasperPrint print = JasperFillManager.fillReport(getReport(), params, new JREmptyDataSource(1));
 		return JasperExportManager.exportReportToPdf(print);
 	}
 
@@ -352,11 +352,11 @@ public class DanfeNacionalUtil {
 		if (cachedReport != null)
 			return cachedReport;
 
-		try (InputStream jrxml = DanfeNacionalUtil.class.getClassLoader()
+		try (InputStream reportStream = DanfeNacionalUtil.class.getClassLoader()
 				.getResourceAsStream("org/idempierelbr/nfs/nacional/report/DANFSe.jasper")) {
-			if (jrxml == null)
+			if (reportStream == null)
 				throw new Exception("DANFSe.jasper nao encontrado no bundle");
-			cachedReport = (JasperReport) JRLoader.loadObject(jrxml);
+			cachedReport = (JasperReport) JRLoader.loadObject(reportStream);
 		}
 		return cachedReport;
 	}
