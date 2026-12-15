@@ -126,7 +126,7 @@ public class DPSXmlWriter {
 	 * + Número do DPS (15).
 	 *
 	 * @param tipoInscricao valor do "Tipo de Inscrição Federal". O XSD não
-	 *                      lista os codigos; a convencao usada aqui (1 = CPF,
+	 *                      lista os códigos; a convenção usada aqui (1 = CPF,
 	 *                      2 = CNPJ) deve ser confirmada no manual/homologação.
 	 */
 	public static String buildId(String cLocEmi, String tipoInscricao, String inscricaoFederal,

@@ -103,7 +103,7 @@ public class DPSXmlBuilder {
 			d.prestIM = im.length() > 15 ? im.substring(0, 15) : im;
 
 		// Não enviamos xNome/end/fone/email do prestador: são opcionais no schema
-		// e, quando o prestador emite, o ADN os obtem do cadastro nacional.
+		// e, quando o prestador emite, o ADN os obtém do cadastro nacional.
 
 		fillRegime(d);
 

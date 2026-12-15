@@ -45,7 +45,7 @@ import com.google.zxing.qrcode.QRCodeWriter;
  * Técnica no 008 - Especificações Técnicas do DANFSe (SE/CGNFS-e, v1.0).
  *
  * Os valores são lidos do XML autorizado da NFS-e aqui em Java (XPath),
- * já formatados (máscaras de CNPJ/CPF/CEP, datas, moeda) e com os codigos
+ * já formatados (máscaras de CNPJ/CPF/CEP, datas, moeda) e com os códigos
  * traduzidos, e passados ao DANFSe.jrxml como parametros (f1..f50, tpAmb).
  * O relatório não lê o XML diretamente: o XML da NFS-e usa namespace
  * padrão, que o datasource XPath do Jasper não resolve sem prefixos.
@@ -145,7 +145,7 @@ public class DanfeNacionalUtil {
 		p.put("f5", r.get(DPS + "nDPS"));
 		p.put("f6", r.get(DPS + "serie"));
 		p.put("f7", dateTime(r.get(DPS + "dhEmi")));
-		p.put("f8", code(r.get(DPS + "tpEmit"), "1", "Prestador", "2", "Tomador", "3", "Intermediario"));
+		p.put("f8", code(r.get(DPS + "tpEmit"), "1", "Prestador", "2", "Tomador", "3", "Intermediário"));
 		p.put("f9", code(r.get(NFSE + "cStat"), "100", "NFS-e Gerada", "102", "NFS-e de Decisão Judicial",
 				"103", "NFS-e Avulsa", "107", "NFS-e MEI"));
 		p.put("f10", r.get(DPS + "subst/chSubstda").isEmpty() ? "NFS-e regular" : "NFS-e substituta");
