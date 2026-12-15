@@ -29,10 +29,10 @@ import org.w3c.dom.Document;
 import org.xml.sax.InputSource;
 
 import net.sf.jasperreports.engine.JREmptyDataSource;
-import net.sf.jasperreports.engine.JasperCompileManager;
 import net.sf.jasperreports.engine.JasperExportManager;
 import net.sf.jasperreports.engine.JasperFillManager;
 import net.sf.jasperreports.engine.JasperPrint;
+import net.sf.jasperreports.engine.util.JRLoader;
 import net.sf.jasperreports.engine.JasperReport;
 
 import com.google.zxing.BarcodeFormat;
@@ -57,17 +57,17 @@ import com.google.zxing.qrcode.QRCodeWriter;
  *     Notas 2/3/4 (quando um bloco esta vazio) e a linha obrigatoria de "Totais
  *     Aproximados dos Tributos" (Lei 12.741/2012), que o LBR nao calcula hoje.
  *
- *  2. O .jrxml e' compilado em tempo de execucao (JasperCompileManager) na
- *     primeira impressao e mantido em cache.
+ *  2. O relatorio e' carregado do DANFSe.jasper versionado junto ao fonte.
+ *     O .jasper deve ser compilado com a mesma versao do JasperReports do
+ *     target platform do iDempiere (6.21.0 no target platform release-13).
  *
  *  3. O QR Code (item 2.4.3, apontando para
  *     https://www.nfse.gov.br/ConsultaPublica/?tpc=1&chave=) usa
  *     com.google.zxing (so' o nucleo, sem o modulo javase) - por isso o
  *     BitMatrix e' convertido manualmente para PNG em generateQrCode().
  *
- *  4. NUNCA testado: o .jrxml foi conferido apenas como XML bem formado,
- *     nunca efetivamente compilado ou preenchido. O primeiro teste real e'
- *     abrir/compilar no Eclipse/Jaspersoft Studio.
+ *  4. NUNCA testado: o relatorio ainda precisa ser validado por uma impressao
+ *     real com XML autorizado de NFS-e.
  */
 public class DanfeNacionalUtil {
 
@@ -353,10 +353,10 @@ public class DanfeNacionalUtil {
 			return cachedReport;
 
 		try (InputStream jrxml = DanfeNacionalUtil.class.getClassLoader()
-				.getResourceAsStream("org/idempierelbr/nfs/nacional/report/DANFSe.jrxml")) {
+				.getResourceAsStream("org/idempierelbr/nfs/nacional/report/DANFSe.jasper")) {
 			if (jrxml == null)
-				throw new Exception("DANFSe.jrxml nao encontrado no bundle");
-			cachedReport = JasperCompileManager.compileReport(jrxml);
+				throw new Exception("DANFSe.jasper nao encontrado no bundle");
+			cachedReport = (JasperReport) JRLoader.loadObject(jrxml);
 		}
 		return cachedReport;
 	}
