@@ -89,8 +89,15 @@ public class AssinaturaDigital {
 	/** DPS - NFS-e Nacional */
 	public static final String DPS = "11";
 
-	/** Evento da NFS-e Nacional */
-	public static final String EVENTO_NFSE = "12";
+	/**
+	 * Pedido de registro de evento da NFS-e Nacional (cancelamento etc.).
+	 * <p>
+	 * Assina a tag {@code infPedReg}, que e' o que o contribuinte envia: o
+	 * {@code infEvento} e' montado pela Sefin Nacional e devolvido na resposta.
+	 * A {@code Signature} fica como ultimo filho de {@code pedRegEvento}, logo
+	 * depois do {@code infPedReg}, como pede o TCPedRegEvt.
+	 */
+	public static final String PEDIDO_EVENTO_NFSE = "12";
 
 	/** Algoritmos */
 	private static final String C14N_TRANSFORM_METHOD = "http://www.w3.org/TR/2001/REC-xml-c14n-20010315";
@@ -246,7 +253,7 @@ public class AssinaturaDigital {
 			tag = "infCanc";
 		else if (docType.equals(INUTILIZACAO_NFE))
 			tag = "infInut";
-		else if (docType.equals(CARTADECORRECAO_CCE) || docType.equals(EVENTO_MDFE) || docType.equals(EVENTO_NFSE))
+		else if (docType.equals(CARTADECORRECAO_CCE) || docType.equals(EVENTO_MDFE))
 			tag = "infEvento";
 		else if (docType.equals(LOTE_RPS))
 			tag = "LoteRps";
@@ -260,6 +267,8 @@ public class AssinaturaDigital {
 			tag = "Cabecalho";
 		else if (docType.equals(DPS))
 		    tag = "infDPS";
+		else if (docType.equals(PEDIDO_EVENTO_NFSE))
+			tag = "infPedReg";
 		
 		
 		//

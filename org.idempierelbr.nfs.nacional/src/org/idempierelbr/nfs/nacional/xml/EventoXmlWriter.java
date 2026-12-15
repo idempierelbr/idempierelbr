@@ -24,8 +24,6 @@ public class EventoXmlWriter {
 
 	public static final String NAMESPACE = "http://www.sped.fazenda.gov.br/nfse";
 	public static final String COD_EVENTO_CANCELAMENTO = "101101";
-	/** Elemento assinado no pedido de registro de evento */
-	public static final String TAG_ASSINADA = "infPedReg";
 
 	public static String toXml(CancelamentoData d) {
 

@@ -23,6 +23,7 @@ import org.compiere.util.CLogger;
 import org.compiere.util.DB;
 import org.idempierelbr.base.model.MLBRNFS;
 import org.idempierelbr.base.model.X_LBR_NFS;
+import org.idempierelbr.nfs.nacional.NFSeNacional;
 import org.idempierelbr.nfs.nacional.util.AttachmentUtil;
 import org.w3c.dom.Document;
 import org.xml.sax.InputSource;
@@ -53,8 +54,7 @@ import com.google.zxing.qrcode.QRCodeWriter;
  *
  *  1. NAO foram implementados: o bloco de Tributacao IBS/CBS, o bloco
  *     Destinatario/Intermediario da Operacao, as substituicoes de texto das
- *     Notas 2/3/4 (quando um bloco esta vazio), a marca d'agua "SUBSTITUIDA"
- *     (falta um status proprio para isso), e a linha obrigatoria de "Totais
+ *     Notas 2/3/4 (quando um bloco esta vazio) e a linha obrigatoria de "Totais
  *     Aproximados dos Tributos" (Lei 12.741/2012), que o LBR nao calcula hoje.
  *
  *  2. O .jrxml e' compilado em tempo de execucao (JasperCompileManager) na
@@ -99,10 +99,15 @@ public class DanfeNacionalUtil {
 		if (qr != null)
 			params.put("qrcode", new ByteArrayInputStream(qr));
 
-		if (X_LBR_NFS.LBR_NFSESTATUS_Cancelado.equals(m_nfs.getLBR_NFSeStatus()))
-			params.put("watermark", new ByteArrayInputStream(generateWatermark("CANCELADA")));
-		// TODO: quando existir um status proprio de "substituida",
-		// gerar generateWatermark("SUBSTITUIDA") aqui.
+		// Marca d'agua (NT-008, itens 2.5.1 e 2.5.2)
+		String status = m_nfs.getLBR_NFSeStatus();
+		String marca = null;
+		if (X_LBR_NFS.LBR_NFSESTATUS_Cancelado.equals(status))
+			marca = "CANCELADA";
+		else if (NFSeNacional.STATUS_SUBSTITUIDA.equals(status))
+			marca = "SUBSTITU\u00CDDA"; // SUBSTITUÍDA (escape unicode: independe do encoding do fonte)
+		if (marca != null)
+			params.put("watermark", new ByteArrayInputStream(generateWatermark(marca)));
 
 		JasperPrint print = JasperFillManager.fillReport(getCompiledReport(), params, new JREmptyDataSource(1));
 		return JasperExportManager.exportReportToPdf(print);
