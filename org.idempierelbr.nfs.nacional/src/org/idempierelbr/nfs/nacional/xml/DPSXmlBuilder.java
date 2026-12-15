@@ -73,7 +73,7 @@ public class DPSXmlBuilder {
 			throw new AdempiereException("Série do DPS (LBR_RPSSerie) deve ter de 1 a 5 dígitos");
 		d.nDPS = digits(nfs.getLBR_RPSNumero()).replaceFirst("^0+", "");
 		if (!d.nDPS.matches("[1-9][0-9]{0,14}"))
-			throw new AdempiereException("Número do DPS (LBR_RPSNumero) inválido: deve ser numérico, sem zeros a esquerda, até 15 dígitos");
+			throw new AdempiereException("Número do DPS (LBR_RPSNumero) inválido: deve ser numérico, sem zeros à esquerda, até 15 dígitos");
 		d.dCompet = nfs.getDateDoc().toLocalDateTime().toLocalDate().toString();
 		d.tpEmit = "1"; // emitido pelo prestador
 
