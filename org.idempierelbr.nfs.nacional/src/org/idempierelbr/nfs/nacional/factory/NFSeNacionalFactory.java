@@ -11,10 +11,10 @@ import org.idempierelbr.nfs.nacional.NFSeNacional;
  *
  * É descoberta pelo NFSUtils.getNFSeInstance(String) via OSGi Service
  * Locator (org.idempierelbr.nfs.util.NFSUtils), que itera todas as
- * INFSeFactory registradas até encontrar uma que reconheca o valor de
+ * INFSeFactory registradas até encontrar uma que reconheça o valor de
  * LBR_NFSConfig.LBR_NFSModel configurado no C_DocType.
  *
- * O valor de LBR_NFSModel vem da lista de referencia LBR_NFSModel
+ * O valor de LBR_NFSModel vem da lista de referência LBR_NFSModel
  * (AD_Reference_ID = 800034), a mesma usada pelos demais modelos de NFS-e:
  * 01 ABRASF 1.0, 02 ABRASF 2.0, 03 NFS-e Paulistana e 04 NFS-e Padrão
  * Nacional (este plugin). O valor "04" precisa existir na lista (AD_Ref_List)

@@ -14,9 +14,9 @@ import static org.idempierelbr.nfs.nacional.xml.XmlText.el;
  * Código do evento de cancelamento (e101101): "101101" (6 dígitos).
  *
  * NOTA sobre o Id do pedido de registro (TSIdPedRegEvt): o manual descreve
- * "PRE" + chave(50) + tipoEvento + nPedRegEvento, mas o pattern do XSD so
+ * "PRE" + chave(50) + tipoEvento + nPedRegEvento, mas o pattern do XSD só
  * comporta 56 dígitos depois de "PRE" (= chave[50] + tipoEvento[6], sem
- * sobrar espaco para nPedRegEvento). Segui o que o PATTERN exige (validado
+ * sobrar espaço para nPedRegEvento). Segui o que o PATTERN exige (validado
  * contra o XSD); se a Sefin rejeitar o Id, é o primeiro ponto a revisar
  * junto ao suporte do SNNFSe.
  */

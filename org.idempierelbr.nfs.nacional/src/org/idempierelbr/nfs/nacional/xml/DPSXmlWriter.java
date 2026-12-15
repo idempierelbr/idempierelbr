@@ -32,7 +32,7 @@ public class DPSXmlWriter {
 		el(x, "tpEmit", d.tpEmit);
 		el(x, "cLocEmi", d.cLocEmi);
 
-		// subst (TCSubstituicao) - só quando há' uma NFS-e sendo substituída.
+		// subst (TCSubstituicao) - só quando há uma NFS-e sendo substituída.
 		// Vem antes de "prest" na ordem do schema.
 		if (d.chSubstda != null && !d.chSubstda.isEmpty()) {
 			x.append("<subst>");
@@ -122,7 +122,7 @@ public class DPSXmlWriter {
 
 	/**
 	 * Id do DPS (TSIdDPS): "DPS" + Cod.Mun (7) + Tipo de Inscrição Federal (1)
-	 * + Inscrição Federal (14; CPF completado com zeros a esquerda) + Série (5)
+	 * + Inscrição Federal (14; CPF completado com zeros à esquerda) + Série (5)
 	 * + Número do DPS (15).
 	 *
 	 * @param tipoInscricao valor do "Tipo de Inscrição Federal". O XSD não
