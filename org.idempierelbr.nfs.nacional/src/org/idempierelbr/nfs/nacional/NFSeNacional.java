@@ -28,45 +28,45 @@ import org.idempierelbr.nfs.nacional.xml.DPSXmlWriter;
 import org.idempierelbr.nfs.nacional.xml.EventoXmlWriter;
 
 /**
- * Implementacao de {@link INFSe} para o padrao nacional de NFS-e (Sistema
+ * Implementação de {@link INFSe} para o padrão nacional de NFS-e (Sistema
  * Nacional NFS-e / Ambiente de Dados Nacional - ADN), administrado pelo
  * governo federal.
  *
  * Fluxo geral (ver https://www.gov.br/nfse):
  *   1. generateXML  -> monta o DPS e assina digitalmente
  *   2. sendNFSe     -> envia o DPS assinado a Sefin Nacional e grava o
- *                      retorno (numero da NFS-e, chave de acesso, XML). Se a
- *                      resposta se perder (timeout) ou o DPS ja tiver sido
+ *                      retorno (número da NFS-e, chave de acesso, XML). Se a
+ *                      resposta se perder (timeout) ou o DPS já tiver sido
  *                      processado, recupera a NFS-e pelo Id do DPS.
  *   3. cancelNFSe   -> envia o pedido de registro do evento de cancelamento
- *   4. queryNFSeByRPS -> baixa o XML da NFS-e e atualiza numero/situacao
+ *   4. queryNFSeByRPS -> baixa o XML da NFS-e e atualiza número/situação
  *   5. printDANFE   -> gera o DANFSe a partir do XML autorizado
  *
- * Situacao atual:
+ * Situação atual:
  *   - generateXML: PRONTO (DPS validado contra o XSD v1.01 e assinado).
  *   - sendNFSe / cancelNFSe / queryNFSeByRPS: conforme o contrato da API
- *     Sefin Nacional; nunca testados contra a homologacao real.
+ *     Sefin Nacional; nunca testados contra a homologação real.
  *   - substituteNFSe: PRONTO (DPS com grupo subst); depois do envio marca a
- *     NFS-e antiga, se existir no sistema, com o status "Substituida" (valor
- *     "3" da lista LBR_NFSeStatus, que precisa existir no dicionario).
- *   - Lote (sendRPSLot/queryRPSLot) nao se aplica ao padrao nacional.
+ *     NFS-e antiga, se existir no sistema, com o status "Substituída" (valor
+ *     "3" da lista LBR_NFSeStatus, que precisa existir no dicionário).
+ *   - Lote (sendRPSLot/queryRPSLot) não se aplica ao padrão nacional.
  *
- * Colunas opcionais do LBR_NFS (lidas so' se existirem na tabela):
- *   - LBR_NFSeCancelMotivo: codigo do motivo do cancelamento (1 Erro na
- *     emissao, 2 Servico nao prestado, 9 Outros). Sem ela, usa o MSysConfig
- *     LBR_NFSE_NAC_CANCEL_MOTIVO (padrao 9).
+ * Colunas opcionais do LBR_NFS (lidas só se existirem na tabela):
+ *   - LBR_NFSeCancelMotivo: código do motivo do cancelamento (1 Erro na
+ *     emissão, 2 Serviço não prestado, 9 Outros). Sem ela, usa o MSysConfig
+ *     LBR_NFSE_NAC_CANCEL_MOTIVO (padrão 9).
  */
 public class NFSeNacional implements INFSe {
 
 	private static final CLogger log = CLogger.getCLogger(NFSeNacional.class);
 
 	/**
-	 * Valor "Substituida" da lista LBR_NFSeStatus (AD_Reference 800030).
+	 * Valor "Substituída" da lista LBR_NFSeStatus (AD_Reference 800030).
 	 *
-	 * Literal de proposito: a constante gerada (X_LBR_NFS.LBR_NFSESTATUS_Substituida)
-	 * so' existe depois que o valor "3" for criado no dicionario e o modelo
+	 * Literal de propósito: a constante gerada (X_LBR_NFS.LBR_NFSESTATUS_Substituida)
+	 * só existe depois que o valor "3" for criado no dicionário e o modelo
 	 * regenerado. Quando isso acontecer, trocar este valor por ela.
-	 * Atencao: a mesma lista 800030 e' usada por LBR_NFS.LBR_RPSStatus.
+	 * Atenção: a mesma lista 800030 é usada por LBR_NFS.LBR_RPSStatus.
 	 */
 	public static final String STATUS_SUBSTITUIDA = "3";
 
@@ -81,10 +81,10 @@ public class NFSeNacional implements INFSe {
 	@Override
 	public void sendNFSe(MLBRNFS m_nfs) throws Exception {
 
-		// Verifica a chave diretamente (hasImmutableStatus depende tambem da
+		// Verifica a chave diretamente (hasImmutableStatus depende também da
 		// flag LBR_IsDocIssuedByOrg e deixaria reenviar uma nota autorizada)
 		if (hasChave(m_nfs))
-			throw new Exception("NFS-e ja transmitida (chave de acesso " + m_nfs.getLBR_NFSeID() + ")");
+			throw new Exception("NFS-e já transmitida (chave de acesso " + m_nfs.getLBR_NFSeID() + ")");
 
 		MLBRNFSConfig config = getConfig(m_nfs);
 		MLBRNFSeWS ws = getWS(m_nfs, config);
@@ -97,18 +97,18 @@ public class NFSeNacional implements INFSe {
 		try {
 			resp = client.postDps(ws.getURL(), xmlAssinado);
 		} catch (IOException e) {
-			// Timeout ou queda de conexao: o DPS pode ter sido processado mesmo
+			// Timeout ou queda de conexão: o DPS pode ter sido processado mesmo
 			// assim. Tenta localizar a NFS-e gerada antes de dar erro.
-			log.warning("Falha de comunicacao ao enviar o DPS " + dps.id + ": " + e + " - tentando recuperar");
+			log.warning("Falha de comunicação ao enviar o DPS " + dps.id + ": " + e + " - tentando recuperar");
 			if (recoverByDpsId(m_nfs, client, ws.getURL(), dps.id))
 				return;
-			throw new Exception("Falha de comunicacao com a Sefin Nacional (" + e.getMessage()
-					+ "). O DPS " + dps.id + " nao foi localizado; tente enviar novamente.", e);
+			throw new Exception("Falha de comunicação com a Sefin Nacional (" + e.getMessage()
+					+ "). O DPS " + dps.id + " não foi localizado; tente enviar novamente.", e);
 		}
 
 		if (!resp.isSuccess()) {
-			// Um reenvio do mesmo DPS (ex.: depois de um timeout) e' rejeitado
-			// como duplicado: nesse caso a NFS-e ja existe e e' recuperada.
+			// Um reenvio do mesmo DPS (ex.: depois de um timeout) é rejeitado
+			// como duplicado: nesse caso a NFS-e já existe e é recuperada.
 			if (recoverByDpsId(m_nfs, client, ws.getURL(), dps.id))
 				return;
 			// Corpo de erro da API: {"erros":[{"codigo","descricao","complemento"}]}
@@ -127,9 +127,9 @@ public class NFSeNacional implements INFSe {
 	public void cancelNFSe(MLBRNFS m_nfs) throws Exception {
 
 		if (!hasChave(m_nfs))
-			throw new Exception("NFS-e ainda nao foi transmitida, nao ha o que cancelar");
+			throw new Exception("NFS-e ainda não foi transmitida, não há o que cancelar");
 		if (X_LBR_NFS.LBR_NFSESTATUS_Cancelado.equals(m_nfs.getLBR_NFSeStatus()))
-			throw new Exception("NFS-e ja esta cancelada");
+			throw new Exception("NFS-e já está cancelada");
 
 		String motivo = m_nfs.getLBR_MotivoCancelamentoNFS();
 		if (motivo == null || motivo.trim().length() < 15)
@@ -156,7 +156,7 @@ public class NFSeNacional implements INFSe {
 		else {
 			d.cpfAutor = DPSXmlBuilder.digits(prestador.get_ValueAsString("LBR_CPF"));
 			if (d.cpfAutor.length() != 11)
-				throw new Exception("Prestador sem CNPJ/CPF valido para autoria do evento");
+				throw new Exception("Prestador sem CNPJ/CPF válido para autoria do evento");
 		}
 
 		d.cMotivo = getCancelMotivo(m_nfs);
@@ -191,45 +191,45 @@ public class NFSeNacional implements INFSe {
 	@Override
 	public void sendRPSLot(MLBRNFSLot m_nfslot) throws Exception {
 		throw new UnsupportedOperationException(
-				"O padrao nacional gera a NFS-e de forma sincrona (POST /nfse), sem lote de RPS. Use o envio individual.");
+				"O padrão nacional gera a NFS-e de forma síncrona (POST /nfse), sem lote de RPS. Use o envio individual.");
 	}
 
 	@Override
 	public void queryRPSLot(MLBRNFSLot m_nfslot) throws Exception {
 		throw new UnsupportedOperationException(
-				"O padrao nacional nao usa lote de RPS; nao ha consulta de lote.");
+				"O padrão nacional não usa lote de RPS; não há consulta de lote.");
 	}
 
 	@Override
 	public void substituteNFSe(MLBRNFS m_nfs) throws Exception {
 
 		if (m_nfs.getLBR_NFSeSubstituida() == null || m_nfs.getLBR_NFSeSubstituida().trim().isEmpty())
-			throw new Exception("Informe LBR_NFSeSubstituida com a chave de acesso (50 digitos) da NFS-e a substituir");
+			throw new Exception("Informe LBR_NFSeSubstituida com a chave de acesso (50 dígitos) da NFS-e a substituir");
 
-		// No padrao nacional a substituicao NAO e' um evento: e' um DPS novo,
-		// igual a qualquer outro, so' que com o grupo <subst> preenchido
-		// (chSubstda/cMotivo/xMotivo). O DPSXmlBuilder ja' adiciona esse
-		// grupo sozinho quando LBR_NFSeSubstituida esta preenchido, entao o
-		// fluxo de envio e' o mesmo do sendNFSe.
+		// No padrão nacional a substituição NÃO é um evento: é um DPS novo,
+		// igual a qualquer outro, só que com o grupo <subst> preenchido
+		// (chSubstda/cMotivo/xMotivo). O DPSXmlBuilder já adiciona esse
+		// grupo sozinho quando LBR_NFSeSubstituida está preenchido, então o
+		// fluxo de envio é o mesmo do sendNFSe.
 		sendNFSe(m_nfs);
 
-		// A nova NFS-e ja' foi autorizada. Marca a antiga (se ela existir neste
-		// sistema) como substituida, para o DANFSe dela exibir a marca d'agua
-		// "SUBSTITUIDA" (NT-008, item 2.5.2).
+		// A nova NFS-e já foi autorizada. Marca a antiga (se ela existir neste
+		// sistema) como substituída, para o DANFSe dela exibir a marca d'água
+		// "SUBSTITUÍDA" (NT-008, item 2.5.2).
 		marcarSubstituida(m_nfs);
 	}
 
 	/**
-	 * Marca como "Substituida" a LBR_NFS cuja chave de acesso (LBR_NFSeID) e'
-	 * a chave substituida informada em {@code nova.getLBR_NFSeSubstituida()}.
+	 * Marca como "Substituída" a LBR_NFS cuja chave de acesso (LBR_NFSeID) é
+	 * a chave substituída informada em {@code nova.getLBR_NFSeSubstituida()}.
 	 *
-	 * Chamado DEPOIS do envio bem-sucedido da nova nota: a substituicao ja'
-	 * existe na Sefin Nacional, entao uma falha aqui NAO e' relancada (isso
-	 * desfaria a transacao e perderia a nova nota ja' gravada). Fica no log
+	 * Chamado DEPOIS do envio bem-sucedido da nova nota: a substituição já
+	 * existe na Sefin Nacional, então uma falha aqui NÃO é relançada (isso
+	 * desfaria a transação e perderia a nova nota já gravada). Fica no log
 	 * com as duas chaves para ajuste manual.
 	 *
-	 * A nota antiga pode nao existir neste sistema (emitida por outro
-	 * sistema ou em outra base): nesse caso nao ha o que marcar.
+	 * A nota antiga pode não existir neste sistema (emitida por outro
+	 * sistema ou em outra base): nesse caso não há o que marcar.
 	 */
 	private void marcarSubstituida(MLBRNFS nova) {
 
@@ -244,25 +244,25 @@ public class NFSeNacional implements INFSe {
 					.first();
 
 			if (antiga == null) {
-				log.info("NFS-e substituida " + chaveSubstituida
-						+ " nao existe neste sistema; nada a marcar. Nova NFS-e: " + nova.getLBR_NFSeID());
+				log.info("NFS-e substituída " + chaveSubstituida
+						+ " não existe neste sistema; nada a marcar. Nova NFS-e: " + nova.getLBR_NFSeID());
 				return;
 			}
 
-			// Uma nota cancelada nao volta a ser "substituida"
+			// Uma nota cancelada não volta a ser "substituída"
 			if (X_LBR_NFS.LBR_NFSESTATUS_Cancelado.equals(antiga.getLBR_NFSeStatus())) {
-				log.warning("NFS-e substituida " + chaveSubstituida
-						+ " esta cancelada; status mantido. Nova NFS-e: " + nova.getLBR_NFSeID());
+				log.warning("NFS-e substituída " + chaveSubstituida
+						+ " está cancelada; status mantido. Nova NFS-e: " + nova.getLBR_NFSeID());
 				return;
 			}
 
 			antiga.setLBR_NFSeStatus(STATUS_SUBSTITUIDA);
 			antiga.saveEx();
 
-			log.info("NFS-e " + chaveSubstituida + " marcada como substituida pela " + nova.getLBR_NFSeID());
+			log.info("NFS-e " + chaveSubstituida + " marcada como substituída pela " + nova.getLBR_NFSeID());
 		} catch (Exception e) {
 			log.severe("NFS-e " + nova.getLBR_NFSeID() + " autorizada, mas falhou ao marcar a "
-					+ chaveSubstituida + " como substituida (ajustar o status manualmente): " + e);
+					+ chaveSubstituida + " como substituída (ajustar o status manualmente): " + e);
 		}
 	}
 
@@ -275,8 +275,8 @@ public class NFSeNacional implements INFSe {
 
 	/**
 	 * Consulta a NFS-e pela chave de acesso: baixa o XML autorizado (anexando-o
-	 * se ainda nao estiver anexado, como quando a nota foi recuperada sem o
-	 * XML), preenche o numero e marca a nota como cancelada se houver evento
+	 * se ainda não estiver anexado, como quando a nota foi recuperada sem o
+	 * XML), preenche o número e marca a nota como cancelada se houver evento
 	 * de cancelamento registrado.
 	 */
 	@Override
@@ -345,7 +345,7 @@ public class NFSeNacional implements INFSe {
 			if (chave == null)
 				return false;
 
-			log.warning("DPS " + idDps + " ja havia gerado a NFS-e " + chave + " - recuperando");
+			log.warning("DPS " + idDps + " já havia gerado a NFS-e " + chave + " - recuperando");
 
 			String nfseXml = null;
 			AdnHttpClient.Response n = client.getNfse(baseUrl, chave);
@@ -353,7 +353,7 @@ public class NFSeNacional implements INFSe {
 			if (nfseB64 != null)
 				nfseXml = AdnHttpClient.gunzipBase64(nfseB64);
 			else
-				log.severe("NFS-e " + chave + " localizada mas o XML nao pode ser baixado (HTTP " + n.status
+				log.severe("NFS-e " + chave + " localizada mas o XML não pode ser baixado (HTTP " + n.status
 						+ "). Grave a chave e use a consulta para baixar o XML depois.");
 
 			saveAutorizada(m_nfs, chave, nfseXml);
@@ -363,16 +363,16 @@ public class NFSeNacional implements INFSe {
 				log.severe("NFS-e AUTORIZADA (DPS " + idDps + ") mas falhou ao gravar retorno. Chave de acesso: "
 						+ chave + " - " + e);
 			else
-				log.warning("Nao foi possivel consultar o DPS " + idDps + ": " + e);
+				log.warning("Não foi possível consultar o DPS " + idDps + ": " + e);
 			return false;
 		}
 	}
 
 	/**
 	 * Grava o retorno de uma NFS-e autorizada. A partir daqui a nota EXISTE:
-	 * qualquer falha precisa deixar a chave no log para recuperacao manual.
+	 * qualquer falha precisa deixar a chave no log para recuperação manual.
 	 *
-	 * @param nfseXml XML autorizado, ou null se nao foi possivel obte-lo
+	 * @param nfseXml XML autorizado, ou null se não foi possível obte-lo
 	 */
 	private void saveAutorizada(MLBRNFS m_nfs, String chave, String nfseXml) throws Exception {
 		try {
@@ -385,7 +385,7 @@ public class NFSeNacional implements INFSe {
 			m_nfs.setLBR_NFSeStatus(X_LBR_NFS.LBR_NFSESTATUS_Normal);
 			m_nfs.saveEx();
 
-			// Guarda o XML autorizado (obrigacao de guarda do documento fiscal)
+			// Guarda o XML autorizado (obrigação de guarda do documento fiscal)
 			if (nfseXml != null)
 				AttachmentUtil.put(m_nfs, AttachmentUtil.nfseXmlName(chave), nfseXml.getBytes(StandardCharsets.UTF_8));
 		} catch (Exception e) {
@@ -395,9 +395,9 @@ public class NFSeNacional implements INFSe {
 	}
 
 	/**
-	 * Codigo do motivo do cancelamento (TE101101/cMotivo): coluna opcional
+	 * Código do motivo do cancelamento (TE101101/cMotivo): coluna opcional
 	 * LBR_NFSeCancelMotivo do LBR_NFS ou, na falta dela, o MSysConfig
-	 * LBR_NFSE_NAC_CANCEL_MOTIVO (padrao 9 - Outros, com o texto livre em xMotivo).
+	 * LBR_NFSE_NAC_CANCEL_MOTIVO (padrão 9 - Outros, com o texto livre em xMotivo).
 	 */
 	private static String getCancelMotivo(MLBRNFS m_nfs) throws Exception {
 		String cMotivo = DPSXmlBuilder.digits(DPSXmlBuilder.optionalColumn(m_nfs, "LBR_NFSeCancelMotivo"));
@@ -405,7 +405,7 @@ public class NFSeNacional implements INFSe {
 			cMotivo = MSysConfig.getValue("LBR_NFSE_NAC_CANCEL_MOTIVO", "9", m_nfs.getAD_Client_ID(),
 					m_nfs.getAD_Org_ID()).trim();
 		if (!cMotivo.matches("[129]"))
-			throw new Exception("Motivo do cancelamento deve ser 1 (erro na emissao), 2 (servico nao prestado) ou 9 (outros): "
+			throw new Exception("Motivo do cancelamento deve ser 1 (erro na emissão), 2 (serviço não prestado) ou 9 (outros): "
 					+ cMotivo);
 		return cMotivo;
 	}
@@ -429,7 +429,7 @@ public class NFSeNacional implements INFSe {
 	private static MLBRNFSConfig getConfig(MLBRNFS m_nfs) throws Exception {
 		MLBRNFSConfig config = m_nfs.getNFSConfig();
 		if (config == null)
-			throw new Exception("LBR_NFSConfig nao definido no tipo de documento");
+			throw new Exception("LBR_NFSConfig não definido no tipo de documento");
 		return config;
 	}
 
@@ -437,7 +437,7 @@ public class NFSeNacional implements INFSe {
 		String env = DPSXmlBuilder.getAmbiente(m_nfs);
 		MLBRNFSeWS ws = MLBRNFSeWS.getWS(m_nfs.getCtx(), config, env, m_nfs.get_TrxName());
 		if (ws == null)
-			throw new Exception("Webservice (LBR_NFSeWS) nao cadastrado para a configuracao de NFS-e e ambiente " + env);
+			throw new Exception("Webservice (LBR_NFSeWS) não cadastrado para a configuração de NFS-e e ambiente " + env);
 		return ws;
 	}
 

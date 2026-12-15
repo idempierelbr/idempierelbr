@@ -7,17 +7,17 @@ import static org.idempierelbr.nfs.nacional.xml.XmlText.el;
  * TCInfPedReg > TE101101), na ordem de tiposEventos_v1.01.xsd.
  *
  * O contribuinte envia apenas o {@code pedRegEvento}, com o {@code infPedReg}
- * assinado (a assinatura fica como filha de pedRegEvento, irma de
- * infPedReg). O envelope {@code evento/infEvento} e' montado pela Sefin
+ * assinado (a assinatura fica como filha de pedRegEvento, irmã de
+ * infPedReg). O envelope {@code evento/infEvento} é montado pela Sefin
  * Nacional e devolvido na resposta.
  *
- * Codigo do evento de cancelamento (e101101): "101101" (6 digitos).
+ * Código do evento de cancelamento (e101101): "101101" (6 dígitos).
  *
  * NOTA sobre o Id do pedido de registro (TSIdPedRegEvt): o manual descreve
  * "PRE" + chave(50) + tipoEvento + nPedRegEvento, mas o pattern do XSD so
- * comporta 56 digitos depois de "PRE" (= chave[50] + tipoEvento[6], sem
+ * comporta 56 dígitos depois de "PRE" (= chave[50] + tipoEvento[6], sem
  * sobrar espaco para nPedRegEvento). Segui o que o PATTERN exige (validado
- * contra o XSD); se a Sefin rejeitar o Id, e' o primeiro ponto a revisar
+ * contra o XSD); se a Sefin rejeitar o Id, é o primeiro ponto a revisar
  * junto ao suporte do SNNFSe.
  */
 public class EventoXmlWriter {

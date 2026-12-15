@@ -40,16 +40,16 @@ import org.xml.sax.InputSource;
 
 /**
  * Assinatura XMLDSig (enveloped) de um elemento qualquer, identificado pelo
- * nome da tag, com a assinatura gravada como irma do elemento assinado.
+ * nome da tag, com a assinatura gravada como irmã do elemento assinado.
  *
- * Existe porque o {@code AssinaturaDigital} do modulo NF-e associa cada tipo
- * de documento a uma tag fixa e nao conhece o {@code infPedReg} do pedido de
+ * Existe porque o {@code AssinaturaDigital} do módulo NF-e associa cada tipo
+ * de documento a uma tag fixa e não conhece o {@code infPedReg} do pedido de
  * registro de evento da NFS-e Nacional. Usa os mesmos algoritmos dele
  * (C14N inclusivo, RSA-SHA1, digest SHA-1) e o mesmo certificado da
- * organizacao (AD_OrgInfo.LBR_DC_Org_ID).
+ * organização (AD_OrgInfo.LBR_DC_Org_ID).
  *
  * Suporta certificados PKCS12 e JKS anexados ao cadastro do certificado
- * digital; token/cartao (PKCS11) nao e' suportado.
+ * digital; token/cartão (PKCS11) não é suportado.
  */
 public class XmlSigner {
 
@@ -72,7 +72,7 @@ public class XmlSigner {
 
 		NodeList elements = doc.getElementsByTagNameNS("*", tag);
 		if (elements.getLength() == 0)
-			throw new Exception("Elemento " + tag + " nao encontrado no XML a assinar");
+			throw new Exception("Elemento " + tag + " não encontrado no XML a assinar");
 		Element el = (Element) elements.item(0);
 		String id = el.getAttribute("Id");
 		if (id.isEmpty())
@@ -94,7 +94,7 @@ public class XmlSigner {
 		KeyInfoFactory kif = sig.getKeyInfoFactory();
 		KeyInfo ki = kif.newKeyInfo(Collections.singletonList(kif.newX509Data(Collections.singletonList(cert))));
 
-		// Assinatura como irma do elemento assinado (filha do mesmo pai, logo depois dele)
+		// Assinatura como irmã do elemento assinado (filha do mesmo pai, logo depois dele)
 		DOMSignContext dsc = new DOMSignContext(key.getPrivateKey(), el.getParentNode(), el.getNextSibling());
 		sig.newXMLSignature(si, ki).sign(dsc);
 
@@ -107,7 +107,7 @@ public class XmlSigner {
 
 		Object certId = orgInfo.get_Value("LBR_DC_Org_ID");
 		if (!(certId instanceof Number) || ((Number) certId).intValue() <= 0)
-			throw new Exception("Certificado digital (LBR_DC_Org_ID) nao definido nas informacoes da organizacao");
+			throw new Exception("Certificado digital (LBR_DC_Org_ID) não definido nas informações da organização");
 
 		MLBRDigitalCertificate dc = new MLBRDigitalCertificate(Env.getCtx(), ((Number) certId).intValue(), null);
 		String certType = dc.getLBR_CertType();
@@ -117,12 +117,12 @@ public class XmlSigner {
 		else if (MLBRDigitalCertificate.LBR_CERTTYPE_JavaKeyStore.equals(certType))
 			ksType = "JKS";
 		else
-			throw new Exception("Tipo de certificado nao suportado para assinatura de eventos da NFS-e Nacional: "
+			throw new Exception("Tipo de certificado não suportado para assinatura de eventos da NFS-e Nacional: "
 					+ certType + " (use PKCS12 ou JKS)");
 
 		MAttachment att = dc.getAttachment();
 		if (att == null || att.getEntryCount() == 0)
-			throw new Exception("Arquivo do certificado digital nao anexado ao cadastro do certificado");
+			throw new Exception("Arquivo do certificado digital não anexado ao cadastro do certificado");
 
 		char[] senha = dc.getPassword() == null ? new char[0] : dc.getPassword().toCharArray();
 		KeyStore ks = KeyStore.getInstance(ksType);
@@ -132,7 +132,7 @@ public class XmlSigner {
 
 		Key key = ks.getKey(dc.getAlias(), senha);
 		if (!(key instanceof PrivateKey))
-			throw new Exception("Chave privada nao encontrada no certificado (alias " + dc.getAlias() + ")");
+			throw new Exception("Chave privada não encontrada no certificado (alias " + dc.getAlias() + ")");
 
 		java.security.cert.Certificate[] chain = ks.getCertificateChain(dc.getAlias());
 		if (chain == null || chain.length == 0)
