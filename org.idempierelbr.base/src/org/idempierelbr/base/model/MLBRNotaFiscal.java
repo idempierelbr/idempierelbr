@@ -373,14 +373,18 @@ public class MLBRNotaFiscal extends X_LBR_NotaFiscal implements DocAction, DocOp
 	}	//	getPrecision
 
 	/**
-	 * 	Get isSOTrx based on NF Operation Type
-	 *	@return precision
+	 * 	Indica se a nota é uma venda (saída) do ponto de vista da organização.
+	 *
+	 * 	LBR_NFE_OperationType guarda o tpNF de quem emitiu a nota (0 = entrada,
+	 * 	1 = saída). Na nota emitida pela organização, saída é venda. Na nota de
+	 * 	terceiro (importada do XML do fornecedor, por exemplo), a saída do
+	 * 	emitente é uma compra da organização, e a entrada é uma venda.
+	 *
+	 *	@return true se a operação é de venda para a organização
 	 */
 	public boolean isSOTrx() {
-		if (getLBR_NFE_OperationType().equals("0"))
-			return true;
-		
-		return false;
+		boolean isOut = LBR_NFE_OPERATIONTYPE_Out.equals(getLBR_NFE_OperationType());
+		return isLBR_IsDocIssuedByOrg() ? isOut : !isOut;
 	}
 	
 	/**
