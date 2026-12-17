@@ -21,6 +21,8 @@ public class DetalhesProdServBean
 	public ProdutosNFEBean prod;
 	public TributosInciBean imposto;
 	public String infAdProd;
+	/** Valor total do item, com o IBS/CBS/IS (a partir de 2027) */
+	public String vItem;
 	public DFeReferenciadoBean DFeReferenciado;
 	public int nItem;
 

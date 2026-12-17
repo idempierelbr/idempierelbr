@@ -220,6 +220,13 @@ schemas do pacote de liberação **PL_010h v1.03** do Portal da NF-e:
   operações originadas fora da ZFM/ALC (200022 e 200024), o IBS/CBS sai zerado e
   o XML informa como a operação seria tributada sem a condição, a partir da CST e
   da cClassTrib regulares informadas na Definição de Impostos.
+- **Total do documento a partir de 2027** — no regime regular, o IBS, a CBS e o
+  IS compõem o total do pedido, da fatura, da RMA e da Nota Fiscal: somados ao
+  preço quando a lista de preços não inclui imposto, ou extraídos dele quando
+  inclui. A NF-e informa o `vNF` sem eles, o `vNFTot` com eles e o `vItem` de cada
+  item. Onde o Fisco estadual exige o IBS e a CBS na base do ICMS, ligue a
+  SysConfig `LBR_ICMS_BASE_INCLUDES_IBSCBS` na organização
+  (ver [docs/sysconfig.md](docs/sysconfig.md)).
 - **NF-e de Débito e de Crédito** (`finNFe` 5 e 6) — os 13 tipos da NT, com as
   regras de referência, direção e tributos admitidos de cada um; o processo
   **Generate Debit/Credit NF-e** monta a nota como réplica proporcional do
