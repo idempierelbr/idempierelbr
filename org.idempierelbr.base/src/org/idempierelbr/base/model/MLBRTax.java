@@ -146,7 +146,10 @@ public class MLBRTax extends X_LBR_Tax
 	/**
 	 * 	Calculate taxes
 	 * @param amt
-	 * @param isTaxIncludedPriceList
+	 * @param isTaxIncludedPriceList IsTaxIncluded da lista de preços. Não muda a base de
+	 * 		cálculo (sempre pela fórmula bruta); só define se o imposto está incluído no preço
+	 * 		para tributos sem fórmula e sem natureza definida em lei
+	 * 		({@link MLBRTaxName#getLegalTaxIncluded(String)})
 	 * @param trxType
 	 */
 	public void calculate (boolean isTaxIncludedPriceList, Timestamp dateDoc, Map<String, BigDecimal> params, String trxType)
@@ -225,8 +228,12 @@ public class MLBRTax extends X_LBR_Tax
 				//	Calcular por fórmula
 				if (taxFormula != null)
 				{
-					//	Fator do imposto
-					factor 		= evalFormula (taxFormula.getFormula(isTaxIncludedPriceList), params);
+					//	Fator do imposto. O valor do documento é sempre o valor da operação, e a base
+					//	parte dele (fórmula bruta). A fórmula líquida (LBR_FormulaNet_ID) não é usada:
+					//	ela aumentava a base (gross-up) sem aumentar o valor do produto ou serviço, e a
+					//	nota saía com base maior que o valor da operação (LC 87/96, art. 13; Lei 9.718/98,
+					//	art. 3º; RIPI, art. 190). Preço líquido, se for o caso, é formação de preço.
+					factor 		= evalFormula (taxFormula.getFormula(true), params);
 					
 					//	Valores adicionais para a BC
 					if (taxFormula.getLBR_FormulaAdd_ID() > 0)
