@@ -23,6 +23,7 @@ import org.compiere.util.Env;
 import org.idempierelbr.base.model.MLBRDocLineDetails;
 import org.idempierelbr.base.model.MLBRDocLineDetailsTax;
 import org.idempierelbr.base.model.MLBRTax;
+import org.idempierelbr.tax.cost.AcquisitionCost;
 import org.idempierelbr.tax.provider.TaxProviderFactory;
 import org.osgi.service.event.Event;
 
@@ -50,12 +51,30 @@ public class EventHandler extends AbstractEventHandler {
 		registerTableEvent(IEventTopics.PO_AFTER_NEW, MRMALine.Table_Name);
 		registerTableEvent(IEventTopics.PO_AFTER_CHANGE, MRMALine.Table_Name);
 		registerTableEvent(IEventTopics.PO_BEFORE_DELETE, MRMALine.Table_Name);
+
+		// Custo de aquisição (C_OrderLine.PriceCost): recalculado quando os detalhes ou os impostos da linha mudam
+		registerTableEvent(IEventTopics.PO_AFTER_NEW, MLBRDocLineDetails.Table_Name);
+		registerTableEvent(IEventTopics.PO_AFTER_CHANGE, MLBRDocLineDetails.Table_Name);
+		for (String tableName : AcquisitionCost.TAX_TABLES)
+			registerTableEvent(IEventTopics.PO_AFTER_CHANGE, tableName);
 	}
 
 	@Override
 	protected void doHandleEvent(Event event) {
 		PO po = getPO(event);
 		log.info(po + " Type: " + event.getTopic());
+
+		// Detalhes ou impostos da linha: recalcula o custo de aquisição da linha do pedido de compra
+		if (MLBRDocLineDetails.Table_Name.equals(po.get_TableName()) || AcquisitionCost.isTaxTable(po.get_TableName())) {
+			AcquisitionCost.updatePriceCostOfDetails(po);
+			return;
+		}
+
+		// Custo digitado pelo usuário nesta gravação da linha: vale sobre o recálculo feito abaixo
+		BigDecimal userPriceCost = null;
+		if (po instanceof MOrderLine && po.is_ValueChanged(MOrderLine.COLUMNNAME_PriceCost)
+				&& (event.getTopic().equals(IEventTopics.PO_AFTER_NEW) || event.getTopic().equals(IEventTopics.PO_AFTER_CHANGE)))
+			userPriceCost = ((MOrderLine) po).getPriceCost();
 		
 		// Copy LBR fields from Order to Invoice
 		if (po instanceof MInvoice && event.getTopic().equals(IEventTopics.PO_BEFORE_NEW)) {
@@ -130,6 +149,9 @@ public class EventHandler extends AbstractEventHandler {
 					deleteLBRDocLineDetails(po);
 			}
 		}
+
+		if (userPriceCost != null)
+			AcquisitionCost.keepUserPriceCost((MOrderLine) po, userPriceCost);
 	}
 	
 	/**
