@@ -1,7 +1,5 @@
 package org.idempierelbr.nfe.model;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.logging.Level;
 
 import org.adempiere.base.event.AbstractEventHandler;
@@ -19,6 +17,7 @@ import org.compiere.model.MTaxProvider;
 import org.compiere.model.PO;
 import org.compiere.util.CLogger;
 import org.compiere.util.Env;
+import org.idempierelbr.base.model.MLBRDocLineDetails;
 import org.idempierelbr.base.model.MLBRDocLineDetailsNfe;
 import org.idempierelbr.base.model.MLBRDocLineDetailsTax;
 import org.idempierelbr.base.model.MLBRNFeContingency;
@@ -26,7 +25,6 @@ import org.idempierelbr.base.model.MLBRNotaFiscal;
 import org.idempierelbr.base.model.MLBRNotaFiscalLine;
 import org.idempierelbr.base.model.MLBRNotaFiscalPay;
 import org.idempierelbr.base.model.MLBRNotaFiscalTransp;
-import org.idempierelbr.base.model.MLBRTax;
 import org.idempierelbr.base.model.MLBRTaxNfe;
 import org.idempierelbr.base.model.X_LBR_NotaFiscalTrailer;
 import org.idempierelbr.base.model.X_LBR_NotaFiscalTransp;
@@ -225,45 +223,45 @@ public class EventHandler extends AbstractEventHandler {
 				if (det.getLBR_NotaFiscalLine_ID() > 0) {	
 					boolean shouldContinue = true;
 					
+					// Copiado de outro documento: copia os filhos, salvo quando o IBS/CBS é de outro ano
+					// e o cálculo da linha se repete (extração do preço ou IBS/CBS na base do ICMS)
+					boolean recalculateOnCopy = false;
 					if (det.m_DetailsFrom != null) {
-						det.copyChildren(det.m_DetailsFrom);			
+						MLBRDocLineDetails detailsFrom = det.m_DetailsFrom;
 						det.m_DetailsFrom = null;
-						shouldContinue = false;
+						recalculateOnCopy = det.isRecalculatedOnCopy(detailsFrom);
+						if (!recalculateOnCopy) {
+							det.copyChildren(detailsFrom);
+							shouldContinue = false;
+						}
 					}
 					
 					if (shouldContinue) {
+						// Frete, seguro e outras despesas compõem a base unificada do IBS/CBS: recalcula só
+						// o IBS/CBS, e só na nota emitida pela organização (a de terceiro guarda o do XML).
+						// Se o cálculo da linha se repete, recalcula a linha inteira.
+						boolean chargesChanged = !newRecord && (det.is_ValueChanged(MLBRDocLineDetailsNfe.COLUMNNAME_FreightAmt)
+								|| det.is_ValueChanged(MLBRDocLineDetailsNfe.COLUMNNAME_InsuredAmount)
+								|| det.is_ValueChanged(MLBRDocLineDetailsNfe.COLUMNNAME_Surcharges));
+						
 						// Calculate (or recalculate) taxes
 						if (det.getLBR_Tax_ID() > 0 &&
 								((!newRecord && (det.is_ValueChanged("LBR_Tax_ID") || det.is_ValueChanged("LBR_GrossAmt") || det.is_ValueChanged("DiscountAmt"))) ||
-								(newRecord))
+								(newRecord) || recalculateOnCopy || (chargesChanged && det.isIBSCBSIterative()))
 							) {
 				
-							det.deleteChildren();
+							MLBRNotaFiscalLine nfLine = new MLBRNotaFiscalLine(det.getCtx(), det.getLBR_NotaFiscalLine_ID(), det.get_TrxName());
+							MLBRNotaFiscal nf = nfLine.getParent();
+							det.calculateChildren(() -> det.calculateTaxes(nf, nfLine), nfLine.getC_Tax_ID(),
+									(MProduct) nfLine.getM_Product(),
+									nf.getC_BPartner_ID(),
+									nf.getC_BPartner_Location_ID(),
+									nf.getLBR_TransactionType(), nf.getDateDoc());
 							
-							// Array para somar os impostos de todas as linhas
-							Map<Integer, Object[]> taxes = new HashMap<Integer, Object[]>();
-							MLBRTax tax = new MLBRTax (det.getCtx(), det.getLBR_Tax_ID(), det.get_TrxName());
-							
-							if (det.getLBR_NotaFiscalLine_ID() > 0) {
-								MLBRNotaFiscalLine nfLine = new MLBRNotaFiscalLine(det.getCtx(), det.getLBR_NotaFiscalLine_ID(), det.get_TrxName());
-								MLBRNotaFiscal nf = nfLine.getParent();
-								det.calculateTaxes(nf, nfLine);
-								det.processTax(taxes, tax, nfLine.getC_Tax_ID());
-								det.createChildren(taxes, tax, nfLine.getC_Tax_ID(),
-										(MProduct) nfLine.getM_Product(),
-										nf.getC_BPartner_ID(),
-										nf.getC_BPartner_Location_ID(),
-										nf.getLBR_TransactionType(), nf.getDateDoc());
-								
-								NFeLineUtil lineUtil = new NFeLineUtil(nfLine);
-								lineUtil.updateHeaderTax();
-							}
+							NFeLineUtil lineUtil = new NFeLineUtil(nfLine);
+							lineUtil.updateHeaderTax();
 						}
-						// Frete, seguro e outras despesas compõem a base unificada do IBS/CBS: recalcula só
-						// o IBS/CBS, e só na nota emitida pela organização (a de terceiro guarda o do XML)
-						else if (!newRecord && (det.is_ValueChanged(MLBRDocLineDetailsNfe.COLUMNNAME_FreightAmt)
-								|| det.is_ValueChanged(MLBRDocLineDetailsNfe.COLUMNNAME_InsuredAmount)
-								|| det.is_ValueChanged(MLBRDocLineDetailsNfe.COLUMNNAME_Surcharges))) {
+						else if (chargesChanged) {
 							MLBRNotaFiscalLine nfLine = new MLBRNotaFiscalLine(det.getCtx(), det.getLBR_NotaFiscalLine_ID(), det.get_TrxName());
 
 							if (nfLine.getParent().isLBR_IsDocIssuedByOrg() && det.recalculateIBSCBS())

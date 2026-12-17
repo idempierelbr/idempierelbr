@@ -7,6 +7,7 @@ import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.GregorianCalendar;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -16,10 +17,13 @@ import org.adempiere.model.POWrapper;
 import org.compiere.model.I_M_InOut;
 import org.compiere.model.MBPartner;
 import org.compiere.model.MBPartnerLocation;
+import org.compiere.model.MInvoice;
 import org.compiere.model.MInvoiceLine;
+import org.compiere.model.MOrder;
 import org.compiere.model.MOrderLine;
 import org.compiere.model.MOrgInfo;
 import org.compiere.model.MProduct;
+import org.compiere.model.MRMA;
 import org.compiere.model.MRMALine;
 import org.compiere.model.MSysConfig;
 import org.compiere.model.MTax;
@@ -28,6 +32,7 @@ import org.compiere.util.CLogger;
 import org.compiere.util.DB;
 import org.compiere.util.Env;
 import org.idempierelbr.base.ibscbs.IBSCBSCalculator;
+import org.idempierelbr.base.ibscbs.TotalIBSCBS;
 import org.idempierelbr.base.util.TextUtil;
 import org.idempierelbr.base.wrapper.I_W_C_BPartner;
 import org.idempierelbr.base.wrapper.I_W_C_Tax;
@@ -41,6 +46,19 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details
 
 	private static final CLogger log = CLogger.getCLogger(MLBRDocLineDetails.class);
 	public MLBRDocLineDetails m_DetailsFrom = null;
+
+	/**	SysConfig: o IBS e a CBS compõem a base do ICMS próprio, a partir de 2027 (por organização)	*/
+	public static final String SYSCONFIG_ICMS_BASE_INCLUDES_IBSCBS = "LBR_ICMS_BASE_INCLUDES_IBSCBS";
+
+	/**	Máximo de passes do cálculo da linha com o IBS/CBS/IS extraído do preço ou na base do ICMS	*/
+	private static final int MAX_PASSES = 10;
+
+	/**	Modo do IBS/CBS/IS no total, durante o {@link #calculateChildren}	*/
+	private TotalIBSCBS.Modo m_totalMode = null;
+	/**	IBS + CBS + IS extraídos do preço no passe atual do {@link #calculateChildren} (null: sem extração)	*/
+	private BigDecimal m_ibscbsExtracted = null;
+	/**	IBS + CBS somados à base do ICMS no passe atual do {@link #calculateChildren} (null: fora da base)	*/
+	private BigDecimal m_icmsBaseIBSCBS = null;
 
 	/**
 	 *  Default Constructor
@@ -345,6 +363,277 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details
 	}
 
 	/**
+	 * 	Como o IBS, a CBS e o IS da linha entram no total do documento ({@link TotalIBSCBS}): a
+	 * 	partir de 2027, no regime regular, somados ao preço ou extraídos dele.
+	 * 	<p>
+	 * 	O emitente do documento fiscal é a organização na venda, na devolução e na Nota Fiscal
+	 * 	emitida por ela, e o fornecedor na compra, suposto do regime regular. A Nota Fiscal de
+	 * 	terceiro fica como está, porque os valores dela vêm do XML. A data é a do cálculo do
+	 * 	IBS/CBS ({@link #getDocumentDate()}). O preço inclui os tributos quando a lista de preços
+	 * 	do documento inclui. Na Nota Fiscal, que sempre é gravada com imposto incluído, vale o
+	 * 	documento de origem, e sem origem o preço não inclui.
+	 * 	@return modo; informativo nos detalhes fora do motor do IBS/CBS (NFS)
+	 */
+	public TotalIBSCBS.Modo getIBSCBSTotalMode() {
+		if (m_totalMode != null)
+			return m_totalMode;
+		if (!IBSCBSDocLineCalculator.isApplicable(this))
+			return TotalIBSCBS.Modo.INFORMATIVO;
+
+		Timestamp date = null;
+		boolean taxIncluded = false;
+		boolean regularIssuer = true;
+
+		if (getC_OrderLine_ID() > 0) {
+			MOrder order = new MOrderLine(getCtx(), getC_OrderLine_ID(), get_TrxName()).getParent();
+			date = order.getDateOrdered();
+			taxIncluded = order.isTaxIncluded();
+			regularIssuer = !order.isSOTrx() || isRegularRegime();
+		} else if (getC_InvoiceLine_ID() > 0) {
+			MInvoice invoice = new MInvoiceLine(getCtx(), getC_InvoiceLine_ID(), get_TrxName()).getParent();
+			date = invoice.getDateInvoiced();
+			taxIncluded = invoice.isTaxIncluded();
+			regularIssuer = !invoice.isSOTrx() || isRegularRegime();
+		} else if (getM_RMALine_ID() > 0) {
+			MRMA rma = new MRMALine(getCtx(), getM_RMALine_ID(), get_TrxName()).getParent();
+			I_M_InOut inOut = rma.getInOut();
+			date = inOut != null ? inOut.getMovementDate() : null;
+			taxIncluded = rma.isTaxIncluded();
+			regularIssuer = isRegularRegime();
+		} else if (getLBR_NotaFiscalLine_ID() > 0) {
+			MLBRNotaFiscal nf = new MLBRNotaFiscalLine(getCtx(), getLBR_NotaFiscalLine_ID(), get_TrxName()).getParent();
+			if (!nf.isLBR_IsDocIssuedByOrg())
+				return TotalIBSCBS.Modo.INFORMATIVO;
+			date = nf.getDateDoc();
+			if (nf.getC_Invoice_ID() > 0)
+				taxIncluded = new MInvoice(getCtx(), nf.getC_Invoice_ID(), get_TrxName()).isTaxIncluded();
+			else if (nf.getC_Order_ID() > 0)
+				taxIncluded = new MOrder(getCtx(), nf.getC_Order_ID(), get_TrxName()).isTaxIncluded();
+			else if (nf.getM_RMA_ID() > 0)
+				taxIncluded = new MRMA(getCtx(), nf.getM_RMA_ID(), get_TrxName()).isTaxIncluded();
+			regularIssuer = isRegularRegime();
+		}
+
+		if (date == null)
+			return TotalIBSCBS.Modo.INFORMATIVO;
+		return TotalIBSCBS.getModo(date.toLocalDateTime().getYear(), regularIssuer, taxIncluded);
+	}
+
+	/**
+	 * 	@return true se o IBS/CBS/IS da linha compõe o total do documento (vNFTot), somado ao
+	 * 	preço ou extraído dele
+	 */
+	public boolean isIBSCBSInTotal() {
+		return getIBSCBSTotalMode() != TotalIBSCBS.Modo.INFORMATIVO;
+	}
+
+	/**
+	 * 	@return true se o IBS/CBS/IS da linha foi extraído do preço (lista de preços com imposto)
+	 */
+	public boolean isIBSCBSExtracted() {
+		return getIBSCBSTotalMode() == TotalIBSCBS.Modo.EXTRAIDO;
+	}
+
+	/**
+	 * 	O IBS e a CBS compõem a base do ICMS próprio quando a SysConfig
+	 * 	LBR_ICMS_BASE_INCLUDES_IBSCBS da organização está ligada, a partir de 2027, no regime
+	 * 	regular. A LC 214/2025 só tira o ICMS da base do IBS/CBS (art. 12, § 2º, V) e não trata
+	 * 	do caminho inverso. Fiscos estaduais, como o de SP (Resposta à Consulta 32.303/2025) e o
+	 * 	do ES (Parecer Normativo 770/2026), exigem a inclusão. O IS, o ICMS-ST e o DIFAL ficam
+	 * 	como antes.
+	 */
+	private boolean isICMSBaseWithIBSCBS(TotalIBSCBS.Modo mode) {
+		return mode != TotalIBSCBS.Modo.INFORMATIVO
+				&& MSysConfig.getBooleanValue(SYSCONFIG_ICMS_BASE_INCLUDES_IBSCBS, false, getAD_Client_ID(), getAD_Org_ID());
+	}
+
+	/**
+	 * 	@return true se o cálculo da linha se repete até o IBS/CBS/IS fechar
+	 * 	({@link #calculateChildren}): IBS/CBS/IS extraído do preço ou IBS/CBS na base do ICMS
+	 */
+	public boolean isIBSCBSIterative() {
+		TotalIBSCBS.Modo mode = getIBSCBSTotalMode();
+		return mode == TotalIBSCBS.Modo.EXTRAIDO || isICMSBaseWithIBSCBS(mode);
+	}
+
+	/**
+	 * 	@return true se a organização é do regime normal do ICMS (LBR_ICMS_REGIME = TN, CRT 3),
+	 * 	que no LBR é o regime regular do IBS/CBS
+	 */
+	private boolean isRegularRegime() {
+		return "TN".equals(MSysConfig.getValue("LBR_ICMS_REGIME", "TN", getAD_Client_ID(), getAD_Org_ID()));
+	}
+
+	/**
+	 * 	@return IBS da UF + IBS do município + CBS da linha, com sinal
+	 */
+	public BigDecimal getIBSCBSAmt() {
+		BigDecimal amt = Env.ZERO;
+		for (MLBRDocLineIBSCBS ibscbs : MLBRDocLineIBSCBS.getOfDetails(this)) {
+			if (ibscbs.getLBR_IBS_UF_TaxAmt() != null)
+				amt = amt.add(ibscbs.getLBR_IBS_UF_TaxAmt());
+			if (ibscbs.getLBR_IBS_Mun_TaxAmt() != null)
+				amt = amt.add(ibscbs.getLBR_IBS_Mun_TaxAmt());
+			if (ibscbs.getLBR_CBS_TaxAmt() != null)
+				amt = amt.add(ibscbs.getLBR_CBS_TaxAmt());
+		}
+		return amt;
+	}
+
+	/**
+	 * 	@return IS da linha, com sinal
+	 */
+	public BigDecimal getISAmt() {
+		BigDecimal amt = Env.ZERO;
+		for (MLBRDocLineIS is : MLBRDocLineIS.getOfDetails(this))
+			if (is.getLBR_TaxAmt() != null)
+				amt = amt.add(is.getLBR_TaxAmt());
+		return amt;
+	}
+
+	/**
+	 * 	IBS + CBS + IS que compõem o total do documento ({@link #isIBSCBSInTotal()}), somados ao
+	 * 	preço ou extraídos dele. O valor da nota sem eles (vNF) é o total menos este valor.
+	 * 	@return valor com sinal; zero quando o IBS/CBS/IS é só informativo
+	 */
+	public BigDecimal getIBSCBSInTotalAmt() {
+		if (!isIBSCBSInTotal())
+			return Env.ZERO;
+		return getIBSCBSAmt().add(getISAmt());
+	}
+
+	/**
+	 * 	Valor dos produtos, desconto, frete, seguro e outras despesas da linha sem o IBS/CBS/IS
+	 * 	extraído do preço ({@link #isIBSCBSExtracted()}), como vão no XML. Sem extração, os
+	 * 	valores gravados.
+	 * 	@return valores sem sinal
+	 */
+	public TotalIBSCBS.Liquido getNetAmounts() {
+		return getNetAmounts(isIBSCBSExtracted() ? getIBSCBSAmt().add(getISAmt()).abs() : Env.ZERO);
+	}
+
+	/**
+	 * 	@param extracted IBS + CBS + IS extraídos, sem sinal
+	 */
+	private TotalIBSCBS.Liquido getNetAmounts(BigDecimal extracted) {
+		return TotalIBSCBS.liquido(getLBR_GrossAmt().abs(), getDiscountAmt().abs(), getFreightAmt().abs(),
+				getInsuredAmount().abs(), getSurcharges().abs(), extracted);
+	}
+
+	/**
+	 * 	Ajusta os parâmetros do cálculo dos impostos da linha ({@link MLBRTax#calculate}) ao passe
+	 * 	atual do {@link #calculateChildren}. Com o IBS/CBS/IS extraído do preço, o valor da linha,
+	 * 	o frete, o seguro e as outras despesas saem sem ele. Com o IBS e a CBS na base do ICMS,
+	 * 	informa o valor a somar ({@link MLBRTax#IBSCBS}). Fora do {@link #calculateChildren}, não
+	 * 	muda nada.
+	 * 	@param params parâmetros já preenchidos com os valores da linha
+	 */
+	public void setIBSCBSParams(Map<String, BigDecimal> params) {
+		if (m_ibscbsExtracted != null) {
+			TotalIBSCBS.Liquido net = getNetAmounts(m_ibscbsExtracted);
+			params.put(MLBRTax.AMT, signed(params.get(MLBRTax.AMT), net.getvProd().subtract(net.getvDesc())));
+			params.put(MLBRTax.FREIGHT, signed(params.get(MLBRTax.FREIGHT), net.getvFrete()));
+			params.put(MLBRTax.INSURANCE, signed(params.get(MLBRTax.INSURANCE), net.getvSeg()));
+			params.put(MLBRTax.OTHERCHARGES, signed(params.get(MLBRTax.OTHERCHARGES), net.getvOutro()));
+		}
+		if (m_icmsBaseIBSCBS != null)
+			params.put(MLBRTax.IBSCBS, signed(params.get(MLBRTax.AMT), m_icmsBaseIBSCBS));
+	}
+
+	/**
+	 * 	@return o valor com o sinal da referência (negativo no estorno)
+	 */
+	private static BigDecimal signed(BigDecimal reference, BigDecimal value) {
+		return reference != null && reference.signum() < 0 ? value.negate() : value;
+	}
+
+	/**
+	 * 	Calcula os impostos da linha e cria os filhos: calcula as linhas de imposto da transação,
+	 * 	soma por imposto ({@link #processTax}) e cria os filhos ({@link #createChildren}).
+	 * 	<p>
+	 * 	A partir de 2027, no regime regular, o IBS/CBS/IS e os demais impostos podem depender
+	 * 	uns dos outros. Extraído do preço (lista de preços com imposto), o IBS/CBS/IS reduz o
+	 * 	valor sobre o qual os demais são calculados, e o ICMS sai da base do IBS/CBS. Com a
+	 * 	SysConfig LBR_ICMS_BASE_INCLUDES_IBSCBS, o IBS e a CBS compõem a base do ICMS. Nesses
+	 * 	casos o cálculo se repete, partindo do IBS/CBS/IS do passe anterior, até ele não mudar.
+	 * 	Nos demais, é um passe só, como antes.
+	 *
+	 * 	@param calculateTaxes cálculo das linhas de imposto da transação (MLBRTax.calculate) com os
+	 * 		valores da linha, que chama {@link #setIBSCBSParams} nos parâmetros
+	 * 	@param C_Tax_ID imposto da linha
+	 * 	@param product produto
+	 * 	@param C_BPartner_ID parceiro
+	 * 	@param C_BPartnerLocationTo_ID endereço do parceiro
+	 * 	@param LBR_TransactionType tipo de transação
+	 * 	@param dateDoc data do documento
+	 */
+	public void calculateChildren(Runnable calculateTaxes, int C_Tax_ID, MProduct product, int C_BPartner_ID,
+			int C_BPartnerLocationTo_ID, String LBR_TransactionType, Timestamp dateDoc) {
+		TotalIBSCBS.Modo mode = getIBSCBSTotalMode();
+		boolean extracted = mode == TotalIBSCBS.Modo.EXTRAIDO;
+		boolean icmsBase = isICMSBaseWithIBSCBS(mode);
+		List<String> passes = new ArrayList<String>();
+
+		m_totalMode = mode;
+		m_ibscbsExtracted = null;
+		m_icmsBaseIBSCBS = null;
+		try {
+			for (int pass = 1; ; pass++) {
+				deleteChildren();
+				Map<Integer, Object[]> taxes = new HashMap<Integer, Object[]>();
+				calculateTaxes.run();
+				MLBRTax tax = new MLBRTax(getCtx(), getLBR_Tax_ID(), get_TrxName());
+				processTax(taxes, tax, C_Tax_ID);
+				createChildren(taxes, tax, C_Tax_ID, product, C_BPartner_ID, C_BPartnerLocationTo_ID,
+						LBR_TransactionType, dateDoc);
+
+				if (!extracted && !icmsBase)
+					return;
+
+				BigDecimal ibscbs = getIBSCBSAmt().abs();
+				BigDecimal total = ibscbs.add(getISAmt().abs());
+				boolean converged = pass > 1
+						&& (!extracted || total.compareTo(m_ibscbsExtracted) == 0)
+						&& (!icmsBase || ibscbs.compareTo(m_icmsBaseIBSCBS) == 0);
+				if (converged)
+					return;
+
+				// O arredondamento pode alternar entre dois valores: fica o último passe
+				String key = total + "/" + ibscbs;
+				if (passes.contains(key) || pass >= MAX_PASSES) {
+					log.fine("IBS/CBS/IS da linha sem convergência em " + pass + " passes: " + passes);
+					return;
+				}
+				passes.add(key);
+
+				// No primeiro passe, calculado sobre o preço cheio, estima o valor extraído
+				BigDecimal factor = Env.ONE;
+				if (extracted && pass == 1 && total.signum() != 0) {
+					BigDecimal estimate = TotalIBSCBS.estimarExtraido(getNetAmounts(Env.ZERO).getTotal(), total);
+					factor = estimate.divide(total, 17, RoundingMode.HALF_UP);
+				}
+				m_ibscbsExtracted = extracted ? total.multiply(factor).setScale(2, RoundingMode.HALF_UP) : null;
+				m_icmsBaseIBSCBS = icmsBase ? ibscbs.multiply(factor).setScale(2, RoundingMode.HALF_UP) : null;
+			}
+		} finally {
+			m_totalMode = null;
+			m_ibscbsExtracted = null;
+			m_icmsBaseIBSCBS = null;
+		}
+	}
+
+	/**
+	 * 	Os detalhes copiados de outro documento ({@link #copyFrom}) são calculados de novo, em vez
+	 * 	de copiar os filhos, quando o IBS/CBS é de outro ano e, neste, o cálculo da linha se repete
+	 * 	({@link #isIBSCBSIterative()}): o ICMS e os demais impostos mudam junto com o IBS/CBS.
+	 * 	@param detailsFrom detalhes de onde a linha foi copiada
+	 * 	@return true se a linha deve ser calculada de novo
+	 */
+	public boolean isRecalculatedOnCopy(MLBRDocLineDetails detailsFrom) {
+		return isIBSCBSOfAnotherYear(detailsFrom) && isIBSCBSIterative();
+	}
+
+	/**
 	 * 	Create all children (taxes) of Doc Line Details
 	 */
 	public void createChildren(Map<Integer, Object[]> taxes, MLBRTax tax,
@@ -476,6 +765,11 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details
 	 * 	sem recalcular a linha inteira, como um processo que troca a CST do ICMS ou zera o PIS.
 	 * 	Frete, seguro e outras despesas gravados nos detalhes já disparam o recálculo sozinhos.
 	 * 	<p>
+	 * 	A natureza do IBS/CBS (somado ao preço ou não) segue a data do documento. A partir de
+	 * 	2027, com o IBS/CBS/IS extraído do preço ou na base do ICMS ({@link #isIBSCBSIterative()}),
+	 * 	o ICMS também depende dele e não é recalculado aqui: os detalhes calculam a linha inteira
+	 * 	de novo quando frete, seguro ou outras despesas mudam.
+	 * 	<p>
 	 * 	Não atualiza os impostos do cabeçalho do documento. No pedido e na fatura eles são
 	 * 	recalculados ao preparar; na Nota Fiscal, use o NFeLineUtil.updateHeaderTax.
 	 *
@@ -494,7 +788,30 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details
 		if (ibscbsLines.isEmpty())
 			return false;
 
-		calculateIBSCBS(ibscbsLines, getProduct(), getDocumentDate());
+		MProduct product = getProduct();
+		Timestamp dateDoc = getDocumentDate();
+		TotalIBSCBS.Modo mode = getIBSCBSTotalMode();
+		List<BigDecimal> passes = new ArrayList<BigDecimal>();
+
+		m_totalMode = mode;
+		try {
+			// Extraído do preço, o IBS/CBS/IS sai da própria base: repete até fechar, como no
+			// calculateChildren, mas só o IBS/CBS
+			for (int pass = 1; ; pass++) {
+				calculateIBSCBS(ibscbsLines, product, dateDoc);
+				if (mode != TotalIBSCBS.Modo.EXTRAIDO)
+					break;
+
+				BigDecimal total = getIBSCBSAmt().abs().add(getISAmt().abs());
+				if ((pass > 1 && total.compareTo(m_ibscbsExtracted) == 0) || passes.contains(total) || pass >= MAX_PASSES)
+					break;
+				passes.add(total);
+				m_ibscbsExtracted = pass == 1 ? TotalIBSCBS.estimarExtraido(getNetAmounts(Env.ZERO).getTotal(), total) : total;
+			}
+		} finally {
+			m_totalMode = null;
+			m_ibscbsExtracted = null;
+		}
 		return true;
 	}
 
@@ -646,14 +963,18 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details
 		// despesas ou desconto destes detalhes em outra instância enquanto os filhos eram criados
 		MLBRDocLineDetails current = get_ID() > 0 ? new MLBRDocLineDetails(getCtx(), get_ID(), get_TrxName()) : this;
 		IBSCBSDocLineCalculator calc = new IBSCBSDocLineCalculator(current, product, dateDoc);
-		BigDecimal base = calc.getBase();
+		// Extraído do preço, o IBS/CBS/IS sai dos valores da base (passe atual do calculateChildren)
+		BigDecimal base = calc.getBase(m_ibscbsExtracted != null ? current.getNetAmounts(m_ibscbsExtracted) : null);
 		BigDecimal sign = BigDecimal.valueOf(calc.getSign());
+		// Somado ao preço, o IBS/CBS não está incluído nele; antes de 2027 o destaque é informativo
+		boolean included = getIBSCBSTotalMode() != TotalIBSCBS.Modo.POR_FORA;
 
 		for (Map.Entry<MLBRTaxLine, Integer> entry : ibscbsLines.entrySet()) {
 			MLBRTaxLine tl = entry.getKey();
 			IBSCBSCalculator.Resultado r = calc.calculate(tl, entry.getValue(), base);
 
 			// A linha de imposto guarda a CST e a cClassTrib; alíquota, reduções e valores vêm do motor
+			tl.setIsTaxIncluded(included);
 			tl.setLBR_TaxRate(r != null ? r.getAliquota() : Env.ZERO);
 			tl.set_ValueOfColumn("LBR_TaxRedRate", r != null ? r.getPercentualReducao() : null);
 			tl.set_ValueOfColumn("LBR_TaxRedEfetRate", r != null ? r.getAliquotaEfetiva() : null);
@@ -726,6 +1047,7 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details
 			ibscbs.setLBR_IBS_UF_TaxAmt(amt);
 			ibscbs.setLBR_IBS_UF_TaxRegEfetRate(regRate);
 			ibscbs.setLBR_IBS_UF_TaxRegAmt(regAmt);
+			ibscbs.setLBR_IBS_UF_IsTaxIncluded(tl.isTaxIncluded());
 		} else if (LBR_TaxGroup_ID == MLBRTax.getTaxGroupID(MLBRTax.TAX_GROUP_IBS_MUN_NAME)) {
 			ibscbs.setLBR_IBS_Mun_TaxRate(rate);
 			ibscbs.setLBR_IBS_Mun_TaxDeferralRate(deferralRate);
@@ -736,6 +1058,7 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details
 			ibscbs.setLBR_IBS_Mun_TaxAmt(amt);
 			ibscbs.setLBR_IBS_Mun_TaxRegEfetRate(regRate);
 			ibscbs.setLBR_IBS_Mun_TaxRegAmt(regAmt);
+			ibscbs.setLBR_IBS_Mun_IsTaxIncluded(tl.isTaxIncluded());
 		} else if (LBR_TaxGroup_ID == MLBRTax.getTaxGroupID(MLBRTax.TAX_GROUP_CBS_NAME)) {
 			ibscbs.setLBR_CBS_TaxRate(rate);
 			ibscbs.setLBR_CBS_TaxDeferralRate(deferralRate);
@@ -746,6 +1069,7 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details
 			ibscbs.setLBR_CBS_TaxAmt(amt);
 			ibscbs.setLBR_CBS_TaxRegEfetRate(regRate);
 			ibscbs.setLBR_CBS_TaxRegAmt(regAmt);
+			ibscbs.setLBR_CBS_IsTaxIncluded(tl.isTaxIncluded());
 		}
 
 		ibscbs.saveEx();
@@ -813,7 +1137,8 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details
 		}
 
 		is.setAD_Org_ID(getAD_Org_ID());
-		is.setIsTaxIncluded(tl.isTaxIncluded());
+		// Somado ao preço a partir de 2027, como o IBS/CBS; antes, a natureza da linha de imposto
+		is.setIsTaxIncluded(tl.isTaxIncluded() && getIBSCBSTotalMode() != TotalIBSCBS.Modo.POR_FORA);
 		is.setLBR_CST_IS_ID(tl.get_ValueAsInt("LBR_CST_IS_ID"));
 		is.setLBR_ClassTrib_IS_ID(tl.get_ValueAsInt("LBR_ClassTrib_IS_ID"));		
 		is.setLBR_TaxBaseAmt(tl.getLBR_TaxBaseAmt());
@@ -1085,6 +1410,10 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details
 			log.severe("DIFAL não pode ser calculado. Erro: Base de cálculo do ICMS é inválida!");
 			return;
 		}
+		// O IBS/CBS somado à base do ICMS próprio (SysConfig LBR_ICMS_BASE_INCLUDES_IBSCBS) não vai
+		// para a base do DIFAL, que fica como antes
+		if (m_icmsBaseIBSCBS != null)
+			taxBaseAmt = taxBaseAmt.subtract(signed(taxBaseAmt, m_icmsBaseIBSCBS));
 
 		// get transaction tax rate (external) of icms record
 		externalTaxRate = icms.getLBR_TaxRate();

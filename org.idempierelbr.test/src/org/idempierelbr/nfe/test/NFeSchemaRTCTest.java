@@ -8,14 +8,17 @@ import java.lang.reflect.Modifier;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import javax.xml.XMLConstants;
+import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.transform.stream.StreamSource;
 import javax.xml.validation.Schema;
 import javax.xml.validation.SchemaFactory;
 import javax.xml.validation.Validator;
 
 import org.idempierelbr.nfe.beans.CBSGrupoBean;
+import org.idempierelbr.nfe.beans.DetalhesProdServBean;
 import org.idempierelbr.nfe.beans.IBSCBSBean;
 import org.idempierelbr.nfe.beans.IBSCBSGrupoBean;
 import org.idempierelbr.nfe.beans.IBSMunGrupoBean;
@@ -23,11 +26,16 @@ import org.idempierelbr.nfe.beans.IBSUFGrupoBean;
 import org.idempierelbr.nfe.beans.ISBean;
 import org.idempierelbr.nfe.beans.RedGrupoBean;
 import org.idempierelbr.nfe.beans.TribRegularGrupoBean;
+import org.idempierelbr.nfe.beans.Valores;
 import org.idempierelbr.nfe.util.ValidaXML;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
+import org.w3c.dom.NodeList;
 import org.xml.sax.ErrorHandler;
 import org.xml.sax.SAXParseException;
 
@@ -227,6 +235,70 @@ class NFeSchemaRTCTest {
 		bean.setcClassTrib("410001");
 
 		assertThat(errors(toXml("IBSCBS", bean))).isEmpty();
+	}
+
+	@Test
+	void itemTotal_isDeclaredInTheLayoutOrder() throws Exception {
+		// det: prod, imposto, impostoDevol?, infAdProd?, obsItem?, vItem?, DFeReferenciado?
+		List<String> layout = sequence("det");
+		List<String> fields = fieldsIn(DetalhesProdServBean.class, layout);
+
+		assertThat(layout).as("vItem no leiaute do bundle").contains("vItem");
+		assertThat(fields).as("ordem dos campos do det")
+				.containsExactlyElementsOf(layout.stream().filter(fields::contains).collect(Collectors.toList()))
+				.containsSubsequence("infAdProd", "vItem", "DFeReferenciado");
+	}
+
+	@Test
+	void documentTotal_isTheLastFieldOfTheTotalGroup() throws Exception {
+		// total: ICMSTot, ISSQNtot?, retTrib?, ISTot?, IBSCBSTot?, vNFTot?
+		List<String> layout = sequence("total");
+		List<String> fields = fieldsIn(Valores.class, layout);
+
+		assertThat(layout).as("vNFTot no leiaute do bundle").endsWith("vNFTot");
+		assertThat(fields).as("ordem dos campos do total")
+				.containsExactlyElementsOf(layout.stream().filter(fields::contains).collect(Collectors.toList()))
+				.endsWith("IBSCBSTot", "vNFTot");
+	}
+
+	/** Elementos filhos diretos da sequência do elemento do leiaute (o primeiro com esse nome) */
+	private static List<String> sequence(String name) throws Exception {
+		DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
+		dbf.setNamespaceAware(true);
+		Document doc = dbf.newDocumentBuilder()
+				.parse(ValidaXML.class.getResource(XSD_PATH + "leiauteNFe_v4.00.xsd").toExternalForm());
+		NodeList elements = doc.getElementsByTagNameNS(XMLConstants.W3C_XML_SCHEMA_NS_URI, "element");
+		for (int i = 0; i < elements.getLength(); i++) {
+			Element element = (Element) elements.item(i);
+			if (!name.equals(element.getAttribute("name")))
+				continue;
+			Element sequence = child(child(element, "complexType"), "sequence");
+			List<String> names = new ArrayList<String>();
+			for (Node n = sequence.getFirstChild(); n != null; n = n.getNextSibling()) {
+				if (n instanceof Element && "element".equals(n.getLocalName()))
+					names.add(((Element) n).getAttribute("name"));
+			}
+			return names;
+		}
+		throw new AssertionError(name + " não encontrado no leiaute");
+	}
+
+	private static Element child(Element parent, String localName) {
+		for (Node n = parent.getFirstChild(); n != null; n = n.getNextSibling()) {
+			if (n instanceof Element && localName.equals(n.getLocalName()))
+				return (Element) n;
+		}
+		throw new AssertionError(localName + " não encontrado em " + parent.getAttribute("name"));
+	}
+
+	/** Campos do bean que são elementos do leiaute, na ordem de declaração (a do XStream) */
+	private static List<String> fieldsIn(Class<?> bean, List<String> layout) {
+		List<String> names = new ArrayList<String>();
+		for (Field field : bean.getDeclaredFields()) {
+			if (!field.isSynthetic() && !Modifier.isStatic(field.getModifiers()) && layout.contains(field.getName()))
+				names.add(field.getName());
+		}
+		return names;
 	}
 
 	private static RedGrupoBean red(String pRedAliq, String pAliqEfet) {

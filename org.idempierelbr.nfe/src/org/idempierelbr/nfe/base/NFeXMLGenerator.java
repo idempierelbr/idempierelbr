@@ -30,6 +30,7 @@ import org.compiere.model.MUOM;
 import org.compiere.model.X_C_City;
 import org.compiere.util.CLogger;
 import org.compiere.util.Env;
+import org.idempierelbr.base.ibscbs.TotalIBSCBS;
 import org.idempierelbr.base.model.MLBRCFOP;
 import org.idempierelbr.base.model.MLBRDocLineDetailsNfe;
 import org.idempierelbr.base.model.MLBRDocLineICMS;
@@ -955,6 +956,12 @@ public class NFeXMLGenerator {
 		MLBRNotaFiscalLine[] nfLines = nf.getLines();
 		int linhaNF = 1;
 		
+		// A partir de 2027, no regime regular, o IBS/CBS/IS compõe o total (vNFTot e vItem). Extraído
+		// do preço, ele sai do vProd, do vDesc, do vFrete, do vSeg e do vOutro dos itens, e dos totais
+		boolean ibscbsInTotal = nf.isIBSCBSInTotal();
+		BigDecimal extractedProd = Env.ZERO, extractedDesc = Env.ZERO, extractedFrete = Env.ZERO;
+		BigDecimal extractedSeg = Env.ZERO, extractedOutro = Env.ZERO, totalItems = Env.ZERO;
+		
 		for (MLBRNotaFiscalLine nfLine : nfLines) {
 			String prefixLineMandatory = ", @Field@ @IsMandatory@: ";
 			
@@ -1050,8 +1057,20 @@ public class NFeXMLGenerator {
 			if (isDiscountInLine && nfLine.getQty().signum() != 0)
 				priceCom = details.getLBR_GrossAmt().divide(nfLine.getQty(), 10, RoundingMode.HALF_UP);
 			
+			// IBS/CBS/IS extraído do preço (lista de preços com imposto, a partir de 2027): o vProd e os
+			// preços unitários saem sem ele, e o preço comercial com ele vai só no DANFE (NT 2026.010)
+			boolean extracted = details.isIBSCBSExtracted();
+			TotalIBSCBS.Liquido net = extracted ? details.getNetAmounts() : null;
+			BigDecimal vProd = details.getLBR_GrossAmt();
+			if (extracted) {
+				vProd = net.getvProd().multiply(BigDecimal.valueOf(details.getLBR_GrossAmt().signum()));
+				if (nfLine.getQty().signum() != 0)
+					priceCom = vProd.divide(nfLine.getQty(), 10, RoundingMode.HALF_UP);
+				extractedProd = extractedProd.add(details.getLBR_GrossAmt().subtract(vProd));
+			}
+			
 			produtos.setvUnCom(TextUtil.bigdecimalToString(priceCom,10));
-			produtos.setvProd(TextUtil.bigdecimalToString(details.getLBR_GrossAmt()));
+			produtos.setvProd(TextUtil.bigdecimalToString(vProd));
 			
 			// GTIN da unidade tributável, com a mesma regra do cEAN: em branco a SEFAZ
 			// rejeita com 888. Na mesma unidade da comercial, vai o próprio cEAN. O
@@ -1082,26 +1101,41 @@ public class NFeXMLGenerator {
 				return "@Line@: " + nfLine.getLine() + prefixLineMandatory + "'@LBR_PriceTax@'";
 			
 			BigDecimal priceTax = details.getLBR_PriceTax();
-			if (isDiscountInLine && details.getLBR_QtyTax().signum() != 0)
-				priceTax = details.getLBR_GrossAmt().divide(details.getLBR_QtyTax(), 10, RoundingMode.HALF_UP);
+			if ((isDiscountInLine || extracted) && details.getLBR_QtyTax().signum() != 0)
+				priceTax = vProd.divide(details.getLBR_QtyTax(), 10, RoundingMode.HALF_UP);
 			
 			produtos.setvUnTrib(TextUtil.bigdecimalToString(priceTax, 10));
 			
+			BigDecimal freight = details.getFreightAmt();
+			BigDecimal insurance = details.getInsuredAmount();
+			BigDecimal discountAmt = details.getDiscountAmt() == null ? null : details.getDiscountAmt().abs();
+			BigDecimal surcharges = details.getSurcharges();
+			if (extracted) {
+				extractedFrete = extractedFrete.add(freight.abs().subtract(net.getvFrete()));
+				extractedSeg = extractedSeg.add(insurance.abs().subtract(net.getvSeg()));
+				extractedDesc = extractedDesc.add(discountAmt.subtract(net.getvDesc()));
+				extractedOutro = extractedOutro.add(surcharges.abs().subtract(net.getvOutro()));
+				freight = net.getvFrete();
+				insurance = net.getvSeg();
+				discountAmt = net.getvDesc();
+				surcharges = net.getvOutro();
+			}
+			
 			// freight
-			if (details.getFreightAmt() != null && details.getFreightAmt().compareTo(Env.ZERO) != 0)
-				produtos.setvFrete(TextUtil.bigdecimalToString(details.getFreightAmt()));
+			if (freight != null && freight.compareTo(Env.ZERO) != 0)
+				produtos.setvFrete(TextUtil.bigdecimalToString(freight));
 
 			// insurance
-			if (details.getInsuredAmount() != null && details.getInsuredAmount().compareTo(Env.ZERO) != 0)
-				produtos.setvSeg(TextUtil.bigdecimalToString(details.getInsuredAmount()));
+			if (insurance != null && insurance.compareTo(Env.ZERO) != 0)
+				produtos.setvSeg(TextUtil.bigdecimalToString(insurance));
 			
 			// Discount
-			if (details.getDiscountAmt() != null && details.getDiscountAmt().compareTo(Env.ZERO) != 0)
-				produtos.setvDesc(TextUtil.bigdecimalToString(details.getDiscountAmt().abs(),2));
+			if (discountAmt != null && discountAmt.compareTo(Env.ZERO) != 0)
+				produtos.setvDesc(TextUtil.bigdecimalToString(discountAmt,2));
 			
 			// Surcharges
-			if (details.getSurcharges() != null && details.getSurcharges().compareTo(Env.ZERO) != 0)
-				produtos.setvOutro(TextUtil.bigdecimalToString(details.getSurcharges()));
+			if (surcharges != null && surcharges.compareTo(Env.ZERO) != 0)
+				produtos.setvOutro(TextUtil.bigdecimalToString(surcharges));
 			
 			produtos.setIndTot(details.isLBR_IsGrossAmtInTotal() ? "1" : "0");
 						
@@ -1168,6 +1202,14 @@ public class NFeXMLGenerator {
 						? String.valueOf(detBean.nItem) : null;
 
 				detBean.DFeReferenciado = new DFeReferenciadoBean(refDFeChaveAcesso, refNItem);
+			}
+
+			// Valor total do item, com o IBS/CBS/IS: a soma dos itens fecha com o vNFTot (NT 2025.002-RTC,
+			// regras VB01-05 e W60-10)
+			if (ibscbsInTotal) {
+				BigDecimal vItem = getVItem(nfLine, details);
+				detBean.vItem = TextUtil.bigdecimalToString(vItem);
+				totalItems = totalItems.add(vItem);
 			}
 
 			dados.add(detBean);
@@ -1310,19 +1352,21 @@ public class NFeXMLGenerator {
 		valoresicms.setvFCPSTRet(TextUtil.bigdecimalToString(Env.ZERO));
 		// vProd - Valor Total dos produtos e serviços: o valor bruto das linhas, com o desconto
 		// impresso (que já está no TotalLines) somado de volta, porque ele vai no vDesc
+		// Com o IBS/CBS/IS extraído do preço, os totais saem sem ele, como os itens
 		BigDecimal discount = nf.getDiscount();
 		valoresicms.setvProd(TextUtil.bigdecimalToString(nf.getTotalLines()
-				.add(discount.subtract(nf.getDiscountNotInLines()))));
-		valoresicms.setvFrete(TextUtil.bigdecimalToString(nf.getTotalFreight())); // vFrete - Valor Total do Frete
-		valoresicms.setvSeg(TextUtil.bigdecimalToString(nf.getTotalInsurance())); // vSeg - Valor Total do Seguro
-		valoresicms.setvOutro(TextUtil.bigdecimalToString(nf.getTotalSurcharges())); // vOutro - Despesa acessórias
-		valoresicms.setvDesc(TextUtil.bigdecimalToString(discount)); // vDesc - Valor Total do Desconto
+				.add(discount.subtract(nf.getDiscountNotInLines())).subtract(extractedProd)));
+		valoresicms.setvFrete(TextUtil.bigdecimalToString(nf.getTotalFreight().subtract(extractedFrete))); // vFrete - Valor Total do Frete
+		valoresicms.setvSeg(TextUtil.bigdecimalToString(nf.getTotalInsurance().subtract(extractedSeg))); // vSeg - Valor Total do Seguro
+		valoresicms.setvOutro(TextUtil.bigdecimalToString(nf.getTotalSurcharges().subtract(extractedOutro))); // vOutro - Despesa acessórias
+		valoresicms.setvDesc(TextUtil.bigdecimalToString(discount.subtract(extractedDesc))); // vDesc - Valor Total do Desconto
 		valoresicms.setvII(TextUtil.ZERO_STRING); // vII - Valor Total do II
 		valoresicms.setvIPI(TextUtil.ZERO_STRING); // vIPI - Valor Total do IPI
 		valoresicms.setvIPIDevol(TextUtil.bigdecimalToString(Env.ZERO));
 		valoresicms.setvPIS(TextUtil.ZERO_STRING); // vPIS - Valor do PIS
 		valoresicms.setvCOFINS(TextUtil.ZERO_STRING); // vCOFINS - Valor do COFINS
-		valoresicms.setvNF(TextUtil.bigdecimalToString(nf.getGrandTotal())); // vNF - Valor Total da NF-e
+		// vNF - Valor Total da NF-e, sem o IBS/CBS/IS (rejeição 610, regra W16-10)
+		valoresicms.setvNF(TextUtil.bigdecimalToString(nf.getvNF()));
 		
 		MLBRNotaFiscalTax[] nfTaxes = nf.getTaxes(true);
 		
@@ -1649,7 +1693,15 @@ public class NFeXMLGenerator {
 				ibsCbsTot.setgCBS(cbsTot);
 			}
 		}
-		//		
+		
+		// vNFTot - Valor total com o IBS, a CBS e o IS por fora: a partir de 2027, no regime regular, é
+		// o total da nota, e a soma dos vItem fecha com ele (NT 2025.002-RTC, regras W60-05 e W60-10)
+		if (ibscbsInTotal) {
+			valores.setvNFTot(TextUtil.bigdecimalToString(nf.getGrandTotal()));
+			if (totalItems.compareTo(nf.getGrandTotal()) != 0)
+				log.warning("Nota Fiscal " + nf.getDocumentNo() + ": soma dos vItem (" + totalItems
+						+ ") difere do vNFTot (" + nf.getGrandTotal() + ")");
+		}
 		
 		dados.setTotal(valores);
 	
@@ -2258,5 +2310,25 @@ public class NFeXMLGenerator {
 					+ " não é uma Nota de Débito do tipo 06-Pagamento antecipado";
 
 		return null;
+	}
+
+	/**
+	 * 	Valor total do item (vItem): a participação da linha no total da nota, com o IBS, a CBS e
+	 * 	o IS. É a mesma composição do total no NFTaxProvider: o valor da linha (com o IBS/CBS/IS,
+	 * 	quando extraído do preço), os tributos por fora (inclusive o IBS/CBS/IS somado ao preço),
+	 * 	frete, seguro e outras despesas, menos o desconto que não está na linha. As retenções não
+	 * 	entram. A composição campo a campo da regra VB01-10 ainda é implementação futura na SEFAZ.
+	 * 	@param nfLine linha da nota
+	 * 	@param details detalhes da linha
+	 * 	@return vItem
+	 */
+	private static BigDecimal getVItem(MLBRNotaFiscalLine nfLine, MLBRDocLineDetailsNfe details) {
+		BigDecimal lineNetAmt = nfLine.getLineNetAmt();
+		return lineNetAmt
+				.add(details.getNotIncludedTaxAmt().subtract(details.getWithholdingAmt()))
+				.add(details.getFreightAmt())
+				.add(details.getInsuredAmount())
+				.add(details.getSurcharges())
+				.subtract(details.getDiscountNotInLineAmt(lineNetAmt));
 	}
 }

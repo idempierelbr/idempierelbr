@@ -94,6 +94,9 @@ public class MLBRTax extends X_LBR_Tax
 	/**	Qty			*/
 	public static final String QTY 			= "QTY";
 	
+	/**	IBS + CBS somados à base do ICMS próprio (MLBRDocLineDetails#setIBSCBSParams)	*/
+	public static final String IBSCBS 		= "IBSCBS";
+	
 	/**	Calculation Type	*/
 	public static final int TYPE_RATE_OR_IVA 	= 100;
 	public static final int TYPE_TARIFF 		= 101;
@@ -192,7 +195,7 @@ public class MLBRTax extends X_LBR_Tax
 			 */
 			if (calculationType == TYPE_AMOUNT)
 			{
-				taxBase = params.get(AMT).setScale(17, BigDecimal.ROUND_HALF_UP);
+				taxBase = params.get(AMT).add(getICMSBaseIBSCBS(taxName, params, trxType)).setScale(17, BigDecimal.ROUND_HALF_UP);
 				taxAmt = getTaxAmt (taxBase, taxLine.getLBR_TaxRate(), false);
 			}
 			
@@ -260,7 +263,7 @@ public class MLBRTax extends X_LBR_Tax
 				 *   Base = -------------------			*
 				 *  		1 - (Red. BC / 100)			*
 				 ***************************************/
-				taxBase = taxBaseAdd.add(factor.multiply(amountBase))
+				taxBase = taxBaseAdd.add(factor.multiply(amountBase)).add(getICMSBaseIBSCBS(taxName, params, trxType))
 						.multiply(ONE.subtract(taxLine.getLBR_TaxBase().setScale(17, BigDecimal.ROUND_HALF_UP).divide(ONEHUNDRED, 17, BigDecimal.ROUND_HALF_UP))).setScale(2, BigDecimal.ROUND_HALF_UP);
 				
 				taxAmt = getTaxAmt (taxBase, taxLine.getLBR_TaxRate(), false);
@@ -315,6 +318,23 @@ public class MLBRTax extends X_LBR_Tax
 			taxLine.save();
 		}
 	}	//	calculate
+
+	/**
+	 * 	IBS e CBS que compõem a base do ICMS próprio, a partir de 2027, com a SysConfig
+	 * 	LBR_ICMS_BASE_INCLUDES_IBSCBS ({@link MLBRDocLineDetails#setIBSCBSParams}). Valem para o
+	 * 	ICMSPROD, fora da importação, cuja base é montada pela fórmula do tenant. A redução da
+	 * 	base, quando houver, se aplica também sobre eles.
+	 * 	@return valor a somar à base; zero para os demais tributos ou sem o parâmetro
+	 */
+	private BigDecimal getICMSBaseIBSCBS (MLBRTaxName taxName, Map<String, BigDecimal> params, String trxType)
+	{
+		BigDecimal ibscbs = params.get(IBSCBS);
+		if (ibscbs == null || taxName == null || taxName.getName() == null
+				|| !"ICMSPROD".equalsIgnoreCase(taxName.getName().trim())
+				|| X_LBR_TaxFormula.LBR_TRANSACTIONTYPE_Import.equals(trxType))
+			return Env.ZERO;
+		return ibscbs.setScale(17, BigDecimal.ROUND_HALF_UP);
+	}	//	getICMSBaseIBSCBS
 
 	/**
 	 * 	Calculate Tax Amount

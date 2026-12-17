@@ -57,6 +57,7 @@ import org.compiere.util.CLogger;
 import org.compiere.util.DB;
 import org.compiere.util.Env;
 import org.compiere.util.Msg;
+import org.idempierelbr.base.ibscbs.TotalIBSCBS;
 import org.idempierelbr.base.util.NFeContingency;
 import org.idempierelbr.base.util.TextUtil;
 
@@ -932,6 +933,32 @@ public class MLBRNotaFiscal extends X_LBR_NotaFiscal implements DocAction, DocOp
 		}
 		
 		return totalDiscount;
+	}
+	
+	/**
+	 * 	Valor da nota (vNF): o total sem o IBS, a CBS e o IS que, a partir de 2027, compõem o
+	 * 	total com os tributos por fora (vNFTot), somados ao preço ou extraídos dele. Até 2026 é o
+	 * 	próprio total. Nota calculada antes de existir a coluna LBR_vNF: o total.
+	 * 	@return valor da nota
+	 */
+	public BigDecimal getvNF()
+	{
+		return get_Value(COLUMNNAME_LBR_vNF) != null ? getLBR_vNF() : getGrandTotal();
+	}
+	
+	/**
+	 * 	O IBS, a CBS e o IS compõem o total da nota (vNFTot): nota emitida pela organização, a
+	 * 	partir de 2027, no regime regular (LBR_ICMS_REGIME = TN). No Simples Nacional o total fica
+	 * 	como antes (NT 2026.005).
+	 * 	@return true se a nota informa o vNFTot e o vItem
+	 */
+	public boolean isIBSCBSInTotal()
+	{
+		if (!isLBR_IsDocIssuedByOrg() || getDateDoc() == null)
+			return false;
+		boolean regular = "TN".equals(MSysConfig.getValue("LBR_ICMS_REGIME", "TN", getAD_Client_ID(), getAD_Org_ID()));
+		return TotalIBSCBS.getModo(getDateDoc().toLocalDateTime().getYear(), regular, false)
+				!= TotalIBSCBS.Modo.INFORMATIVO;
 	}
 	
 	/**

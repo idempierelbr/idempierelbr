@@ -112,6 +112,10 @@ public class NFTaxProvider implements ITaxProviderNfe {
 			}
 		}
 		
+		// IBS/CBS/IS que compõem o total a partir de 2027 (vNFTot), somados ao preço ou extraídos
+		// dele: o valor da nota (vNF) é o total sem eles
+		BigDecimal ibscbsInTotal = Env.ZERO;
+		
 		// LBR Taxes
 		for (int i = 0; i < lines.length; i++)
 		{
@@ -120,6 +124,8 @@ public class NFTaxProvider implements ITaxProviderNfe {
 			MLBRDocLineDetailsNfe details = MLBRDocLineDetailsNfe.getOfPO(line);
 			
 			if (details != null) {
+				ibscbsInTotal = ibscbsInTotal.add(details.getIBSCBSInTotalAmt());
+				
 				// IBS/CBS
 				MLBRDocLineIBSCBS[] ibsCbsLines = MLBRDocLineIBSCBS.getOfDetails(details);
 				if (ibsCbsLines.length > 0) {
@@ -346,6 +352,9 @@ public class NFTaxProvider implements ITaxProviderNfe {
 		
 		nf.setTotalLines(totalLines);
 		nf.setGrandTotal(grandTotal);
+		// Valor da nota (vNF): sem o IBS/CBS/IS, que a partir de 2027 vai no vNFTot (NT 2025.002-RTC,
+		// regras W16-10 e W60-10). Até 2026, igual ao total
+		nf.setLBR_vNF(grandTotal.subtract(ibscbsInTotal));
 		return true;	
 	}
 
@@ -390,18 +399,22 @@ public class NFTaxProvider implements ITaxProviderNfe {
 		if (details == null) {
 			if (line.isTaxIncluded())
 				sql = "UPDATE LBR_NotaFiscal i "
-					+ " SET GrandTotal=TotalLines "
+					+ " SET GrandTotal=TotalLines, LBR_vNF=TotalLines "
 					+ "WHERE LBR_NotaFiscal_ID=" + line.getLBR_NotaFiscal_ID();
 			else
 				sql = "UPDATE LBR_NotaFiscal i "
 					+ " SET GrandTotal=TotalLines+"
+						+ "(SELECT COALESCE(SUM(TaxAmt),0) FROM LBR_NotaFiscalTax it WHERE i.LBR_NotaFiscal_ID=it.LBR_NotaFiscal_ID), "
+					+ "LBR_vNF=TotalLines+"
 						+ "(SELECT COALESCE(SUM(TaxAmt),0) FROM LBR_NotaFiscalTax it WHERE i.LBR_NotaFiscal_ID=it.LBR_NotaFiscal_ID) "
 						+ "WHERE LBR_NotaFiscal_ID=" + line.getLBR_NotaFiscal_ID();
 		} else {
+			// Valor da nota: bruto, sem deduzir as retenções. O vNF fica sem o IBS/CBS/IS que, a
+			// partir de 2027, compõe o total (vNFTot)
+			BigDecimal notIncluded = details.getNotIncludedTaxAmt().subtract(details.getWithholdingAmt());
 			sql = "UPDATE LBR_NotaFiscal i "
-					+ " SET GrandTotal=TotalLines+"
-						// Valor da nota (vNF): bruto, sem deduzir as retenções
-						+ details.getNotIncludedTaxAmt().subtract(details.getWithholdingAmt())
+					+ " SET GrandTotal=TotalLines+" + notIncluded
+					+ ", LBR_vNF=TotalLines+" + notIncluded.subtract(details.getIBSCBSInTotalAmt())
 						+ " WHERE LBR_NotaFiscal_ID=" + line.getLBR_NotaFiscal_ID();
 		}
 		

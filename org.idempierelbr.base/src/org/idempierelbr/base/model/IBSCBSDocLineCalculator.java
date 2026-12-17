@@ -31,6 +31,7 @@ import org.idempierelbr.base.ibscbs.BaseCalculoUnificada;
 import org.idempierelbr.base.ibscbs.BaseCalculoUnificada.Elemento;
 import org.idempierelbr.base.ibscbs.IBSCBSCalculator;
 import org.idempierelbr.base.ibscbs.NcmAplicavel;
+import org.idempierelbr.base.ibscbs.TotalIBSCBS;
 import org.idempierelbr.base.util.BPartnerUtil;
 import org.idempierelbr.base.wrapper.I_W_M_Product;
 
@@ -116,12 +117,32 @@ public class IBSCBSDocLineCalculator {
 	 * dos filhos já criados.
 	 */
 	public BigDecimal getBase() {
+		return getBase(null);
+	}
+
+	/**
+	 * Base unificada do IBS/CBS, exata e sem sinal, a partir dos valores da linha e
+	 * dos filhos já criados.
+	 *
+	 * @param net valor dos produtos, desconto, frete, seguro e outras despesas sem o
+	 * 	IBS/CBS/IS extraído do preço ({@link MLBRDocLineDetails#getNetAmounts()}); null
+	 * 	para os valores gravados nos detalhes
+	 */
+	public BigDecimal getBase(TotalIBSCBS.Liquido net) {
 		Map<Elemento, BigDecimal> v = new EnumMap<>(Elemento.class);
-		v.put(Elemento.V_PROD, abs(details.getLBR_GrossAmt()));
-		v.put(Elemento.V_FRETE, abs(details.getFreightAmt()));
-		v.put(Elemento.V_SEG, abs(details.getInsuredAmount()));
-		v.put(Elemento.V_OUTRO, abs(details.getSurcharges()));
-		v.put(Elemento.V_DESC, abs(details.getDiscountAmt()));
+		if (net != null) {
+			v.put(Elemento.V_PROD, net.getvProd());
+			v.put(Elemento.V_FRETE, net.getvFrete());
+			v.put(Elemento.V_SEG, net.getvSeg());
+			v.put(Elemento.V_OUTRO, net.getvOutro());
+			v.put(Elemento.V_DESC, net.getvDesc());
+		} else {
+			v.put(Elemento.V_PROD, abs(details.getLBR_GrossAmt()));
+			v.put(Elemento.V_FRETE, abs(details.getFreightAmt()));
+			v.put(Elemento.V_SEG, abs(details.getInsuredAmount()));
+			v.put(Elemento.V_OUTRO, abs(details.getSurcharges()));
+			v.put(Elemento.V_DESC, abs(details.getDiscountAmt()));
+		}
 
 		BigDecimal vII = BigDecimal.ZERO;
 		for (MLBRDocLineImportTax ii : MLBRDocLineImportTax.getOfDetails(details))

@@ -935,7 +935,8 @@ public class NFeUtil {
 		// 
 		String chNFe = nfeID;
 		String nVersao = NFeUtil.VERSAO_QR_CODE;
-		String vNF = TextUtil.bigdecimalToString(nf.getGrandTotal());
+		// vNF da nota: sem o IBS/CBS/IS, que a partir de 2027 vai no vNFTot
+		String vNF = TextUtil.bigdecimalToString(nf.getvNF());
 		String digest = digestValue;
 		String tokenID = csc.getValue();
 		String token = csc.getName();
@@ -948,7 +949,7 @@ public class NFeUtil {
 				throw new Exception("URL de consulta pelo QrCode é inválida");
 
 			return url + "?p=" + generateQRCodeNFCeOfflineParams(chNFe, tpAmb,
-					Integer.parseInt(TextUtil.timeToString(dhEmi, "dd")), nf.getGrandTotal(), digest, tokenID, token);
+					Integer.parseInt(TextUtil.timeToString(dhEmi, "dd")), nf.getvNF(), digest, tokenID, token);
 		}
 
 		// generate
