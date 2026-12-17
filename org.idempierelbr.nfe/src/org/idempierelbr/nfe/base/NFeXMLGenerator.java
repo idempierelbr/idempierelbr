@@ -2,6 +2,7 @@ package org.idempierelbr.nfe.base;
 
 import java.io.File;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.sql.Timestamp;
 import java.util.Calendar;
 import java.util.List;
@@ -1036,11 +1037,20 @@ public class NFeXMLGenerator {
 			if (nfLine.getPriceActual() == null)
 				return "@Line@: " + nfLine.getLine() + prefixLineMandatory + "'@PriceActual@'";
 			
-			produtos.setvUnCom(TextUtil.bigdecimalToString(nfLine.getPriceActual(),10));
-			
 			if (details.getLBR_GrossAmt() == null)
 				return "@Line@: " + nfLine.getLine() + prefixLineMandatory + "'@LBR_GrossAmt@'";
 			
+			// Com o desconto impresso, o preço da linha já vem descontado e o vProd é o valor
+			// bruto, da lista de preços. Os preços unitários saem do valor bruto, para que o
+			// vProd feche com qCom x vUnCom e com qTrib x vUnTrib; o desconto vai no vDesc
+			boolean isDiscountInLine = MLBRDocLineDetailsNfe.getDiscountInLineAmt(
+					details.getLBR_GrossAmt(), nfLine.getLineNetAmt(), details.getDiscountAmt()).signum() != 0;
+			
+			BigDecimal priceCom = nfLine.getPriceActual();
+			if (isDiscountInLine && nfLine.getQty().signum() != 0)
+				priceCom = details.getLBR_GrossAmt().divide(nfLine.getQty(), 10, RoundingMode.HALF_UP);
+			
+			produtos.setvUnCom(TextUtil.bigdecimalToString(priceCom,10));
 			produtos.setvProd(TextUtil.bigdecimalToString(details.getLBR_GrossAmt()));
 			
 			// GTIN da unidade tributável, com a mesma regra do cEAN: em branco a SEFAZ
@@ -1071,7 +1081,11 @@ public class NFeXMLGenerator {
 			if (details.getLBR_PriceTax() == null)
 				return "@Line@: " + nfLine.getLine() + prefixLineMandatory + "'@LBR_PriceTax@'";
 			
-			produtos.setvUnTrib(TextUtil.bigdecimalToString(details.getLBR_PriceTax(), 10));
+			BigDecimal priceTax = details.getLBR_PriceTax();
+			if (isDiscountInLine && details.getLBR_QtyTax().signum() != 0)
+				priceTax = details.getLBR_GrossAmt().divide(details.getLBR_QtyTax(), 10, RoundingMode.HALF_UP);
+			
+			produtos.setvUnTrib(TextUtil.bigdecimalToString(priceTax, 10));
 			
 			// freight
 			if (details.getFreightAmt() != null && details.getFreightAmt().compareTo(Env.ZERO) != 0)
@@ -1294,11 +1308,15 @@ public class NFeXMLGenerator {
 		valoresicms.setvST(TextUtil.ZERO_STRING); // vST - Valor Total do ICMS ST
 		valoresicms.setvFCPST(TextUtil.bigdecimalToString(Env.ZERO));
 		valoresicms.setvFCPSTRet(TextUtil.bigdecimalToString(Env.ZERO));
-		valoresicms.setvProd(TextUtil.bigdecimalToString(nf.getTotalLines())); // vProd - Valor Total dos produtos e serviços
+		// vProd - Valor Total dos produtos e serviços: o valor bruto das linhas, com o desconto
+		// impresso (que já está no TotalLines) somado de volta, porque ele vai no vDesc
+		BigDecimal discount = nf.getDiscount();
+		valoresicms.setvProd(TextUtil.bigdecimalToString(nf.getTotalLines()
+				.add(discount.subtract(nf.getDiscountNotInLines()))));
 		valoresicms.setvFrete(TextUtil.bigdecimalToString(nf.getTotalFreight())); // vFrete - Valor Total do Frete
 		valoresicms.setvSeg(TextUtil.bigdecimalToString(nf.getTotalInsurance())); // vSeg - Valor Total do Seguro
 		valoresicms.setvOutro(TextUtil.bigdecimalToString(nf.getTotalSurcharges())); // vOutro - Despesa acessórias
-		valoresicms.setvDesc(TextUtil.bigdecimalToString(nf.getDiscount())); // vDesc - Valor Total do Desconto
+		valoresicms.setvDesc(TextUtil.bigdecimalToString(discount)); // vDesc - Valor Total do Desconto
 		valoresicms.setvII(TextUtil.ZERO_STRING); // vII - Valor Total do II
 		valoresicms.setvIPI(TextUtil.ZERO_STRING); // vIPI - Valor Total do IPI
 		valoresicms.setvIPIDevol(TextUtil.bigdecimalToString(Env.ZERO));

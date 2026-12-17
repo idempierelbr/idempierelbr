@@ -934,6 +934,26 @@ public class MLBRNotaFiscal extends X_LBR_NotaFiscal implements DocAction, DocOp
 		return totalDiscount;
 	}
 	
+	/**
+	 * 	Desconto que ainda não está no valor das linhas (TotalLines) e é deduzido do
+	 * 	total da nota. O desconto impresso já está no preço da linha e não entra
+	 * 	({@link MLBRDocLineDetails#getDiscountInLineAmt(BigDecimal, BigDecimal, BigDecimal)})
+	 * 	@return desconto a deduzir do total
+	 */
+	public BigDecimal getDiscountNotInLines()
+	{
+		BigDecimal totalDiscount = Env.ZERO;
+		
+		for (MLBRNotaFiscalLine line : getLines()) {
+			MLBRDocLineDetailsNfe detail = MLBRDocLineDetailsNfe.getOfPO(line);
+			
+			if (detail != null)
+				totalDiscount = totalDiscount.add(detail.getDiscountNotInLineAmt(line.getLineNetAmt()));
+		}
+		
+		return totalDiscount;
+	}
+	
 	
 	
 	/**

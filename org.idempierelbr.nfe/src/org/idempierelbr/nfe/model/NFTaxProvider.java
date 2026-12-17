@@ -341,7 +341,8 @@ public class NFTaxProvider implements ITaxProviderNfe {
 		grandTotal = grandTotal.add(nf.getTotalInsurance());
 		
 		// subtract discount (vDesc)
-		grandTotal = grandTotal.subtract(nf.getDiscount());
+		// O desconto impresso já está no valor das linhas
+		grandTotal = grandTotal.subtract(nf.getDiscountNotInLines());
 		
 		nf.setTotalLines(totalLines);
 		nf.setGrandTotal(grandTotal);

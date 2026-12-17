@@ -1797,8 +1797,8 @@ public class Doc_Invoice extends Doc
 			if (details.getInsuredAmount() != null)
 				lineNetAmt = lineNetAmt.add(details.getInsuredAmount());
 			
-			if (details.getDiscountAmt() != null)
-				lineNetAmt = lineNetAmt.subtract(details.getDiscountAmt());
+			// O desconto impresso já está no valor da linha
+			lineNetAmt = lineNetAmt.subtract(details.getDiscountNotInLineAmt(line.getLineNetAmt()));
 			
 			// IBS/CBS
 			MLBRDocLineIBSCBS[] ibsCbsLines = MLBRDocLineIBSCBS.getOfDetails(details);

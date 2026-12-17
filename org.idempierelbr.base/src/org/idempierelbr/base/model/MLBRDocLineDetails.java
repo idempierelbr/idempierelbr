@@ -162,6 +162,41 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details
 	}
 	
 	/**
+	 * 	Parte do desconto que já está no valor da linha (LineNetAmt).
+	 * 	<p>
+	 * 	Com desconto impresso, a linha já vem com o preço descontado, o valor bruto
+	 * 	(LBR_GrossAmt) é o da lista de preços e o desconto é a diferença: ele está todo na
+	 * 	linha. Sem desconto impresso, o valor bruto é o da linha, e o desconto digitado nos
+	 * 	detalhes ainda tem de ser deduzido do total. A parte na linha é a diferença entre o
+	 * 	valor bruto e o valor da linha, limitada a zero e ao desconto.
+	 * 	@param grossAmt valor bruto (LBR_GrossAmt)
+	 * 	@param lineNetAmt valor da linha do documento (LineNetAmt)
+	 * 	@param discountAmt desconto (DiscountAmt)
+	 * 	@return desconto já deduzido do valor da linha, com o sinal do desconto
+	 */
+	public static BigDecimal getDiscountInLineAmt(BigDecimal grossAmt, BigDecimal lineNetAmt, BigDecimal discountAmt) {
+		if (discountAmt == null || discountAmt.signum() == 0 || grossAmt == null || lineNetAmt == null)
+			return Env.ZERO;
+		
+		BigDecimal inLine = grossAmt.subtract(lineNetAmt);
+		
+		if (discountAmt.signum() > 0)
+			return inLine.max(Env.ZERO).min(discountAmt);
+		
+		return inLine.min(Env.ZERO).max(discountAmt);
+	}
+	
+	/**
+	 * 	Desconto que ainda não está no valor da linha e tem de ser deduzido do total do
+	 * 	documento ({@link #getDiscountInLineAmt(BigDecimal, BigDecimal, BigDecimal)})
+	 * 	@param lineNetAmt valor da linha do documento (LineNetAmt)
+	 * 	@return desconto a deduzir do total
+	 */
+	public BigDecimal getDiscountNotInLineAmt(BigDecimal lineNetAmt) {
+		return getDiscountAmt().subtract(getDiscountInLineAmt(getLBR_GrossAmt(), lineNetAmt, getDiscountAmt()));
+	}
+	
+	/**
 	 * 	Delete all children (taxes) of Doc Line Details
 	 */
 	public void deleteChildren() {

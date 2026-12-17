@@ -1340,6 +1340,10 @@ public class DefaultTaxProvider implements ITaxProvider {
 		return totalInsurance;
 	}
 	
+	/**
+	 * 	Desconto dos detalhes que ainda não está no valor das linhas. O desconto impresso
+	 * 	já está no preço da linha e não é deduzido de novo
+	 */
 	private BigDecimal getTotalDiscount(PO po) {
 		BigDecimal totalDiscount = new BigDecimal( 0 );
 		PO lines[] = getLines(po);
@@ -1347,10 +1351,8 @@ public class DefaultTaxProvider implements ITaxProvider {
 		for (PO poLine : lines) {
 			MLBRDocLineDetailsTax detail = MLBRDocLineDetailsTax.getOfPO(poLine);
 			
-			if (detail != null) {
-				BigDecimal discount = detail.getDiscountAmt();
-				totalDiscount = totalDiscount.add( discount != null ? discount : Env.ZERO );
-			}
+			if (detail != null)
+				totalDiscount = totalDiscount.add(detail.getDiscountNotInLineAmt((BigDecimal) poLine.get_Value("LineNetAmt")));
 		}
 		
 		return totalDiscount;
