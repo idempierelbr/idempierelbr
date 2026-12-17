@@ -286,6 +286,12 @@ public class MLBRTax extends X_LBR_Tax
 				}
 			}
 			
+			//	A natureza do tributo (por dentro ou por fora) definida em lei prevalece
+			//	sobre a fórmula e a lista de preços, em qualquer tipo de cálculo
+			Boolean legalTaxIncluded = taxName.getLegalTaxIncluded(trxType);
+			if (legalTaxIncluded != null)
+				taxLine.setIsTaxIncluded(legalTaxIncluded);
+			
 			//	Inverte o valor dos impostos para os casos de retenção
 			if (taxName.isWithholding())
 				taxAmt = taxAmt.negate();

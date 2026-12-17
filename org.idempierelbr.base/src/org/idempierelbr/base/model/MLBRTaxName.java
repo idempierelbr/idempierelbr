@@ -125,6 +125,63 @@ public class MLBRTaxName extends X_LBR_TaxName
 		return super.beforeSave(newRecord);
 	}	//	beforeSave
 	
+	/**
+	 * 	Natureza do tributo definida em lei: se ele integra o preço ("por dentro") ou é
+	 * 	cobrado além do preço ("por fora", somado ao total do documento).
+	 * 	<p>
+	 * 	Não é configuração: vale para qualquer empresa e prevalece sobre o IsTaxIncluded
+	 * 	da fórmula (LBR_TaxFormula) e da lista de preços.
+	 * 	<ul>
+	 * 	<li>ICMS, PIS, COFINS e ISS próprios: por dentro.</li>
+	 * 	<li>IPI, ICMS-ST e II: por fora, somados ao total da nota (vNF).</li>
+	 * 	<li>IBS, CBS e IS: não somam ao total do documento (vNF). Em 2026 o destaque é
+	 * 	informativo. O total com os tributos por fora (vNFTot), a partir de 2027,
+	 * 	ainda não é gerado pelo LBR.</li>
+	 * 	<li>Retenções ({@link #isWithholding()}): têm valor negativo e não integram o preço,
+	 * 	logo deduzem do total do documento, que passa a ser o valor a pagar ou a receber. O
+	 * 	valor da nota (vNF) continua sendo o bruto: ver {@link MLBRDocLineDetails#getWithholdingAmt()}.</li>
+	 * 	</ul>
+	 * 	Ficam com a configuração (retorno null):
+	 * 	<ul>
+	 * 	<li>ICMS, PIS e COFINS na importação, cuja composição no total da nota varia;</li>
+	 * 	<li>tributos que não são da lista acima, inclusive os cadastrados pelo tenant, e
+	 * 	os indicadores de cálculo (FCP, IVA).</li>
+	 * 	</ul>
+	 * 	@param trxType tipo de transação (LBR_TransactionType)
+	 * 	@return true se o tributo não soma ao total do documento (por dentro; IBS, CBS e IS
+	 * 	até o vNFTot), false se soma (por fora), null se a lei não fixa a natureza para
+	 * 	este tributo nesta operação
+	 */
+	public Boolean getLegalTaxIncluded(String trxType)
+	{
+		if (isWithholding())
+			return Boolean.FALSE;
+		if (isLBR_HasWithHold() || getName() == null)
+			return null;
+
+		boolean isImport = X_LBR_TaxFormula.LBR_TRANSACTIONTYPE_Import.equals(trxType);
+		switch (getName().trim().toUpperCase())
+		{
+			case "ICMSPROD":
+			case "PISPROD":
+			case "COFINSPROD":
+			case "ICMSSERV":
+				return isImport ? null : Boolean.TRUE;
+			case "ISS":
+			case "IBSUF":
+			case "IBSMUN":
+			case "CBS":
+			case "IS":
+				return Boolean.TRUE;
+			case "IPI":
+			case "ICMSST":
+			case "II":
+				return Boolean.FALSE;
+			default:
+				return null;
+		}
+	}	//	getLegalTaxIncluded
+
 	/**	Tipos de retenção, conforme o grupo retTrib da NF-e e os grupos de tributos da NFS-e	*/
 	public static final String WITHHOLDING_PIS		= "PIS";
 	public static final String WITHHOLDING_COFINS	= "COFINS";
