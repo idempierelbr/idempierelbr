@@ -14,6 +14,7 @@ import org.compiere.model.MOrder;
 import org.compiere.model.MOrderLine;
 import org.compiere.model.MRMA;
 import org.compiere.model.MRMALine;
+import org.compiere.model.MTable;
 import org.compiere.model.MTax;
 import org.compiere.model.MTaxProvider;
 import org.compiere.model.PO;
@@ -23,6 +24,7 @@ import org.compiere.util.Env;
 import org.idempierelbr.base.model.MLBRDocLineDetails;
 import org.idempierelbr.base.model.MLBRDocLineDetailsTax;
 import org.idempierelbr.base.model.MLBRTax;
+import org.idempierelbr.tax.cost.AcquisitionCost;
 import org.idempierelbr.tax.provider.TaxProviderFactory;
 import org.osgi.service.event.Event;
 
@@ -40,6 +42,8 @@ public class EventHandler extends AbstractEventHandler {
 		
 		registerTableEvent(IEventTopics.PO_BEFORE_NEW, MInvoice.Table_Name);
 		registerTableEvent(IEventTopics.PO_AFTER_CHANGE, MInvoice.Table_Name);
+		// Trava: retenção do LBR e do plugin de retenções (LCO) na mesma fatura
+		registerTableEvent(IEventTopics.DOC_BEFORE_COMPLETE, MInvoice.Table_Name);
 		
 		registerTableEvent(IEventTopics.PO_AFTER_NEW, MInvoiceLine.Table_Name);
 		registerTableEvent(IEventTopics.PO_AFTER_CHANGE, MInvoiceLine.Table_Name);
@@ -50,12 +54,40 @@ public class EventHandler extends AbstractEventHandler {
 		registerTableEvent(IEventTopics.PO_AFTER_NEW, MRMALine.Table_Name);
 		registerTableEvent(IEventTopics.PO_AFTER_CHANGE, MRMALine.Table_Name);
 		registerTableEvent(IEventTopics.PO_BEFORE_DELETE, MRMALine.Table_Name);
+
+		// Custo de aquisição (C_OrderLine.PriceCost): recalculado quando os detalhes ou os impostos da linha mudam
+		registerTableEvent(IEventTopics.PO_AFTER_NEW, MLBRDocLineDetails.Table_Name);
+		registerTableEvent(IEventTopics.PO_AFTER_CHANGE, MLBRDocLineDetails.Table_Name);
+		for (String tableName : AcquisitionCost.TAX_TABLES)
+			registerTableEvent(IEventTopics.PO_AFTER_CHANGE, tableName);
 	}
 
 	@Override
 	protected void doHandleEvent(Event event) {
 		PO po = getPO(event);
 		log.info(po + " Type: " + event.getTopic());
+
+		// Detalhes ou impostos da linha: recalcula o custo de aquisição da linha do pedido de compra
+		if (MLBRDocLineDetails.Table_Name.equals(po.get_TableName()) || AcquisitionCost.isTaxTable(po.get_TableName())) {
+			AcquisitionCost.updatePriceCostOfDetails(po);
+			return;
+		}
+
+		// Retenção calculada pelo LBR e pelo plugin de retenções na mesma fatura: o total
+		// sairia deduzido duas vezes. Antes de completar: o plugin grava as retenções ao
+		// preparar e só as leva aos impostos e ao total ao completar
+		if (po instanceof MInvoice && event.getTopic().equals(IEventTopics.DOC_BEFORE_COMPLETE)) {
+			String msg = checkDoubleWithholding((MInvoice) po);
+			if (msg != null)
+				addErrorMessage(event, msg);
+			return;
+		}
+
+		// Custo digitado pelo usuário nesta gravação da linha: vale sobre o recálculo feito abaixo
+		BigDecimal userPriceCost = null;
+		if (po instanceof MOrderLine && po.is_ValueChanged(MOrderLine.COLUMNNAME_PriceCost)
+				&& (event.getTopic().equals(IEventTopics.PO_AFTER_NEW) || event.getTopic().equals(IEventTopics.PO_AFTER_CHANGE)))
+			userPriceCost = ((MOrderLine) po).getPriceCost();
 		
 		// Copy LBR fields from Order to Invoice
 		if (po instanceof MInvoice && event.getTopic().equals(IEventTopics.PO_BEFORE_NEW)) {
@@ -130,6 +162,9 @@ public class EventHandler extends AbstractEventHandler {
 					deleteLBRDocLineDetails(po);
 			}
 		}
+
+		if (userPriceCost != null)
+			AcquisitionCost.keepUserPriceCost((MOrderLine) po, userPriceCost);
 	}
 	
 	/**
@@ -458,5 +493,33 @@ public class EventHandler extends AbstractEventHandler {
 				+ "ORDER BY t.AD_Org_ID DESC";
 		int C_Tax_ID = DB.getSQLValueEx(iLine.get_TrxName(), sql, iLine.getAD_Org_ID());
 		return C_Tax_ID;
+	}
+
+	/**
+	 * 	Verifica se a fatura tem retenção calculada pelo LBR (tributos de retenção na Definição
+	 * 	de Impostos) e pelo plugin de retenções da localização colombiana (LCO Withholdings,
+	 * 	tabela LCO_InvoiceWithholding), usado por alguns clientes. Os dois deduzem a retenção
+	 * 	do total da fatura: juntos, a retenção sairia deduzida duas vezes.
+	 * 	@return mensagem de erro, ou null se a fatura usa no máximo um dos mecanismos
+	 */
+	private static String checkDoubleWithholding(MInvoice invoice) {
+		if (MTable.getTable_ID("LCO_InvoiceWithholding") <= 0)
+			return null;
+
+		int lcoWithholdings = DB.getSQLValueEx(invoice.get_TrxName(),
+				"SELECT COUNT(*) FROM LCO_InvoiceWithholding WHERE C_Invoice_ID=? AND IsActive='Y' AND TaxAmt<>0",
+				invoice.getC_Invoice_ID());
+		if (lcoWithholdings <= 0)
+			return null;
+
+		for (MInvoiceLine line : invoice.getLines(false)) {
+			MLBRDocLineDetailsTax details = MLBRDocLineDetailsTax.getOfPO(line);
+			if (details != null && !details.getWithholdings().isEmpty())
+				return "A fatura tem retenção calculada pelo LBR (tributos de retenção na Definição de Impostos) "
+						+ "e pelo plugin de retenções (LCO). A retenção seria deduzida duas vezes do total. "
+						+ "Use só um dos mecanismos: retire os tributos de retenção da Definição de Impostos "
+						+ "ou as retenções do plugin.";
+		}
+		return null;
 	}
 }
