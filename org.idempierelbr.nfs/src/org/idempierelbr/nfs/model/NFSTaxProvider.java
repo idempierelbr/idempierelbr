@@ -97,7 +97,7 @@ public class NFSTaxProvider implements ITaxProviderNFS {
 						return false;
 
 					int LBR_TaxName_ID = cTax.get_ValueAsInt("LBR_TaxName_ID");
-					if (LBR_TaxName_ID > 0 && new MLBRTaxName(nfs.getCtx(), LBR_TaxName_ID, nfs.get_TrxName()).isWithholding())
+					if (MLBRTaxName.isWithholding(nfs.getCtx(), LBR_TaxName_ID))
 						whNfTaxList.put(cTax.getC_Tax_ID(), newNFTax);
 					else
 						nfTaxList

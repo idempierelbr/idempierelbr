@@ -1315,8 +1315,7 @@ public class NFeXMLGenerator {
 		for (MLBRNotaFiscalTax nfTax : nfTaxes){
 			MTax tax = new MTax(ctx, nfTax.getC_Tax_ID(), trxName);
 			
-			MLBRTaxName taxName = tax.get_ValueAsInt("LBR_TaxName_ID") > 0
-					? new MLBRTaxName(ctx, tax.get_ValueAsInt("LBR_TaxName_ID"), trxName) : null;
+			MLBRTaxName taxName = MLBRTaxName.get(ctx, tax.get_ValueAsInt("LBR_TaxName_ID"));
 			if (taxName != null && taxName.isWithholding()) {
 				String type = taxName.getWithholdingType();
 				BigDecimal base = nfTax.getTaxBaseAmt().abs();

@@ -1289,9 +1289,7 @@ public class DefaultTaxProvider implements ITaxProvider {
 	 * 	Imposto filho de um tributo retido ({@link MLBRTaxName#isWithholding()})
 	 */
 	private static boolean isWithholding(MTax tax) {
-		int LBR_TaxName_ID = tax.get_ValueAsInt("LBR_TaxName_ID");
-		return LBR_TaxName_ID > 0
-				&& new MLBRTaxName(tax.getCtx(), LBR_TaxName_ID, tax.get_TrxName()).isWithholding();
+		return MLBRTaxName.isWithholding(tax.getCtx(), tax.get_ValueAsInt("LBR_TaxName_ID"));
 	}
 
 	private BigDecimal getTotalSurcharges(PO po) {

@@ -11,6 +11,8 @@ import org.compiere.model.Query;
 import org.compiere.util.DB;
 import org.compiere.util.Env;
 import org.compiere.util.Msg;
+import org.idempiere.cache.ImmutableIntPOCache;
+import org.idempiere.cache.ImmutablePOSupport;
 
 /**
  * 		Cadastro dos Impostos Brasileiros
@@ -18,12 +20,49 @@ import org.compiere.util.Msg;
  * 	@author Ricardo Santana (Kenos, www.kenos.com.br)
  *	@version $Id: MLBRTaxName.java, v1.0 2011/04/20 7:50:48 PM, ralexsander Exp $
  */
-public class MLBRTaxName extends X_LBR_TaxName
+public class MLBRTaxName extends X_LBR_TaxName implements ImmutablePOSupport
 {
 	/**
 	 * 	Serial
 	 */
 	private static final long serialVersionUID = -3454360861235382468L;
+
+	/**	Cache: o tributo é consultado a cada linha de imposto no cálculo dos totais	*/
+	private static ImmutableIntPOCache<Integer, MLBRTaxName> s_cache = new ImmutableIntPOCache<Integer, MLBRTaxName>(Table_Name, 20);
+
+	/**
+	 * 	Tributo do cache, imutável: só para leitura
+	 * 	@param ctx context
+	 * 	@param LBR_TaxName_ID tributo
+	 * 	@return tributo, ou null se não existe
+	 */
+	public static MLBRTaxName get (Properties ctx, int LBR_TaxName_ID)
+	{
+		if (LBR_TaxName_ID <= 0)
+			return null;
+		Integer key = Integer.valueOf(LBR_TaxName_ID);
+		MLBRTaxName retValue = s_cache.get(ctx, key, e -> new MLBRTaxName(ctx, e));
+		if (retValue != null)
+			return retValue;
+		retValue = new MLBRTaxName(ctx, LBR_TaxName_ID, (String) null);
+		if (retValue.get_ID() == LBR_TaxName_ID)
+		{
+			s_cache.put(key, retValue, e -> new MLBRTaxName(Env.getCtx(), e));
+			return retValue;
+		}
+		return null;
+	}	//	get
+
+	/**
+	 * 	@param ctx context
+	 * 	@param LBR_TaxName_ID tributo
+	 * 	@return true se o tributo existe e é uma retenção ({@link #isWithholding()})
+	 */
+	public static boolean isWithholding (Properties ctx, int LBR_TaxName_ID)
+	{
+		MLBRTaxName taxName = get(ctx, LBR_TaxName_ID);
+		return taxName != null && taxName.isWithholding();
+	}	//	isWithholding
 
 	/**************************************************************************
 	 *  Default Constructor
@@ -46,6 +85,37 @@ public class MLBRTaxName extends X_LBR_TaxName
 	{
 		super (ctx, rs, trxName);
 	}	//	MLBRTaxLine
+
+	/**
+	 *  Copy Constructor
+	 *  @param ctx context
+	 *  @param copy tributo copiado
+	 */
+	public MLBRTaxName (Properties ctx, MLBRTaxName copy)
+	{
+		this(ctx, copy, (String) null);
+	}
+
+	/**
+	 *  Copy Constructor
+	 *  @param ctx context
+	 *  @param copy tributo copiado
+	 *  @param trxName transaction
+	 */
+	public MLBRTaxName (Properties ctx, MLBRTaxName copy, String trxName)
+	{
+		this(ctx, 0, trxName);
+		copyPO(copy);
+	}
+
+	@Override
+	public MLBRTaxName markImmutable ()
+	{
+		if (is_Immutable())
+			return this;
+		makeImmutable();
+		return this;
+	}
 	
 	/**
 	 * 	Get the current formula for this tax

@@ -100,7 +100,7 @@ public class NFTaxProvider implements ITaxProviderNfe {
 						return false;
 					
 					int LBR_TaxName_ID = cTax.get_ValueAsInt("LBR_TaxName_ID");
-					if (LBR_TaxName_ID > 0 && new MLBRTaxName(nf.getCtx(), LBR_TaxName_ID, nf.get_TrxName()).isWithholding())
+					if (MLBRTaxName.isWithholding(nf.getCtx(), LBR_TaxName_ID))
 						whNfTaxList.put(cTax.getC_Tax_ID(), newNFTax);
 					else
 						nfTaxList.put(new Integer(cTax.get_ValueAsInt("LBR_TaxGroup_ID")), newNFTax);

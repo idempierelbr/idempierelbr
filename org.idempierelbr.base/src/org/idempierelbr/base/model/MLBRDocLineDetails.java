@@ -334,7 +334,7 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details
 			else if (taxes.containsKey(key)) {
 				// Retenção não é o tributo próprio do grupo (PIS retido não é o PIS da operação):
 				// é gravada depois dos demais, sem sobrescrever o tributo próprio
-				if (new MLBRTaxName(getCtx(), tl.getLBR_TaxName_ID(), get_TrxName()).isWithholding()) {
+				if (MLBRTaxName.isWithholding(getCtx(), tl.getLBR_TaxName_ID())) {
 					withholdings.add(tl);
 					continue;
 				}
@@ -528,7 +528,7 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details
 		for (MLBRTaxLine tl : new MLBRTax(getCtx(), getLBR_Tax_ID(), get_TrxName()).getLines()) {
 			if (!tl.isLBR_PostTax() || tl.getLBR_TaxAmt() == null || tl.getLBR_TaxAmt().signum() == 0)
 				continue;
-			if (!new MLBRTaxName(getCtx(), tl.getLBR_TaxName_ID(), get_TrxName()).isWithholding())
+			if (!MLBRTaxName.isWithholding(getCtx(), tl.getLBR_TaxName_ID()))
 				continue;
 			if (tl.getChild_Tax_ID(C_Tax_ID) <= 0)
 				continue;
@@ -558,7 +558,8 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details
 	private void createWithholdings(List<MLBRTaxLine> withholdings) {
 		MLBRDocLineOTHER other = null;
 		for (MLBRTaxLine tl : withholdings) {
-			String type = new MLBRTaxName(getCtx(), tl.getLBR_TaxName_ID(), get_TrxName()).getWithholdingType();
+			MLBRTaxName taxName = MLBRTaxName.get(getCtx(), tl.getLBR_TaxName_ID());
+			String type = taxName != null ? taxName.getWithholdingType() : null;
 			if (MLBRTaxName.WITHHOLDING_IR.equals(type) || MLBRTaxName.WITHHOLDING_INSS.equals(type)
 					|| MLBRTaxName.WITHHOLDING_CSLL.equals(type)) {
 				if (other == null) {
