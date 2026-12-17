@@ -14,6 +14,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Function;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.xpath.XPath;
@@ -330,10 +331,22 @@ public class DanfeNacionalUtil {
 		}
 	}
 
+	/** Resolvedor do nome do município. Em produção consulta o banco; testes sem banco podem trocá-lo. */
+	private static volatile Function<String, String> cityResolver = DanfeNacionalUtil::cityNameFromDB;
+
+	/** Para testes sem banco: troca o resolvedor de município. Passe null para voltar ao padrão (banco). */
+	public static void setCityResolver(Function<String, String> resolver) {
+		cityResolver = resolver != null ? resolver : DanfeNacionalUtil::cityNameFromDB;
+	}
+
 	/** Nome/UF do município pelo código IBGE (C_City.LBR_CityCode); o próprio código se não achar */
 	private static String cityName(String ibge) {
 		if (ibge == null || ibge.isEmpty())
 			return "";
+		return cityResolver.apply(ibge);
+	}
+
+	private static String cityNameFromDB(String ibge) {
 		try {
 			String name = DB.getSQLValueString(null,
 					"SELECT c.Name || COALESCE('/' || r.Name, '') FROM C_City c"
