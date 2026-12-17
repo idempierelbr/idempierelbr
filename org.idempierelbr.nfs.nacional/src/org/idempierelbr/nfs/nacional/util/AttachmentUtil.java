@@ -13,8 +13,8 @@ import org.compiere.model.PO;
 public class AttachmentUtil {
 
 	/**
-	 * Grava o anexo {@code name}, substituindo uma entrada de mesmo nome se ja
-	 * existir (reimpressao do DANFSe, nova consulta da NFS-e etc.).
+	 * Grava o anexo {@code name}, substituindo uma entrada de mesmo nome se já
+	 * existir (reimpressão do DANFSe, nova consulta da NFS-e etc.).
 	 */
 	public static void put(PO po, String name, byte[] data) {
 		MAttachment att = po.createAttachment();
@@ -26,7 +26,7 @@ public class AttachmentUtil {
 		att.saveEx();
 	}
 
-	/** Conteudo do anexo {@code name}, ou null se nao existir. */
+	/** Conteúdo do anexo {@code name}, ou null se não existir. */
 	public static byte[] get(PO po, String name) throws Exception {
 		MAttachment att = po.getAttachment();
 		if (att == null)

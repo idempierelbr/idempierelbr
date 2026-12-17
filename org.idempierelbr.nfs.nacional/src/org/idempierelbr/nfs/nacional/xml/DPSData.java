@@ -1,31 +1,30 @@
 package org.idempierelbr.nfs.nacional.xml;
 
 /**
- * Dados do DPS (Declaracao de Prestacao de Servico) ja no formato final do
- * schema nacional v1.01 (TCDPS / TCInfDPS). Nao depende de nada do iDempiere,
+ * Dados do DPS (Declaração de Prestação de Serviço) já no formato final do
+ * schema nacional v1.01 (TCDPS / TCInfDPS). Não depende de nada do iDempiere,
  * o que permite testar o {@link DPSXmlWriter} isoladamente contra os XSDs.
  *
- * Campos null sao opcionais e nao sao gravados no XML.
+ * Campos null são opcionais e não são gravados no XML.
  */
 public class DPSData {
 
 	// --- DPS / infDPS ---
 	/** Atributo versao de DPS (TVerNFSe: 1.00 ou 1.01) */
 	public String versao = "1.01";
-	/** Atributo Id de infDPS (TSIdDPS: DPS + 42 digitos) */
+	/** Atributo Id de infDPS (TSIdDPS: DPS + 42 dígitos) */
 	public String id;
-	public String tpAmb;      // 1 - Producao; 2 - Homologacao
+	public String tpAmb;      // 1 - Produção; 2 - Homologação
 	public String dhEmi;      // AAAA-MM-DDThh:mm:ss+hh:00
-	public String verAplic;   // ate 20 posicoes
-	public String serie;      // ate 5 digitos
+	public String verAplic;   // até 20 posições
+	public String serie;      // até 5 dígitos
 	public String nDPS;       // [1-9][0-9]{0,14}
 	public String dCompet;    // AAAA-MM-DD
-	public String tpEmit;     // 1 - Prestador; 2 - Tomador; 3 - Intermediario
-	public String finNFSe;    // NT 009: 0 regular; 1 credito; 2 debito (homologacao)
-	public String cLocEmi;    // IBGE (7 digitos)
+	public String tpEmit;     // 1 - Prestador; 2 - Tomador; 3 - Intermediário
+	public String cLocEmi;    // IBGE (7 dígitos)
 
 	// --- subst (TCSubstituicao, opcional - grupo vem logo antes de "prest") ---
-	public String chSubstda;  // chave da NFS-e substituida (50 digitos)
+	public String chSubstda;  // chave da NFS-e substituída (50 dígitos)
 	public String substCMotivo; // TSCodJustSubst: 01,02,03,04,05,99
 	public String substXMotivo; // opcional, 15 a 255 caracteres
 
@@ -33,7 +32,7 @@ public class DPSData {
 	public String prestCNPJ;
 	public String prestCPF;
 	public String prestIM;
-	public String opSimpNac;      // 1 - Nao optante; 2 - MEI; 3 - ME/EPP
+	public String opSimpNac;      // 1 - Não optante; 2 - MEI; 3 - ME/EPP
 	public String regApTribSN;    // so quando opSimpNac = 3
 	public String regEspTrib;     // 0 - Nenhum ...
 
@@ -45,22 +44,22 @@ public class DPSData {
 
 	// --- serv ---
 	public String cLocPrestacao;
-	public String cTribNac;       // 6 digitos
-	public String cTribMun;       // 3 digitos (opcional)
+	public String cTribNac;       // 6 dígitos
+	public String cTribMun;       // 3 dígitos (opcional)
 	public String xDescServ;
-	public String cNBS;           // 9 digitos (opcional)
+	public String cNBS;           // 9 dígitos (opcional)
 
 	// --- valores ---
 	public String vServ;
 	public String vDescIncond;
 	public String vDescCond;
-	public String tribISSQN;      // 1 tributavel; 2 imunidade; 3 exportacao; 4 nao incidencia
+	public String tribISSQN;      // 1 tributável; 2 imunidade; 3 exportação; 4 não incidência
 	public String tpImunidade;    // opcional
-	public String tpRetISSQN;     // 1 nao retido; 2 retido tomador; 3 retido intermediario
-	public String pAliq;          // opcional, ate 9.99
+	public String tpRetISSQN;     // 1 não retido; 2 retido tomador; 3 retido intermediário
+	public String pAliq;          // opcional, até 9.99
 	public String indTotTrib = "0";
 
-	/** Endereco nacional (TCEndereco com endNac) */
+	/** Endereço nacional (TCEndereco com endNac) */
 	public static class Endereco {
 		public String cMun;
 		public String cep;

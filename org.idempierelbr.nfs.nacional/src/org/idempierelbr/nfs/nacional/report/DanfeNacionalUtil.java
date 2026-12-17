@@ -29,10 +29,10 @@ import org.w3c.dom.Document;
 import org.xml.sax.InputSource;
 
 import net.sf.jasperreports.engine.JREmptyDataSource;
-import net.sf.jasperreports.engine.JasperCompileManager;
 import net.sf.jasperreports.engine.JasperExportManager;
 import net.sf.jasperreports.engine.JasperFillManager;
 import net.sf.jasperreports.engine.JasperPrint;
+import net.sf.jasperreports.engine.util.JRLoader;
 import net.sf.jasperreports.engine.JasperReport;
 
 import com.google.zxing.BarcodeFormat;
@@ -42,32 +42,32 @@ import com.google.zxing.qrcode.QRCodeWriter;
 
 /**
  * Gera o DANFSe (Documento Auxiliar da NFS-e) em PDF, conforme a Nota
- * Tecnica no 008 - Especificacoes Tecnicas do DANFSe (SE/CGNFS-e, v1.0).
+ * Técnica no 008 - Especificações Técnicas do DANFSe (SE/CGNFS-e, v1.0).
  *
- * Os valores sao lidos do XML autorizado da NFS-e aqui em Java (XPath),
- * ja formatados (mascaras de CNPJ/CPF/CEP, datas, moeda) e com os codigos
+ * Os valores são lidos do XML autorizado da NFS-e aqui em Java (XPath),
+ * já formatados (máscaras de CNPJ/CPF/CEP, datas, moeda) e com os códigos
  * traduzidos, e passados ao DANFSe.jrxml como parametros (f1..f50, tpAmb).
- * O relatorio nao le o XML diretamente: o XML da NFS-e usa namespace
- * padrao, que o datasource XPath do Jasper nao resolve sem prefixos.
+ * O relatório não lê o XML diretamente: o XML da NFS-e usa namespace
+ * padrão, que o datasource XPath do Jasper não resolve sem prefixos.
  *
- * IMPORTANTE - leia antes de considerar isto "pronto para producao":
+ * IMPORTANTE - leia antes de considerar isto "pronto para produção":
  *
- *  1. NAO foram implementados: o bloco de Tributacao IBS/CBS, o bloco
- *     Destinatario/Intermediario da Operacao, as substituicoes de texto das
- *     Notas 2/3/4 (quando um bloco esta vazio) e a linha obrigatoria de "Totais
- *     Aproximados dos Tributos" (Lei 12.741/2012), que o LBR nao calcula hoje.
+ *  1. NÃO foram implementados: o bloco de Tributação IBS/CBS, o bloco
+ *     Destinatário/Intermediário da Operação, as substituições de texto das
+ *     Notas 2/3/4 (quando um bloco está vazio) e a linha obrigatória de "Totais
+ *     Aproximados dos Tributos" (Lei 12.741/2012), que o LBR não calcula hoje.
  *
- *  2. O .jrxml e' compilado em tempo de execucao (JasperCompileManager) na
- *     primeira impressao e mantido em cache.
+ *  2. O relatório é carregado do DANFSe.jasper versionado junto ao fonte.
+ *     O .jasper deve ser compilado com a mesma versao do JasperReports do
+ *     target platform do iDempiere (6.21.0 no target platform release-13).
  *
  *  3. O QR Code (item 2.4.3, apontando para
  *     https://www.nfse.gov.br/ConsultaPublica/?tpc=1&chave=) usa
- *     com.google.zxing (so' o nucleo, sem o modulo javase) - por isso o
- *     BitMatrix e' convertido manualmente para PNG em generateQrCode().
+ *     com.google.zxing (só o núcleo, sem o módulo javase) - por isso o
+ *     BitMatrix é convertido manualmente para PNG em generateQrCode().
  *
- *  4. NUNCA testado: o .jrxml foi conferido apenas como XML bem formado,
- *     nunca efetivamente compilado ou preenchido. O primeiro teste real e'
- *     abrir/compilar no Eclipse/Jaspersoft Studio.
+ *  4. NUNCA testado: o relatório ainda precisa ser validado por uma impressão
+ *     real com XML autorizado de NFS-e.
  */
 public class DanfeNacionalUtil {
 
@@ -80,16 +80,16 @@ public class DanfeNacionalUtil {
 	private static JasperReport cachedReport;
 
 	/**
-	 * Gera o PDF do DANFSe a partir do XML da NFS-e ja autorizada, anexado ao
+	 * Gera o PDF do DANFSe a partir do XML da NFS-e já autorizada, anexado ao
 	 * registro por {@code NFSeNacional.sendNFSe} (entrada "NFSe-<chave>.xml").
 	 *
-	 * @return bytes do PDF, ou lanca excecao se a NFS-e nao tiver o XML anexado.
+	 * @return bytes do PDF, ou lanca exceção se a NFS-e não tiver o XML anexado.
 	 */
 	public static byte[] gerarDanfePdf(MLBRNFS m_nfs) throws Exception {
 
 		byte[] nfseXml = AttachmentUtil.get(m_nfs, AttachmentUtil.nfseXmlName(m_nfs.getLBR_NFSeID()));
 		if (nfseXml == null)
-			throw new Exception("XML da NFS-e nao encontrado nos anexos (a nota foi transmitida com sucesso? "
+			throw new Exception("XML da NFS-e não encontrado nos anexos (a nota foi transmitida com sucesso? "
 					+ "Se foi, use a consulta da NFS-e para baixar o XML)");
 
 		Map<String, Object> params = buildParams(new String(nfseXml, StandardCharsets.UTF_8), m_nfs.getLBR_NFSeID());
@@ -99,7 +99,7 @@ public class DanfeNacionalUtil {
 		if (qr != null)
 			params.put("qrcode", new ByteArrayInputStream(qr));
 
-		// Marca d'agua (NT-008, itens 2.5.1 e 2.5.2)
+		// Marca d'água (NT-008, itens 2.5.1 e 2.5.2)
 		String status = m_nfs.getLBR_NFSeStatus();
 		String marca = null;
 		if (X_LBR_NFS.LBR_NFSESTATUS_Cancelado.equals(status))
@@ -109,17 +109,17 @@ public class DanfeNacionalUtil {
 		if (marca != null)
 			params.put("watermark", new ByteArrayInputStream(generateWatermark(marca)));
 
-		JasperPrint print = JasperFillManager.fillReport(getCompiledReport(), params, new JREmptyDataSource(1));
+		JasperPrint print = JasperFillManager.fillReport(getReport(), params, new JREmptyDataSource(1));
 		return JasperExportManager.exportReportToPdf(print);
 	}
 
 	/**
-	 * Le o XML da NFS-e e monta os parametros do relatorio. Campos ausentes
-	 * ficam vazios (o relatorio mostra "-").
+	 * Lê o XML da NFS-e e monta os parametros do relatório. Campos ausentes
+	 * ficam vazios (o relatório mostra "-").
 	 */
 	static Map<String, Object> buildParams(String xml, String chaveFallback) throws Exception {
 
-		// Remove declaracoes de namespace padrao (NFS-e e assinatura) para o
+		// Remove declarações de namespace padrão (NFS-e e assinatura) para o
 		// XPath poder usar nomes simples
 		String plain = xml.replaceAll("\\sxmlns=\"[^\"]*\"", "");
 		DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
@@ -145,13 +145,13 @@ public class DanfeNacionalUtil {
 		p.put("f5", r.get(DPS + "nDPS"));
 		p.put("f6", r.get(DPS + "serie"));
 		p.put("f7", dateTime(r.get(DPS + "dhEmi")));
-		p.put("f8", code(r.get(DPS + "tpEmit"), "1", "Prestador", "2", "Tomador", "3", "Intermediario"));
-		p.put("f9", code(r.get(NFSE + "cStat"), "100", "NFS-e Gerada", "102", "NFS-e de Decisao Judicial",
+		p.put("f8", code(r.get(DPS + "tpEmit"), "1", "Prestador", "2", "Tomador", "3", "Intermediário"));
+		p.put("f9", code(r.get(NFSE + "cStat"), "100", "NFS-e Gerada", "102", "NFS-e de Decisão Judicial",
 				"103", "NFS-e Avulsa", "107", "NFS-e MEI"));
 		p.put("f10", r.get(DPS + "subst/chSubstda").isEmpty() ? "NFS-e regular" : "NFS-e substituta");
 
 		// -- prestador: dados cadastrais vem do grupo emit (preenchido pela
-		// Sefin a partir do cadastro nacional), nao do DPS
+		// Sefin a partir do cadastro nacional), não do DPS
 		String emit = NFSE + "emit/";
 		String emitEnd = emit + "enderNac/";
 		p.put("f11", doc(first(r.get(emit + "CNPJ"), r.get(DPS + "prest/CNPJ")),
@@ -164,7 +164,7 @@ public class DanfeNacionalUtil {
 		p.put("f17", address(r.get(emitEnd + "xLgr"), r.get(emitEnd + "nro"), r.get(emitEnd + "xCpl"),
 				r.get(emitEnd + "xBairro")));
 		p.put("f18", r.get(emit + "email"));
-		p.put("f19", code(r.get(DPS + "prest/regTrib/opSimpNac"), "1", "Nao Optante", "2", "Optante - MEI",
+		p.put("f19", code(r.get(DPS + "prest/regTrib/opSimpNac"), "1", "Não Optante", "2", "Optante - MEI",
 				"3", "Optante - ME/EPP"));
 		p.put("f20", code(r.get(DPS + "prest/regTrib/regApTribSN"),
 				"1", "Tributos federais e municipal apurados pelo SN",
@@ -185,7 +185,7 @@ public class DanfeNacionalUtil {
 				r.get(tomaEnd + "xBairro")));
 		p.put("f28", r.get(toma + "email"));
 
-		// -- servico
+		// -- serviço
 		String cTribNac = r.get(DPS + "serv/cServ/cTribNac");
 		if (cTribNac.matches("\\d{6}"))
 			cTribNac = cTribNac.substring(0, 2) + "." + cTribNac.substring(2, 4) + "." + cTribNac.substring(4);
@@ -197,13 +197,13 @@ public class DanfeNacionalUtil {
 
 		// -- ISSQN
 		String tribMun = DPS + "valores/trib/tribMun/";
-		p.put("f33", code(r.get(tribMun + "tribISSQN"), "1", "Operacao Tributavel", "2", "Imunidade",
-				"3", "Exportacao de Servico", "4", "Nao Incidencia"));
+		p.put("f33", code(r.get(tribMun + "tribISSQN"), "1", "Operação Tributável", "2", "Imunidade",
+				"3", "Exportação de Serviço", "4", "Não Incidência"));
 		p.put("f34", r.get(NFSE + "xLocIncid"));
 		p.put("f35", money(r.get(NFSE + "valores/vBC")));
 		p.put("f36", percent(r.get(NFSE + "valores/pAliqAplic")));
-		p.put("f37", code(r.get(tribMun + "tpRetISSQN"), "1", "Nao Retido", "2", "Retido pelo Tomador",
-				"3", "Retido pelo Intermediario"));
+		p.put("f37", code(r.get(tribMun + "tpRetISSQN"), "1", "Não Retido", "2", "Retido pelo Tomador",
+				"3", "Retido pelo Intermediário"));
 		p.put("f38", money(r.get(NFSE + "valores/vISSQN")));
 
 		// -- federais
@@ -219,7 +219,7 @@ public class DanfeNacionalUtil {
 		p.put("f45", money(r.get(NFSE + "valores/vTotalRet")));
 		p.put("f46", money(r.get(NFSE + "valores/vLiq")));
 
-		// -- informacoes complementares
+		// -- informações complementares
 		String chSubstda = r.get(DPS + "subst/chSubstda");
 		p.put("f47", join("\n", r.get(DPS + "serv/infoCompl/xInfComp"),
 				chSubstda.isEmpty() ? "" : "NFS-e substituta da NFS-e de chave de acesso " + chSubstda));
@@ -251,7 +251,7 @@ public class DanfeNacionalUtil {
 		}
 	}
 
-	/** Traduz um codigo pelos pares (codigo, descricao); mantem o codigo se desconhecido */
+	/** Traduz um código pelos pares (código, descrição); mantem o código se desconhecido */
 	private static String code(String value, String... pairs) {
 		for (int i = 0; i + 1 < pairs.length; i += 2)
 			if (pairs[i].equals(value))
@@ -280,7 +280,7 @@ public class DanfeNacionalUtil {
 		return join(" - ", join(", ", lgr, nro, cpl), bairro);
 	}
 
-	/** CNPJ ou CPF com mascara */
+	/** CNPJ ou CPF com máscara */
 	private static String doc(String cnpj, String cpf) {
 		if (cnpj != null && cnpj.matches("\\d{14}"))
 			return cnpj.replaceFirst("(\\d{2})(\\d{3})(\\d{3})(\\d{4})(\\d{2})", "$1.$2.$3/$4-$5");
@@ -330,7 +330,7 @@ public class DanfeNacionalUtil {
 		}
 	}
 
-	/** Nome/UF do municipio pelo codigo IBGE (C_City.LBR_CityCode); o proprio codigo se nao achar */
+	/** Nome/UF do município pelo código IBGE (C_City.LBR_CityCode); o próprio código se não achar */
 	private static String cityName(String ibge) {
 		if (ibge == null || ibge.isEmpty())
 			return "";
@@ -352,20 +352,20 @@ public class DanfeNacionalUtil {
 		if (cachedReport != null)
 			return cachedReport;
 
-		try (InputStream jrxml = DanfeNacionalUtil.class.getClassLoader()
-				.getResourceAsStream("org/idempierelbr/nfs/nacional/report/DANFSe.jrxml")) {
-			if (jrxml == null)
-				throw new Exception("DANFSe.jrxml nao encontrado no bundle");
-			cachedReport = JasperCompileManager.compileReport(jrxml);
+		try (InputStream reportStream = DanfeNacionalUtil.class.getClassLoader()
+				.getResourceAsStream("org/idempierelbr/nfs/nacional/report/DANFSe.jasper")) {
+			if (reportStream == null)
+				throw new Exception("DANFSe.jasper não encontrado no bundle");
+			cachedReport = (JasperReport) JRLoader.loadObject(reportStream);
 		}
 		return cachedReport;
 	}
 
 	/**
-	 * Gera o QR Code (PNG) apontando para a consulta publica da NFS-e, como
-	 * exige o item 2.4.3 do manual. Usa com.google.zxing (ja' e' dependencia
-	 * do org.idempierelbr.nfe - so' o nucleo "zxing-core", sem o modulo
-	 * javase, por isso o BitMatrix e' convertido para PNG manualmente em vez
+	 * Gera o QR Code (PNG) apontando para a consulta pública da NFS-e, como
+	 * exige o item 2.4.3 do manual. Usa com.google.zxing (já é dependencia
+	 * do org.idempierelbr.nfe - só o núcleo "zxing-core", sem o módulo
+	 * javase, por isso o BitMatrix é convertido para PNG manualmente em vez
 	 * de usar MatrixToImageWriter).
 	 */
 	private static byte[] generateQrCode(String chaveAcesso) {
@@ -391,14 +391,14 @@ public class DanfeNacionalUtil {
 	}
 
 	/**
-	 * Gera a marca d'agua diagonal (ex.: "CANCELADA", "SUBSTITUIDA") exigida
-	 * pelo item 2.5.1/2.5.2 do manual: fonte Arial, tamanho minimo de 50
+	 * Gera a marca d'água diagonal (ex.: "CANCELADA", "SUBSTITUÍDA") exigida
+	 * pelo item 2.5.1/2.5.2 do manual: fonte Arial, tamanho mínimo de 50
 	 * pontos, cor cinza (K35 ~ RGB 166,166,166), disposta na diagonal.
 	 *
-	 * Feita como imagem (PNG do tamanho da pagina, 595x842 - A4 a 72dpi), ja'
-	 * que JasperReports so' gira <staticText> em multiplos de 90 graus.
+	 * Feita como imagem (PNG do tamanho da pagina, 595x842 - A4 a 72dpi), já
+	 * que JasperReports só gira <staticText> em múltiplos de 90 graus.
 	 * Servidores Linux sem a fonte Arial instalada usam a fonte sem serifa
-	 * padrao da JVM.
+	 * padrão da JVM.
 	 */
 	private static byte[] generateWatermark(String texto) throws java.io.IOException {
 
@@ -434,7 +434,7 @@ public class DanfeNacionalUtil {
 				if ("Arial".equalsIgnoreCase(f))
 					return f;
 		} catch (Throwable t) {
-			// ambiente sem suporte a fontes: usa a logica padrao
+			// ambiente sem suporte a fontes: usa a lógica padrão
 		}
 		return java.awt.Font.SANS_SERIF;
 	}

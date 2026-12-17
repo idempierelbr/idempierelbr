@@ -19,29 +19,29 @@ import org.idempierelbr.nfe.util.DigitalCertificateUtil;
 import org.idempierelbr.nfe.util.SefazHttpClient;
 
 /**
- * Cliente da API Sefin Nacional NFS-e (Emissor Publico Nacional).
+ * Cliente da API Sefin Nacional NFS-e (Emissor Público Nacional).
  *
  * Contrato conforme o "Manual dos Contribuintes - Sistema Nacional NFS-e,
- * API do Emissor Publico Nacional" (v1.2, out/2025):
+ * API do Emissor Público Nacional" (v1.2, out/2025):
  *
- *   POST {base}/nfse                          gera NFS-e (sincrono) a partir do DPS
+ *   POST {base}/nfse                          gera NFS-e (síncrono) a partir do DPS
  *   GET  {base}/nfse/{chaveAcesso}            consulta NFS-e
  *   GET  {base}/dps/{id}                      recupera a chave de acesso pelo Id do DPS
  *   POST {base}/nfse/{chaveAcesso}/eventos    registra evento (ex.: cancelamento)
  *
  * Mensagens em JSON. O XML (DPS/NFS-e) trafega compactado em GZip e
  * codificado em Base64, nos campos dpsXmlGZipB64 (envio) e nfseXmlGZipB64
- * (retorno). Esses nomes de campo NAO estao no manual em PDF: vem do
- * Swagger oficial (copias publicas do JSON e varias bibliotecas abertas
- * concordam) e devem ser conferidos no Swagger de homologacao.
+ * (retorno). Esses nomes de campo NÃO estão no manual em PDF: vem do
+ * Swagger oficial (copias publicas do JSON e várias bibliotecas abertas
+ * concordam) e devem ser conferidos no Swagger de homologação.
  *
- * {base} e' o valor de LBR_NFSeWS.URL (sem barra final, SEM "/nfse" no
- * final - o codigo acrescenta isso sozinho pra cada operacao). Conforme uma
+ * {base} é o valor de LBR_NFSeWS.URL (sem barra final, SEM "/nfse" no
+ * final - o código acrescenta isso sozinho pra cada operação). Conforme uma
  * biblioteca de terceiros que documenta esse mesmo formato base+sufixo
- * (nao confirmado contra o Swagger oficial, que bloqueia acesso automatizado):
- *   - Homologacao (Producao Restrita): https://sefin.producaorestrita.nfse.gov.br/API/SefinNacional
- *   - Producao:                        https://sefin.nfse.gov.br/SefinNacional
- * Repare que homologacao tem um "/API" a mais no meio que producao nao tem.
+ * (não confirmado contra o Swagger oficial, que bloqueia acesso automatizado):
+ *   - Homologação (Produção Restrita): https://sefin.producaorestrita.nfse.gov.br/API/SefinNacional
+ *   - Produção:                        https://sefin.nfse.gov.br/SefinNacional
+ * Repare que homologação tem um "/API" a mais no meio que produção não tem.
  *
  * Autenticacao: certificado digital (mTLS), o mesmo do NF-e.
  */
@@ -68,7 +68,7 @@ public class AdnHttpClient {
 		}
 	}
 
-	/** POST /nfse: envia o DPS ja assinado (XML) */
+	/** POST /nfse: envia o DPS já assinado (XML) */
 	public Response postDps(String baseUrl, String dpsXmlAssinado) throws Exception {
 		String json = "{\"dpsXmlGZipB64\":\"" + gzipBase64(dpsXmlAssinado) + "\"}";
 		return request(join(baseUrl, "nfse"), "POST", json);
@@ -89,9 +89,9 @@ public class AdnHttpClient {
 	 * a partir do pedido de registro (pedRegEvento) com o infPedReg assinado.
 	 * O retorno traz o evento registrado em eventoXmlGZipB64.
 	 *
-	 * TODO: conferir no Swagger de homologacao o nome do campo de envio
+	 * TODO: conferir no Swagger de homologação o nome do campo de envio
 	 * (pedidoRegistroEventoXmlGZipB64, o mesmo usado por bibliotecas abertas
-	 * do padrao nacional) e o de retorno.
+	 * do padrão nacional) e o de retorno.
 	 */
 	public Response postEvento(String baseUrl, String chaveAcesso, String pedRegEventoXmlAssinado) throws Exception {
 		String json = "{\"pedidoRegistroEventoXmlGZipB64\":\"" + gzipBase64(pedRegEventoXmlAssinado) + "\"}";
@@ -100,9 +100,9 @@ public class AdnHttpClient {
 
 	/**
 	 * GET /nfse/{chaveAcesso}/eventos/{tipoEvento}/{nSeqEvento}: consulta um
-	 * evento registrado (HTTP 404 quando nao existe).
+	 * evento registrado (HTTP 404 quando não existe).
 	 *
-	 * TODO: conferir o formato da rota no Swagger de homologacao.
+	 * TODO: conferir o formato da rota no Swagger de homologação.
 	 */
 	public Response getEvento(String baseUrl, String chaveAcesso, String tipoEvento, int nSeqEvento)
 			throws Exception {
@@ -113,7 +113,7 @@ public class AdnHttpClient {
 	// ------------------------------------------------------------------
 
 	/**
-	 * Executa a requisicao. Falhas de comunicacao (conexao recusada, timeout
+	 * Executa a requisição. Falhas de comunicação (conexão recusada, timeout
 	 * etc.) saem como {@link IOException}, para o chamador poder distingui-las
 	 * de uma resposta de erro da API.
 	 */
@@ -163,7 +163,7 @@ public class AdnHttpClient {
 	}
 
 	// ------------------------------------------------------------------
-	// Utilitarios de payload
+	// Utilitários de payload
 
 	/** XML -> GZip -> Base64 */
 	public static String gzipBase64(String xml) throws IOException {
@@ -184,7 +184,7 @@ public class AdnHttpClient {
 
 	/**
 	 * Extrai o valor de um campo string de primeiro nivel do JSON de resposta.
-	 * Leitura manual (e nao regex): o Base64 da NFS-e pode ter dezenas de KB e
+	 * Leitura manual (e não regex): o Base64 da NFS-e pode ter dezenas de KB e
 	 * uma regex com repeticao estoura a pilha nesse tamanho.
 	 */
 	public static String jsonString(String json, String field) {
@@ -222,7 +222,7 @@ public class AdnHttpClient {
 							sb.append(c);
 					}
 				}
-				return null; // campo existe mas nao e' string
+				return null; // campo existe mas não é string
 			}
 			i = json.indexOf(key, i + 1);
 		}

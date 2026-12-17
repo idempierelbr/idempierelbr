@@ -9,7 +9,7 @@ import static org.idempierelbr.nfs.nacional.xml.XmlText.leftPad;
  * TCInfoPessoa, TCEndereco, TCServ, TCCServ, TCInfoValores, TCInfoTributacao,
  * TCTribMunicipal, TCTribTotal).
  *
- * Nao gera a assinatura: ela e' adicionada depois como filha de DPS (irma de
+ * Não gera a assinatura: ela é adicionada depois como filha de DPS (irmã de
  * infDPS), referenciando o atributo Id de infDPS.
  */
 public class DPSXmlWriter {
@@ -30,10 +30,9 @@ public class DPSXmlWriter {
 		el(x, "nDPS", d.nDPS);
 		el(x, "dCompet", d.dCompet);
 		el(x, "tpEmit", d.tpEmit);
-		el(x, "finNFSe", d.finNFSe);
 		el(x, "cLocEmi", d.cLocEmi);
 
-		// subst (TCSubstituicao) - so' quando ha' uma NFS-e sendo substituida.
+		// subst (TCSubstituicao) - só quando há uma NFS-e sendo substituída.
 		// Vem antes de "prest" na ordem do schema.
 		if (d.chSubstda != null && !d.chSubstda.isEmpty()) {
 			x.append("<subst>");
@@ -122,13 +121,13 @@ public class DPSXmlWriter {
 	}
 
 	/**
-	 * Id do DPS (TSIdDPS): "DPS" + Cod.Mun (7) + Tipo de Inscricao Federal (1)
-	 * + Inscricao Federal (14; CPF completado com zeros a esquerda) + Serie (5)
-	 * + Numero do DPS (15).
+	 * Id do DPS (TSIdDPS): "DPS" + Cod.Mun (7) + Tipo de Inscrição Federal (1)
+	 * + Inscrição Federal (14; CPF completado com zeros à esquerda) + Série (5)
+	 * + Número do DPS (15).
 	 *
-	 * @param tipoInscricao valor do "Tipo de Inscricao Federal". O XSD nao
-	 *                      lista os codigos; a convencao usada aqui (1 = CPF,
-	 *                      2 = CNPJ) deve ser confirmada no manual/homologacao.
+	 * @param tipoInscricao valor do "Tipo de Inscrição Federal". O XSD não
+	 *                      lista os códigos; a convenção usada aqui (1 = CPF,
+	 *                      2 = CNPJ) deve ser confirmada no manual/homologação.
 	 */
 	public static String buildId(String cLocEmi, String tipoInscricao, String inscricaoFederal,
 			String serie, String nDPS) {

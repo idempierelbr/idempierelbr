@@ -101,7 +101,7 @@
 			<staticText>
 				<reportElement x="9" y="64" width="144" height="8"/>
 				<textElement><font fontName="DejaVu Sans" size="6" isBold="true"/></textElement>
-				<text><![CDATA[NUMERO DA NFS-e]]></text>
+				<text><![CDATA[NÚMERO DA NFS-e]]></text>
 			</staticText>
 
 			<textField textAdjust="ScaleFont">
@@ -113,7 +113,7 @@
 			<staticText>
 				<reportElement x="153" y="64" width="144" height="8"/>
 				<textElement><font fontName="DejaVu Sans" size="6" isBold="true"/></textElement>
-				<text><![CDATA[COMPETENCIA DA NFS-e]]></text>
+				<text><![CDATA[COMPETÊNCIA DA NFS-e]]></text>
 			</staticText>
 
 			<textField textAdjust="ScaleFont">
@@ -125,7 +125,7 @@
 			<staticText>
 				<reportElement x="298" y="64" width="144" height="8"/>
 				<textElement><font fontName="DejaVu Sans" size="6" isBold="true"/></textElement>
-				<text><![CDATA[DATA E HORA DA EMISSAO DA NFS-E]]></text>
+				<text><![CDATA[DATA E HORA DA EMISSÃO DA NFS-E]]></text>
 			</staticText>
 
 			<textField textAdjust="ScaleFont">
@@ -137,7 +137,7 @@
 			<staticText>
 				<reportElement x="9" y="84" width="144" height="8"/>
 				<textElement><font fontName="DejaVu Sans" size="6" isBold="true"/></textElement>
-				<text><![CDATA[NUMERO DA DPS]]></text>
+				<text><![CDATA[NÚMERO DA DPS]]></text>
 			</staticText>
 
 			<textField textAdjust="ScaleFont">
@@ -149,7 +149,7 @@
 			<staticText>
 				<reportElement x="153" y="84" width="144" height="8"/>
 				<textElement><font fontName="DejaVu Sans" size="6" isBold="true"/></textElement>
-				<text><![CDATA[SERIE DA DPS]]></text>
+				<text><![CDATA[SÉRIE DA DPS]]></text>
 			</staticText>
 
 			<textField textAdjust="ScaleFont">
@@ -161,7 +161,7 @@
 			<staticText>
 				<reportElement x="298" y="84" width="144" height="8"/>
 				<textElement><font fontName="DejaVu Sans" size="6" isBold="true"/></textElement>
-				<text><![CDATA[DATA E HORA DA EMISSAO DA DPS]]></text>
+				<text><![CDATA[DATA E HORA DA EMISSÃO DA DPS]]></text>
 			</staticText>
 
 			<textField textAdjust="ScaleFont">
@@ -185,7 +185,7 @@
 			<staticText>
 				<reportElement x="153" y="103" width="144" height="8"/>
 				<textElement><font fontName="DejaVu Sans" size="6" isBold="true"/></textElement>
-				<text><![CDATA[SITUACAO DA NFS-E]]></text>
+				<text><![CDATA[SITUAÇÃO DA NFS-E]]></text>
 			</staticText>
 
 			<textField textAdjust="ScaleFont">
@@ -263,7 +263,7 @@
 			<staticText>
 				<reportElement x="298" y="141" width="144" height="8"/>
 				<textElement><font fontName="DejaVu Sans" size="6" isBold="true"/></textElement>
-				<text><![CDATA[MUNICIPIO / SIGLA UF]]></text>
+				<text><![CDATA[MUNICÍPIO / SIGLA UF]]></text>
 			</staticText>
 
 			<textField textAdjust="ScaleFont">
@@ -275,7 +275,7 @@
 			<staticText>
 				<reportElement x="443" y="141" width="144" height="8"/>
 				<textElement><font fontName="DejaVu Sans" size="6" isBold="true"/></textElement>
-				<text><![CDATA[CODIGO IBGE / CEP]]></text>
+				<text><![CDATA[CÓDIGO IBGE / CEP]]></text>
 			</staticText>
 
 			<textField textAdjust="ScaleFont">
@@ -287,7 +287,7 @@
 			<staticText>
 				<reportElement x="9" y="159" width="289" height="8"/>
 				<textElement><font fontName="DejaVu Sans" size="6" isBold="true"/></textElement>
-				<text><![CDATA[ENDERECO]]></text>
+				<text><![CDATA[ENDEREÇO]]></text>
 			</staticText>
 
 			<textField textAdjust="ScaleFont">
@@ -299,7 +299,7 @@
 			<staticText>
 				<reportElement x="298" y="159" width="289" height="8"/>
 				<textElement><font fontName="DejaVu Sans" size="6" isBold="true"/></textElement>
-				<text><![CDATA[EMAIL]]></text>
+				<text><![CDATA[E-MAIL]]></text>
 			</staticText>
 
 			<textField textAdjust="ScaleFont">
@@ -311,7 +311,7 @@
 			<staticText>
 				<reportElement x="9" y="178" width="144" height="8"/>
 				<textElement><font fontName="DejaVu Sans" size="6" isBold="true"/></textElement>
-				<text><![CDATA[SIMPLES NACIONAL NA COMPETENCIA]]></text>
+				<text><![CDATA[SIMPLES NACIONAL NA COMPETÊNCIA]]></text>
 			</staticText>
 
 			<textField textAdjust="ScaleFont">
@@ -323,7 +323,7 @@
 			<staticText>
 				<reportElement x="298" y="178" width="289" height="8"/>
 				<textElement><font fontName="DejaVu Sans" size="6" isBold="true"/></textElement>
-				<text><![CDATA[REGIME DE APURACAO PELO SN]]></text>
+				<text><![CDATA[REGIME DE APURAÇÃO PELO SN]]></text>
 			</staticText>
 
 			<textField textAdjust="ScaleFont">
@@ -389,7 +389,7 @@
 			<staticText>
 				<reportElement x="298" y="214" width="144" height="8"/>
 				<textElement><font fontName="DejaVu Sans" size="6" isBold="true"/></textElement>
-				<text><![CDATA[MUNICIPIO / SIGLA UF]]></text>
+				<text><![CDATA[MUNICÍPIO / SIGLA UF]]></text>
 			</staticText>
 
 			<textField textAdjust="ScaleFont">
@@ -401,7 +401,7 @@
 			<staticText>
 				<reportElement x="443" y="214" width="144" height="8"/>
 				<textElement><font fontName="DejaVu Sans" size="6" isBold="true"/></textElement>
-				<text><![CDATA[CODIGO IBGE / CEP]]></text>
+				<text><![CDATA[CÓDIGO IBGE / CEP]]></text>
 			</staticText>
 
 			<textField textAdjust="ScaleFont">
@@ -413,7 +413,7 @@
 			<staticText>
 				<reportElement x="9" y="233" width="289" height="8"/>
 				<textElement><font fontName="DejaVu Sans" size="6" isBold="true"/></textElement>
-				<text><![CDATA[ENDERECO]]></text>
+				<text><![CDATA[ENDEREÇO]]></text>
 			</staticText>
 
 			<textField textAdjust="ScaleFont">
@@ -437,13 +437,13 @@
 			<staticText>
 				<reportElement x="9" y="361" width="578" height="6" backcolor="#E6E6E6" mode="Opaque"/>
 				<textElement><font fontName="DejaVu Sans" size="5" isBold="true"/></textElement>
-				<text><![CDATA[SERVICO PRESTADO]]></text>
+				<text><![CDATA[SERVIÇO PRESTADO]]></text>
 			</staticText>
 
 			<staticText>
 				<reportElement x="153" y="361" width="144" height="8"/>
 				<textElement><font fontName="DejaVu Sans" size="6" isBold="true"/></textElement>
-				<text><![CDATA[CODIGO DE TRIBUTACAO NACIONAL / MUNICIPAL]]></text>
+				<text><![CDATA[CÓDIGO DE TRIBUTAÇÃO NACIONAL / MUNICIPAL]]></text>
 			</staticText>
 
 			<textField textAdjust="ScaleFont">
@@ -455,7 +455,7 @@
 			<staticText>
 				<reportElement x="298" y="361" width="144" height="8"/>
 				<textElement><font fontName="DejaVu Sans" size="6" isBold="true"/></textElement>
-				<text><![CDATA[CODIGO DA NBS]]></text>
+				<text><![CDATA[CÓDIGO DA NBS]]></text>
 			</staticText>
 
 			<textField textAdjust="ScaleFont">
@@ -467,7 +467,7 @@
 			<staticText>
 				<reportElement x="443" y="361" width="144" height="8"/>
 				<textElement><font fontName="DejaVu Sans" size="6" isBold="true"/></textElement>
-				<text><![CDATA[LOCAL DA PRESTACAO]]></text>
+				<text><![CDATA[LOCAL DA PRESTAÇÃO]]></text>
 			</staticText>
 
 			<textField textAdjust="ScaleFont">
@@ -479,7 +479,7 @@
 			<staticText>
 				<reportElement x="9" y="391" width="578" height="8"/>
 				<textElement><font fontName="DejaVu Sans" size="6" isBold="true"/></textElement>
-				<text><![CDATA[DESCRICAO DO SERVICO]]></text>
+				<text><![CDATA[DESCRIÇÃO DO SERVIÇO]]></text>
 			</staticText>
 
 			<textField textAdjust="StretchHeight">
@@ -491,13 +491,13 @@
 			<staticText>
 				<reportElement x="9" y="409" width="578" height="6" backcolor="#E6E6E6" mode="Opaque"/>
 				<textElement><font fontName="DejaVu Sans" size="5" isBold="true"/></textElement>
-				<text><![CDATA[TRIBUTACAO MUNICIPAL (ISSQN)]]></text>
+				<text><![CDATA[TRIBUTAÇÃO MUNICIPAL (ISSQN)]]></text>
 			</staticText>
 
 			<staticText>
 				<reportElement x="9" y="416" width="144" height="8"/>
 				<textElement><font fontName="DejaVu Sans" size="6" isBold="true"/></textElement>
-				<text><![CDATA[TIPO DE TRIBUTACAO DO ISSQN]]></text>
+				<text><![CDATA[TIPO DE TRIBUTAÇÃO DO ISSQN]]></text>
 			</staticText>
 
 			<textField textAdjust="ScaleFont">
@@ -509,7 +509,7 @@
 			<staticText>
 				<reportElement x="153" y="416" width="289" height="8"/>
 				<textElement><font fontName="DejaVu Sans" size="6" isBold="true"/></textElement>
-				<text><![CDATA[MUNICIPIO/UF/PAIS DA INCIDENCIA DO ISSQN]]></text>
+				<text><![CDATA[MUNICÍPIO/UF/PAÍS DA INCIDÊNCIA DO ISSQN]]></text>
 			</staticText>
 
 			<textField textAdjust="ScaleFont">
@@ -533,7 +533,7 @@
 			<staticText>
 				<reportElement x="153" y="464" width="144" height="8"/>
 				<textElement><font fontName="DejaVu Sans" size="6" isBold="true"/></textElement>
-				<text><![CDATA[ALIQUOTA APLICADA]]></text>
+				<text><![CDATA[ALÍQUOTA APLICADA]]></text>
 			</staticText>
 
 			<textField textAdjust="ScaleFont">
@@ -545,7 +545,7 @@
 			<staticText>
 				<reportElement x="298" y="464" width="144" height="8"/>
 				<textElement><font fontName="DejaVu Sans" size="6" isBold="true"/></textElement>
-				<text><![CDATA[RETENCAO DO ISSQN]]></text>
+				<text><![CDATA[RETENÇÃO DO ISSQN]]></text>
 			</staticText>
 
 			<textField textAdjust="ScaleFont">
@@ -569,7 +569,7 @@
 			<staticText>
 				<reportElement x="9" y="483" width="578" height="6" backcolor="#E6E6E6" mode="Opaque"/>
 				<textElement><font fontName="DejaVu Sans" size="5" isBold="true"/></textElement>
-				<text><![CDATA[TRIBUTACAO FEDERAL (EXCETO CBS)]]></text>
+				<text><![CDATA[TRIBUTAÇÃO FEDERAL (EXCETO CBS)]]></text>
 			</staticText>
 
 			<staticText>
@@ -587,7 +587,7 @@
 			<staticText>
 				<reportElement x="298" y="483" width="144" height="8"/>
 				<textElement><font fontName="DejaVu Sans" size="6" isBold="true"/></textElement>
-				<text><![CDATA[CONTRIB. PREVIDENCIARIA - RETIDA]]></text>
+				<text><![CDATA[CONTRIB. PREVIDENCIÁRIA - RETIDA]]></text>
 			</staticText>
 
 			<textField textAdjust="ScaleFont">
@@ -617,7 +617,7 @@
 			<staticText>
 				<reportElement x="153" y="593" width="144" height="8"/>
 				<textElement><font fontName="DejaVu Sans" size="6" isBold="true"/></textElement>
-				<text><![CDATA[VALOR DA OPERACAO / SERVICO]]></text>
+				<text><![CDATA[VALOR DA OPERAÇÃO / SERVIÇO]]></text>
 			</staticText>
 
 			<textField textAdjust="ScaleFont">
@@ -653,7 +653,7 @@
 			<staticText>
 				<reportElement x="9" y="612" width="144" height="8"/>
 				<textElement><font fontName="DejaVu Sans" size="6" isBold="true"/></textElement>
-				<text><![CDATA[TOTAL DAS RETENCOES (ISSQN/FEDERAIS)]]></text>
+				<text><![CDATA[TOTAL DAS RETENÇÕES (ISSQN/FEDERAIS)]]></text>
 			</staticText>
 
 			<textField textAdjust="ScaleFont">
@@ -665,7 +665,7 @@
 			<staticText>
 				<reportElement x="153" y="612" width="144" height="8"/>
 				<textElement><font fontName="DejaVu Sans" size="6" isBold="true"/></textElement>
-				<text><![CDATA[VALOR LIQUIDO DA NFS-e]]></text>
+				<text><![CDATA[VALOR LÍQUIDO DA NFS-e]]></text>
 			</staticText>
 
 			<textField textAdjust="ScaleFont">
@@ -677,13 +677,13 @@
 			<staticText>
 				<reportElement x="9" y="631" width="578" height="6" backcolor="#E6E6E6" mode="Opaque"/>
 				<textElement><font fontName="DejaVu Sans" size="5" isBold="true"/></textElement>
-				<text><![CDATA[INFORMACOES COMPLEMENTARES]]></text>
+				<text><![CDATA[INFORMAÇÕES COMPLEMENTARES]]></text>
 			</staticText>
 
 			<staticText>
 				<reportElement x="9" y="637" width="578" height="23"/>
 				<textElement><font fontName="DejaVu Sans" size="6" isBold="true"/></textElement>
-				<text><![CDATA[INFORMACOES COMPLEMENTARES]]></text>
+				<text><![CDATA[INFORMAÇÕES COMPLEMENTARES]]></text>
 			</staticText>
 
 			<textField textAdjust="StretchHeight">
@@ -695,13 +695,13 @@
 			<staticText>
 				<reportElement x="9" y="788" width="578" height="9" backcolor="#E6E6E6" mode="Opaque"/>
 				<textElement><font fontName="DejaVu Sans" size="7" isBold="true"/></textElement>
-				<text><![CDATA[CANHOTO (RECEBEMOS DE ... OS SERVICOS CONSTANTES DESTA NFS-e)]]></text>
+				<text><![CDATA[CANHOTO (RECEBEMOS DE ... OS SERVIÇOS CONSTANTES DESTA NFS-e)]]></text>
 			</staticText>
 
 			<staticText>
 				<reportElement x="9" y="797" width="144" height="8"/>
 				<textElement><font fontName="DejaVu Sans" size="6" isBold="true"/></textElement>
-				<text><![CDATA[DATA CIENTIFICACAO]]></text>
+				<text><![CDATA[DATA DE CIENTIFICAÇÃO]]></text>
 			</staticText>
 
 			<staticText>
@@ -713,7 +713,7 @@
 			<staticText>
 				<reportElement x="153" y="797" width="144" height="8"/>
 				<textElement><font fontName="DejaVu Sans" size="6" isBold="true"/></textElement>
-				<text><![CDATA[IDENTIFICACAO E ASSINATURA]]></text>
+				<text><![CDATA[IDENTIFICAÇÃO E ASSINATURA]]></text>
 			</staticText>
 
 			<staticText>
@@ -740,7 +740,7 @@
 			<staticText>
 				<reportElement x="481" y="95" width="105" height="30"/>
 				<textElement textAlignment="Center"><font fontName="DejaVu Sans" size="5"/></textElement>
-				<text><![CDATA[A autenticidade desta NFS-e pode ser verificada pela leitura deste codigo QR ou pela consulta da chave de acesso no portal nacional da NFS-e]]></text>
+				<text><![CDATA[A autenticidade desta NFS-e pode ser verificada pela leitura deste código QR ou pela consulta da chave de acesso no portal nacional da NFS-e]]></text>
 			</staticText>
 		</band>
 	</title>
