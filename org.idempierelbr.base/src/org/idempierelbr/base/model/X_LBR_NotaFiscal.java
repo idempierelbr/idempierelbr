@@ -35,7 +35,7 @@ public class X_LBR_NotaFiscal extends PO implements I_LBR_NotaFiscal, I_Persiste
 	/**
 	 *
 	 */
-	private static final long serialVersionUID = 20260827L;
+	private static final long serialVersionUID = 20261217L;
 
     /** Standard Constructor */
     public X_LBR_NotaFiscal (Properties ctx, int LBR_NotaFiscal_ID, String trxName)
@@ -2107,8 +2107,8 @@ public class X_LBR_NotaFiscal extends PO implements I_LBR_NotaFiscal, I_Persiste
 	public static final String LBR_NFETPEMIS_FS_IA = "2";
 	/** SCAN = 3 */
 	public static final String LBR_NFETPEMIS_SCAN = "3";
-	/** DPEC = 4 */
-	public static final String LBR_NFETPEMIS_DPEC = "4";
+	/** EPEC = 4 */
+	public static final String LBR_NFETPEMIS_EPEC = "4";
 	/** FS-DA = 5 */
 	public static final String LBR_NFETPEMIS_FS_DA = "5";
 	/** SVC-AN = 6 */
@@ -2335,6 +2335,25 @@ public class X_LBR_NotaFiscal extends PO implements I_LBR_NotaFiscal, I_Persiste
 	public String getLBR_tpNFDebito()
 	{
 		return (String)get_Value(COLUMNNAME_LBR_tpNFDebito);
+	}
+
+	/** Set Valor da Nota (vNF).
+		@param LBR_vNF Valor total da nota informado no vNF da NF-e: o total sem o IBS, a CBS e o IS somados por fora. Até 2026, é igual ao total da nota.
+	*/
+	public void setLBR_vNF (BigDecimal LBR_vNF)
+	{
+		set_Value (COLUMNNAME_LBR_vNF, LBR_vNF);
+	}
+
+	/** Get Valor da Nota (vNF).
+		@return Valor total da nota informado no vNF da NF-e: o total sem o IBS, a CBS e o IS somados por fora. Até 2026, é igual ao total da nota.
+	  */
+	public BigDecimal getLBR_vNF()
+	{
+		BigDecimal bd = (BigDecimal)get_Value(COLUMNNAME_LBR_vNF);
+		if (bd == null)
+			 return Env.ZERO;
+		return bd;
 	}
 
 	/** Set Valor do Troco.

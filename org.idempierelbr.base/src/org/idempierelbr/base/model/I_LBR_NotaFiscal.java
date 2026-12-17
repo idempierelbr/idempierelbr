@@ -722,6 +722,19 @@ s CPF Number	  */
 	/** Get NFe Debit Type	  */
 	public String getLBR_tpNFDebito();
 
+    /** Column name LBR_vNF */
+    public static final String COLUMNNAME_LBR_vNF = "LBR_vNF";
+
+	/** Set Valor da Nota (vNF).
+	  * Valor total da nota informado no vNF da NF-e: o total sem o IBS, a CBS e o IS somados por fora. Até 2026, é igual ao total da nota.
+	  */
+	public void setLBR_vNF (BigDecimal LBR_vNF);
+
+	/** Get Valor da Nota (vNF).
+	  * Valor total da nota informado no vNF da NF-e: o total sem o IBS, a CBS e o IS somados por fora. Até 2026, é igual ao total da nota.
+	  */
+	public BigDecimal getLBR_vNF();
+
     /** Column name LBR_vTroco */
     public static final String COLUMNNAME_LBR_vTroco = "LBR_vTroco";
 
