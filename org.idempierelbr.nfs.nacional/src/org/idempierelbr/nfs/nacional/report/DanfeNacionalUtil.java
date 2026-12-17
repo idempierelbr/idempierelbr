@@ -110,7 +110,7 @@ public class DanfeNacionalUtil {
 		if (marca != null)
 			params.put("watermark", new ByteArrayInputStream(generateWatermark(marca)));
 
-		JasperPrint print = JasperFillManager.fillReport(getReport(), params, new JREmptyDataSource(1));
+		JasperPrint print = JasperFillManager.fillReport(getCompiledReport(), params, new JREmptyDataSource(1));
 		return JasperExportManager.exportReportToPdf(print);
 	}
 
