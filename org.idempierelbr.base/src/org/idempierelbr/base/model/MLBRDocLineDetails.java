@@ -1486,6 +1486,41 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details
 		MLBRDocLineImportTax.copy(detailsFrom, this);
 		MLBRDocLineISSQN.copy(detailsFrom, this);
 		MLBRDocLineOTHER.copy(detailsFrom, this);
+		
+		if (isIBSCBSOfAnotherYear(detailsFrom))
+			recalculateIBSCBS();
+	}
+	
+	/**
+	 * 	O IBS/CBS copiado de outro documento é de outro ano e tem de ser recalculado pela data
+	 * 	deste. A alíquota tem vigência e a base muda de um ano para o outro na transição: um
+	 * 	pedido de um ano faturado no ano seguinte tem o IBS/CBS da data da fatura.
+	 * 	<p>
+	 * 	Só na venda ou compra que segue de um pedido ou de uma fatura para uma fatura ou uma
+	 * 	Nota Fiscal emitida pela organização. A devolução (RMA) segue a operação original, e a
+	 * 	Nota Fiscal de terceiro guarda o IBS/CBS do XML.
+	 * 	@param detailsFrom detalhes de onde o IBS/CBS foi copiado
+	 * 	@return true se o IBS/CBS deve ser recalculado
+	 */
+	private boolean isIBSCBSOfAnotherYear(MLBRDocLineDetails detailsFrom) {
+		if (detailsFrom == null || !IBSCBSDocLineCalculator.isApplicable(this))
+			return false;
+		
+		if (detailsFrom.getC_OrderLine_ID() <= 0 && detailsFrom.getC_InvoiceLine_ID() <= 0)
+			return false;
+		
+		if (getLBR_NotaFiscalLine_ID() > 0) {
+			if (!new MLBRNotaFiscalLine(getCtx(), getLBR_NotaFiscalLine_ID(), get_TrxName()).getParent()
+					.isLBR_IsDocIssuedByOrg())
+				return false;
+		} else if (getC_InvoiceLine_ID() <= 0)
+			return false;
+		
+		Timestamp dateFrom = detailsFrom.getDocumentDate();
+		Timestamp date = getDocumentDate();
+		
+		return dateFrom != null && date != null
+				&& dateFrom.toLocalDateTime().getYear() != date.toLocalDateTime().getYear();
 	}
 	
 	/**
