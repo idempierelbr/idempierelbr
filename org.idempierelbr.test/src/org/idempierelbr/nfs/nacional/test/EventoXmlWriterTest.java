@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.StringReader;
 import java.net.URL;
 
-import javax.xml.XMLConstants;
 import javax.xml.transform.stream.StreamSource;
 import javax.xml.validation.Schema;
 import javax.xml.validation.SchemaFactory;
@@ -38,10 +37,7 @@ class EventoXmlWriterTest {
         URL schemaUrl = bundle.getEntry(XSD_PATH);
         assertThat(schemaUrl).as("XSD oficial do pedido de registro de evento").isNotNull();
 
-        SchemaFactory factory = SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI);
-        factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
-        // XSDs vêm do próprio bundle: libera só os protocolos OSGi para resolver os imports relativos
-        factory.setProperty(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "bundleentry,bundleresource,file,jar");
+        SchemaFactory factory = SchemaTestSupport.novaFabrica();
         schema = factory.newSchema(schemaUrl);
     }
 

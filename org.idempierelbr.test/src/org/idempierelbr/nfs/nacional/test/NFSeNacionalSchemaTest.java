@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.URL;
 
-import javax.xml.XMLConstants;
 import javax.xml.validation.SchemaFactory;
 
 import org.junit.jupiter.api.Test;
@@ -33,10 +32,7 @@ class NFSeNacionalSchemaTest {
 	void schemasOficiaisV101CompilamComTodasAsDependencias() throws Exception {
 		Bundle bundle = localizarBundleNacional();
 
-		SchemaFactory factory = SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI);
-		factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
-		// XSDs vêm do próprio bundle: libera só os protocolos OSGi para resolver os imports relativos
-		factory.setProperty(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "bundleentry,bundleresource,file,jar");
+		SchemaFactory factory = SchemaTestSupport.novaFabrica();
 
 		for (String schemaName : SCHEMAS_RAIZ) {
 			URL schemaUrl = bundle.getEntry(XSD_DIRECTORY + schemaName);

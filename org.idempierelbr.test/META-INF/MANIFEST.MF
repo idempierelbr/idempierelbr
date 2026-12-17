@@ -27,4 +27,5 @@ Import-Package: org.adempiere.webui.component,
  org.mockito.junit.jupiter,
  org.osgi.framework,
  net.sf.jasperreports.engine,
- net.sf.jasperreports.engine.util
+ net.sf.jasperreports.engine.util,
+ org.w3c.dom.ls
