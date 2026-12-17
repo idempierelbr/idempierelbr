@@ -35,6 +35,8 @@ class NFSeNacionalSchemaTest {
 
 		SchemaFactory factory = SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI);
 		factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+		// XSDs vêm do próprio bundle: libera só os protocolos OSGi para resolver os imports relativos
+		factory.setProperty(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "bundleentry,bundleresource,file,jar");
 
 		for (String schemaName : SCHEMAS_RAIZ) {
 			URL schemaUrl = bundle.getEntry(XSD_DIRECTORY + schemaName);
