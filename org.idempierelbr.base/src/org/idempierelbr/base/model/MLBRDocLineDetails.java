@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.ResultSet;
 import java.sql.Timestamp;
+import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.GregorianCalendar;
 import java.util.LinkedHashMap;
@@ -24,6 +25,7 @@ import org.compiere.model.MSysConfig;
 import org.compiere.model.MTax;
 import org.compiere.model.PO;
 import org.compiere.util.CLogger;
+import org.compiere.util.DB;
 import org.compiere.util.Env;
 import org.idempierelbr.base.ibscbs.IBSCBSCalculator;
 import org.idempierelbr.base.util.TextUtil;
@@ -318,6 +320,7 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details
 		// IBS/CBS calculado pelo motor depois dos demais impostos, pois a base desconta ICMS, PIS, COFINS...
 		boolean ibscbsEngine = IBSCBSDocLineCalculator.isApplicable(this);
 		Map<MLBRTaxLine, Integer> ibscbsLines = new LinkedHashMap<MLBRTaxLine, Integer>();
+		List<MLBRTaxLine> withholdings = new ArrayList<MLBRTaxLine>();
 		
 		for (MLBRTaxLine tl : tax.getLines()) {
 			//if (tl.getLBR_TaxAmt() == null || tl.getLBR_TaxAmt().compareTo(Env.ZERO) == 0 || !tl.isLBR_PostTax())
@@ -329,6 +332,13 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details
 			if (key <= 0)
 				continue;
 			else if (taxes.containsKey(key)) {
+				// Retenção não é o tributo próprio do grupo (PIS retido não é o PIS da operação):
+				// é gravada depois dos demais, sem sobrescrever o tributo próprio
+				if (new MLBRTaxName(getCtx(), tl.getLBR_TaxName_ID(), get_TrxName()).isWithholding()) {
+					withholdings.add(tl);
+					continue;
+				}
+				
 				MTax taxChild = new MTax(getCtx(), key, get_TrxName());
 				I_W_C_Tax taxChildW = POWrapper.create(taxChild, I_W_C_Tax.class);
 				
@@ -417,6 +427,9 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details
 
 		if (!ibscbsLines.isEmpty())
 			calculateIBSCBS(ibscbsLines, product, dateDoc);
+
+		if (!withholdings.isEmpty())
+			createWithholdings(withholdings);
 	}
 
 	/**
@@ -488,8 +501,100 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details
 			return new MRMALine(getCtx(), getM_RMALine_ID(), get_TrxName()).getC_Tax_ID();
 		else if (getLBR_NotaFiscalLine_ID() > 0)
 			return new MLBRNotaFiscalLine(getCtx(), getLBR_NotaFiscalLine_ID(), get_TrxName()).getC_Tax_ID();
+		else if (getLBR_NFS_ID() > 0)
+			return DB.getSQLValueEx(get_TrxName(), "SELECT C_Tax_ID FROM LBR_NFS WHERE LBR_NFS_ID=?", getLBR_NFS_ID());
 
 		return 0;
+	}
+
+	/**
+	 * 	Tributos retidos na linha: as linhas de imposto de retenção ({@link MLBRTaxName#isWithholding()})
+	 * 	com valor, marcadas para lançar e com imposto filho no imposto (C_Tax) da linha. Sem o
+	 * 	imposto filho a retenção não tem conta para ser lançada, e não é considerada.
+	 * 	<p>
+	 * 	As linhas de imposto são a fonte da retenção: PIS e COFINS retidos não têm registro filho
+	 * 	próprio, e o PIS, a COFINS e o ISS dos filhos são os tributos próprios da operação.
+	 * 	@return linhas de imposto de retenção, com valor negativo na operação normal
+	 */
+	public List<MLBRTaxLine> getWithholdings() {
+		List<MLBRTaxLine> list = new ArrayList<MLBRTaxLine>();
+		if (getLBR_Tax_ID() <= 0)
+			return list;
+
+		int C_Tax_ID = getSourceC_Tax_ID();
+		if (C_Tax_ID <= 0)
+			return list;
+
+		for (MLBRTaxLine tl : new MLBRTax(getCtx(), getLBR_Tax_ID(), get_TrxName()).getLines()) {
+			if (!tl.isLBR_PostTax() || tl.getLBR_TaxAmt() == null || tl.getLBR_TaxAmt().signum() == 0)
+				continue;
+			if (!new MLBRTaxName(getCtx(), tl.getLBR_TaxName_ID(), get_TrxName()).isWithholding())
+				continue;
+			if (tl.getChild_Tax_ID(C_Tax_ID) <= 0)
+				continue;
+			list.add(tl);
+		}
+		return list;
+	}
+
+	/**
+	 * 	Soma das retenções da linha ({@link #getWithholdings()}), negativa na operação normal.
+	 * 	Deduz do total do documento financeiro (pedido, fatura, autorização de devolução), que é
+	 * 	o valor a pagar ou a receber. O valor da Nota Fiscal (vNF) e da NFS-e é o bruto, sem
+	 * 	essa dedução.
+	 */
+	public BigDecimal getWithholdingAmt() {
+		BigDecimal amt = Env.ZERO;
+		for (MLBRTaxLine tl : getWithholdings())
+			amt = amt.add(tl.getLBR_TaxAmt());
+		return amt;
+	}
+
+	/**
+	 * 	Grava as retenções nos registros filhos, para consulta e para o XML: IR, INSS e CSLL no
+	 * 	registro de outros tributos, e o ISS retido no registro do ISS próprio. PIS e COFINS
+	 * 	retidos ficam só nas linhas de imposto.
+	 */
+	private void createWithholdings(List<MLBRTaxLine> withholdings) {
+		MLBRDocLineOTHER other = null;
+		for (MLBRTaxLine tl : withholdings) {
+			String type = new MLBRTaxName(getCtx(), tl.getLBR_TaxName_ID(), get_TrxName()).getWithholdingType();
+			if (MLBRTaxName.WITHHOLDING_IR.equals(type) || MLBRTaxName.WITHHOLDING_INSS.equals(type)
+					|| MLBRTaxName.WITHHOLDING_CSLL.equals(type)) {
+				if (other == null) {
+					MLBRDocLineOTHER[] others = MLBRDocLineOTHER.getOfDetails(this);
+					other = others.length > 0 ? others[0] : new MLBRDocLineOTHER(getCtx(), 0, get_TrxName());
+					other.setAD_Org_ID(getAD_Org_ID());
+					other.setLBR_DocLine_Details_ID(get_ID());
+				}
+				if (MLBRTaxName.WITHHOLDING_IR.equals(type)) {
+					other.setLBR_IR_TaxBaseAmt(tl.getLBR_TaxBaseAmt());
+					other.setLBR_IR_TaxRate(tl.getLBR_TaxRate());
+					other.setLBR_IR_TaxAmt(tl.getLBR_TaxAmt());
+					other.setLBR_IR_IsTaxIncluded(false);
+				} else if (MLBRTaxName.WITHHOLDING_INSS.equals(type)) {
+					other.setLBR_INSS_TaxBaseAmt(tl.getLBR_TaxBaseAmt());
+					other.setLBR_INSS_TaxRate(tl.getLBR_TaxRate());
+					other.setLBR_INSS_TaxAmt(tl.getLBR_TaxAmt());
+					other.setLBR_INSS_IsTaxIncluded(false);
+				} else {
+					other.setLBR_CSLL_TaxBaseAmt(tl.getLBR_TaxBaseAmt());
+					other.setLBR_CSLL_TaxRate(tl.getLBR_TaxRate());
+					other.setLBR_CSLL_TaxAmt(tl.getLBR_TaxAmt());
+					other.setLBR_CSLL_IsTaxIncluded(false);
+				}
+			} else if (MLBRTaxName.WITHHOLDING_ISS.equals(type)) {
+				MLBRDocLineISSQN[] issqns = MLBRDocLineISSQN.getOfDetails(this);
+				if (issqns.length > 0) {
+					MLBRDocLineISSQN issqn = issqns[0];
+					issqn.setLBR_HasWithHold(true);
+					issqn.setLBR_ISS_WithholdingAmt(tl.getLBR_TaxAmt().negate());
+					issqn.saveEx();
+				}
+			}
+		}
+		if (other != null)
+			other.saveEx();
 	}
 
 	/**
@@ -1344,10 +1449,14 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details
 		MLBRDocLineCOFINS.copy(detailsFrom, this);
 		MLBRDocLineImportTax.copy(detailsFrom, this);
 		MLBRDocLineISSQN.copy(detailsFrom, this);
+		MLBRDocLineOTHER.copy(detailsFrom, this);
 	}
 	
 	/**
 	 * 	Get total tax amount not included on product price
+	 * 	<p>
+	 * 	Inclui as retenções (negativas), logo é o que a linha soma ao valor a pagar ou a
+	 * 	receber. Para o valor da nota (vNF), desconte {@link #getWithholdingAmt()}.
 	 */
 	public BigDecimal getNotIncludedTaxAmt() {
 		BigDecimal lineTaxAmt = Env.ZERO;
@@ -1461,26 +1570,9 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details
 			}
 		}
 
-		// Other Taxes
-		MLBRDocLineOTHER[] othetTaxLines = MLBRDocLineOTHER.getOfDetails(this);
-		if (othetTaxLines.length > 0) {
-			MLBRDocLineOTHER otherTax = othetTaxLines[0];
-
-			if (otherTax.getLBR_IR_TaxAmt() != null) {
-				if (!otherTax.isLBR_IR_IsTaxIncluded())
-					lineTaxAmt = lineTaxAmt.add(otherTax.getLBR_IR_TaxAmt());
-			}
-
-			if (otherTax.getLBR_INSS_TaxAmt() != null) {
-				if (!otherTax.isLBR_INSS_IsTaxIncluded())
-					lineTaxAmt = lineTaxAmt.add(otherTax.getLBR_INSS_TaxAmt());
-			}
-
-			if (otherTax.getLBR_CSLL_TaxAmt() != null) {
-				if (!otherTax.isLBR_CSLL_IsTaxIncluded())
-					lineTaxAmt = lineTaxAmt.add(otherTax.getLBR_CSLL_TaxAmt());
-			}
-		}
+		// Retenções (IR, INSS e CSLL do registro de outros tributos, PIS, COFINS e ISS retidos):
+		// deduzem do valor a pagar ou a receber
+		lineTaxAmt = lineTaxAmt.add(getWithholdingAmt());
 		
 		return lineTaxAmt;
 	}

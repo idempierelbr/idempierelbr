@@ -125,6 +125,54 @@ public class MLBRTaxName extends X_LBR_TaxName
 		return super.beforeSave(newRecord);
 	}	//	beforeSave
 	
+	/**	Tipos de retenção, conforme o grupo retTrib da NF-e e os grupos de tributos da NFS-e	*/
+	public static final String WITHHOLDING_PIS		= "PIS";
+	public static final String WITHHOLDING_COFINS	= "COFINS";
+	public static final String WITHHOLDING_CSLL		= "CSLL";
+	public static final String WITHHOLDING_IR		= "IR";
+	public static final String WITHHOLDING_INSS		= "INSS";
+	public static final String WITHHOLDING_ISS		= "ISS";
+
+	/**
+	 * 	Tributo retido na fonte (LBR_HasWithHold, tipo Serviço). O valor é calculado
+	 * 	negativo e deduz do valor a pagar ou a receber do documento.
+	 * 	<p>
+	 * 	Retenção não é exclusiva de serviço: órgãos públicos retêm IR, CSLL, PIS e COFINS
+	 * 	também na compra de mercadorias. O tipo Serviço só marca o tributo como retenção.
+	 * 	@return true se o tributo é uma retenção
+	 */
+	public boolean isWithholding()
+	{
+		return isLBR_HasWithHold() && LBR_TAXTYPE_Service.equals(getLBR_TaxType());
+	}	//	isWithholding
+
+	/**
+	 * 	Tipo da retenção, pelo nome do tributo: PISSERV, COFINSSERV, CSLL, IR, INSS e ISSRT
+	 * 	do seed, ou nomes do tenant que comecem por PIS, COFINS, CSLL, INSS, ISS ou IR
+	 * 	(IRRF, por exemplo).
+	 * 	@return um dos WITHHOLDING_*, ou null se não é retenção ou o nome não indica o tipo
+	 */
+	public String getWithholdingType()
+	{
+		if (!isWithholding() || getName() == null)
+			return null;
+
+		String name = getName().trim().toUpperCase();
+		if (name.startsWith("PIS"))
+			return WITHHOLDING_PIS;
+		if (name.startsWith("COFINS"))
+			return WITHHOLDING_COFINS;
+		if (name.startsWith("CSLL"))
+			return WITHHOLDING_CSLL;
+		if (name.startsWith("INSS"))
+			return WITHHOLDING_INSS;
+		if (name.startsWith("ISS"))
+			return WITHHOLDING_ISS;
+		if (name.startsWith("IR"))
+			return WITHHOLDING_IR;
+		return null;
+	}	//	getWithholdingType
+
 	/**
 	 * 	To String
 	 */

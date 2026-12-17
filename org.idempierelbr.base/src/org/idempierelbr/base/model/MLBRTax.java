@@ -287,8 +287,7 @@ public class MLBRTax extends X_LBR_Tax
 			}
 			
 			//	Inverte o valor dos impostos para os casos de retenção
-			if (MLBRTaxName.LBR_TAXTYPE_Service.equals(taxName.getLBR_TaxType())
-					&& taxName.isLBR_HasWithHold())
+			if (taxName.isWithholding())
 				taxAmt = taxAmt.negate();
 			
 			//	Não postar

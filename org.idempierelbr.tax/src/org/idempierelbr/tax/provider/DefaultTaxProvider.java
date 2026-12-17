@@ -4,8 +4,8 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
-import java.util.Map.Entry;
 import java.util.logging.Level;
 
 import org.adempiere.model.ITaxProvider;
@@ -33,9 +33,10 @@ import org.idempierelbr.base.model.MLBRDocLineIPI;
 import org.idempierelbr.base.model.MLBRDocLineIS;
 import org.idempierelbr.base.model.MLBRDocLineISSQN;
 import org.idempierelbr.base.model.MLBRDocLineImportTax;
-import org.idempierelbr.base.model.MLBRDocLineOTHER;
 import org.idempierelbr.base.model.MLBRDocLinePIS;
 import org.idempierelbr.base.model.MLBRTax;
+import org.idempierelbr.base.model.MLBRTaxLine;
+import org.idempierelbr.base.model.MLBRTaxName;
 
 public class DefaultTaxProvider implements ITaxProvider {
 	/**	Logger			*/
@@ -71,6 +72,8 @@ public class DefaultTaxProvider implements ITaxProvider {
 		
 		// Taxes
 		Map<Integer, MOrderTax> oTaxList = new HashMap<Integer, MOrderTax>();
+		// Retenções, pelo imposto filho: o tributo retido não ocupa o grupo do tributo próprio
+		Map<Integer, MOrderTax> whOTaxList = new HashMap<Integer, MOrderTax>();
 		BigDecimal grandTotal = totalLines;
 
 		MOrderTax[] taxes = order.getTaxes(true);
@@ -102,7 +105,10 @@ public class DefaultTaxProvider implements ITaxProvider {
 					if (!newOTax.save(order.get_TrxName()))
 						return false;
 					
-					oTaxList.put(new Integer(cTax.get_ValueAsInt("LBR_TaxGroup_ID")), newOTax);
+					if (isWithholding(cTax))
+						whOTaxList.put(cTax.getC_Tax_ID(), newOTax);
+					else
+						oTaxList.put(new Integer(cTax.get_ValueAsInt("LBR_TaxGroup_ID")), newOTax);
 				}
 				if (!oTax.delete(true, order.get_TrxName()))
 					return false;
@@ -302,31 +308,26 @@ public class DefaultTaxProvider implements ITaxProvider {
 					}
 				}
 				
-				// OTHERS
-				MLBRDocLineOTHER[] otherTaxes = MLBRDocLineOTHER.getOfDetails(details);
-				if (otherTaxes.length > 0) {
-					MLBRDocLineOTHER othersTax = otherTaxes[0];
-					
-					if (othersTax.getLBR_IR_TaxBaseAmt() != null) {
-						if (oTaxList.containsKey(MLBRTax.getTaxGroupID(MLBRTax.TAX_GROUP_IR_NAME))) {
-							MOrderTax newOTax = oTaxList.get(MLBRTax.getTaxGroupID(MLBRTax.TAX_GROUP_IR_NAME));
-							newOTax.setIsTaxIncluded(othersTax.isLBR_IR_IsTaxIncluded());
-							newOTax.setTaxBaseAmt(newOTax.getTaxBaseAmt().add(othersTax.getLBR_IR_TaxBaseAmt()));
-							newOTax.setTaxAmt(newOTax.getTaxAmt().add(othersTax.getLBR_IR_TaxAmt()));
-						}
-						
-						if (!othersTax.isLBR_IR_IsTaxIncluded())
-							grandTotal = grandTotal.add(othersTax.getLBR_IR_TaxAmt());
-					}
+				// Retenções: deduzem do total, que é o valor a pagar ou a receber, e vão para o
+				// imposto filho do tributo retido
+				for (MLBRTaxLine tl : details.getWithholdings()) {
+					MOrderTax whTax = whOTaxList.get(tl.getChild_Tax_ID(line.getC_Tax_ID()));
+					if (whTax == null)
+						continue;
+					whTax.setIsTaxIncluded(false);
+					whTax.setTaxBaseAmt(whTax.getTaxBaseAmt().add(tl.getLBR_TaxBaseAmt()));
+					whTax.setTaxAmt(whTax.getTaxAmt().add(tl.getLBR_TaxAmt()));
+					grandTotal = grandTotal.add(tl.getLBR_TaxAmt());
 				}
 			}
 		}
 		
 		// Save changed taxes and delete zero amount ones
-		Iterator<Entry<Integer, MOrderTax>> entries = oTaxList.entrySet().iterator();
+		List<MOrderTax> changedTaxes = new ArrayList<MOrderTax>(oTaxList.values());
+		changedTaxes.addAll(whOTaxList.values());
+		Iterator<MOrderTax> entries = changedTaxes.iterator();
 		while (entries.hasNext()) {
-		  Entry<Integer, MOrderTax> thisEntry = (Entry<Integer, MOrderTax>) entries.next();
-		  MOrderTax newOTax = thisEntry.getValue();
+		  MOrderTax newOTax = entries.next();
 		  
 		  if (newOTax.getTaxAmt().signum() == 0)
 			  newOTax.delete(true, order.get_TrxName());
@@ -453,6 +454,8 @@ public class DefaultTaxProvider implements ITaxProvider {
 		
 		// Taxes
 		Map<Integer, MInvoiceTax> iTaxList = new HashMap<Integer, MInvoiceTax>();
+		// Retenções, pelo imposto filho: o tributo retido não ocupa o grupo do tributo próprio
+		Map<Integer, MInvoiceTax> whITaxList = new HashMap<Integer, MInvoiceTax>();
 		BigDecimal grandTotal = totalLines;
 
 		MInvoiceTax[] taxes = invoice.getTaxes(true);
@@ -484,7 +487,10 @@ public class DefaultTaxProvider implements ITaxProvider {
 					if (!newITax.save(invoice.get_TrxName()))
 						return false;
 					
-					iTaxList.put(new Integer(cTax.get_ValueAsInt("LBR_TaxGroup_ID")), newITax);
+					if (isWithholding(cTax))
+						whITaxList.put(cTax.getC_Tax_ID(), newITax);
+					else
+						iTaxList.put(new Integer(cTax.get_ValueAsInt("LBR_TaxGroup_ID")), newITax);
 				}
 				if (!iTax.delete(true, invoice.get_TrxName()))
 					return false;
@@ -686,31 +692,26 @@ public class DefaultTaxProvider implements ITaxProvider {
 					}
 				}
 				
-				// OTHERS
-				MLBRDocLineOTHER[] otherTaxes = MLBRDocLineOTHER.getOfDetails(details);
-				if (otherTaxes.length > 0) {
-					MLBRDocLineOTHER othersTax = otherTaxes[0];
-					
-					if (othersTax.getLBR_IR_TaxBaseAmt() != null) {
-						if (iTaxList.containsKey(MLBRTax.getTaxGroupID(MLBRTax.TAX_GROUP_IR_NAME))) {
-							MInvoiceTax newITax = iTaxList.get(MLBRTax.getTaxGroupID(MLBRTax.TAX_GROUP_IR_NAME));
-							newITax.setIsTaxIncluded(othersTax.isLBR_IR_IsTaxIncluded());
-							newITax.setTaxBaseAmt(newITax.getTaxBaseAmt().add(othersTax.getLBR_IR_TaxBaseAmt()));
-							newITax.setTaxAmt(newITax.getTaxAmt().add(othersTax.getLBR_IR_TaxAmt()));
-						}
-						
-						if (!othersTax.isLBR_IR_IsTaxIncluded())
-							grandTotal = grandTotal.add(othersTax.getLBR_IR_TaxAmt());
-					}
+				// Retenções: deduzem do total, que é o valor a pagar ou a receber, e vão para o
+				// imposto filho do tributo retido
+				for (MLBRTaxLine tl : details.getWithholdings()) {
+					MInvoiceTax whTax = whITaxList.get(tl.getChild_Tax_ID(line.getC_Tax_ID()));
+					if (whTax == null)
+						continue;
+					whTax.setIsTaxIncluded(false);
+					whTax.setTaxBaseAmt(whTax.getTaxBaseAmt().add(tl.getLBR_TaxBaseAmt()));
+					whTax.setTaxAmt(whTax.getTaxAmt().add(tl.getLBR_TaxAmt()));
+					grandTotal = grandTotal.add(tl.getLBR_TaxAmt());
 				}
 			}
 		}
 		
 		// Save changed taxes and delete zero amount ones
-		Iterator<Entry<Integer, MInvoiceTax>> entries = iTaxList.entrySet().iterator();
+		List<MInvoiceTax> changedTaxes = new ArrayList<MInvoiceTax>(iTaxList.values());
+		changedTaxes.addAll(whITaxList.values());
+		Iterator<MInvoiceTax> entries = changedTaxes.iterator();
 		while (entries.hasNext()) {
-		  Entry<Integer, MInvoiceTax> thisEntry = (Entry<Integer, MInvoiceTax>) entries.next();
-		  MInvoiceTax newITax = thisEntry.getValue();
+		  MInvoiceTax newITax = entries.next();
 
 		  if (newITax.getTaxAmt().signum() == 0)
 			  newITax.delete(true, invoice.get_TrxName());
@@ -834,6 +835,8 @@ public class DefaultTaxProvider implements ITaxProvider {
 		
 		//	Taxes
 		Map<Integer, MRMATax> rmaTaxList = new HashMap<Integer, MRMATax>();
+		// Retenções, pelo imposto filho: o tributo retido não ocupa o grupo do tributo próprio
+		Map<Integer, MRMATax> whRmaTaxList = new HashMap<Integer, MRMATax>();
 		BigDecimal grandTotal = totalLines;
 		MRMATax[] taxes = rma.getTaxes(true);
 		for (int i = 0; i < taxes.length; i++)
@@ -863,7 +866,10 @@ public class DefaultTaxProvider implements ITaxProvider {
 					if (!newOTax.save(rma.get_TrxName()))
 						return false;
 
-					rmaTaxList.put(new Integer(cTax.get_ValueAsInt("LBR_TaxGroup_ID")), newOTax);
+					if (isWithholding(cTax))
+						whRmaTaxList.put(cTax.getC_Tax_ID(), newOTax);
+					else
+						rmaTaxList.put(new Integer(cTax.get_ValueAsInt("LBR_TaxGroup_ID")), newOTax);
 				}
 				if (!oTax.delete(true, rma.get_TrxName()))
 					return false;
@@ -1063,31 +1069,26 @@ public class DefaultTaxProvider implements ITaxProvider {
 					}
 				}
 				
-				// OTHERS
-				MLBRDocLineOTHER[] otherTaxes = MLBRDocLineOTHER.getOfDetails(details);
-				if (otherTaxes.length > 0) {
-					MLBRDocLineOTHER othersTax = otherTaxes[0];
-					
-					if (othersTax.getLBR_IR_TaxBaseAmt() != null) {
-						if (rmaTaxList.containsKey(MLBRTax.getTaxGroupID(MLBRTax.TAX_GROUP_ISSQN_NAME))) {
-							MRMATax newOTax = rmaTaxList.get(MLBRTax.getTaxGroupID(MLBRTax.TAX_GROUP_ISSQN_NAME));
-							newOTax.setIsTaxIncluded(othersTax.isLBR_IR_IsTaxIncluded());
-							newOTax.setTaxBaseAmt(newOTax.getTaxBaseAmt().add(othersTax.getLBR_IR_TaxBaseAmt()));
-							newOTax.setTaxAmt(newOTax.getTaxAmt().add(othersTax.getLBR_IR_TaxAmt()));
-						}
-						
-						if (!othersTax.isLBR_IR_IsTaxIncluded())
-							grandTotal = grandTotal.add(othersTax.getLBR_IR_TaxAmt());
-					}
+				// Retenções: deduzem do total, que é o valor a pagar ou a receber, e vão para o
+				// imposto filho do tributo retido
+				for (MLBRTaxLine tl : details.getWithholdings()) {
+					MRMATax whTax = whRmaTaxList.get(tl.getChild_Tax_ID(line.getC_Tax_ID()));
+					if (whTax == null)
+						continue;
+					whTax.setIsTaxIncluded(false);
+					whTax.setTaxBaseAmt(whTax.getTaxBaseAmt().add(tl.getLBR_TaxBaseAmt()));
+					whTax.setTaxAmt(whTax.getTaxAmt().add(tl.getLBR_TaxAmt()));
+					grandTotal = grandTotal.add(tl.getLBR_TaxAmt());
 				}
 			}
 		}
 		
 		// Save changed taxes and delete zero amount ones
-		Iterator<Entry<Integer, MRMATax>> entries = rmaTaxList.entrySet().iterator();
+		List<MRMATax> changedTaxes = new ArrayList<MRMATax>(rmaTaxList.values());
+		changedTaxes.addAll(whRmaTaxList.values());
+		Iterator<MRMATax> entries = changedTaxes.iterator();
 		while (entries.hasNext()) {
-		  Entry<Integer, MRMATax> thisEntry = (Entry<Integer, MRMATax>) entries.next();
-		  MRMATax newOTax = thisEntry.getValue();
+		  MRMATax newOTax = entries.next();
 		  
 		  if (newOTax.getTaxAmt().signum() == 0)
 			  newOTax.delete(true, rma.get_TrxName());
@@ -1282,6 +1283,15 @@ public class DefaultTaxProvider implements ITaxProvider {
 		}
 
 		return totalTaxAmt;
+	}
+
+	/**
+	 * 	Imposto filho de um tributo retido ({@link MLBRTaxName#isWithholding()})
+	 */
+	private static boolean isWithholding(MTax tax) {
+		int LBR_TaxName_ID = tax.get_ValueAsInt("LBR_TaxName_ID");
+		return LBR_TaxName_ID > 0
+				&& new MLBRTaxName(tax.getCtx(), LBR_TaxName_ID, tax.get_TrxName()).isWithholding();
 	}
 
 	private BigDecimal getTotalSurcharges(PO po) {

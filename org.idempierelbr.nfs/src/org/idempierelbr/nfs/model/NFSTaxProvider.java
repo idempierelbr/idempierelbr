@@ -4,8 +4,8 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
-import java.util.Map.Entry;
 import java.util.logging.Level;
 
 import org.compiere.model.I_C_TaxProvider;
@@ -22,11 +22,12 @@ import org.idempierelbr.base.model.MLBRDocLineICMS;
 import org.idempierelbr.base.model.MLBRDocLineIPI;
 import org.idempierelbr.base.model.MLBRDocLineISSQN;
 import org.idempierelbr.base.model.MLBRDocLineImportTax;
-import org.idempierelbr.base.model.MLBRDocLineOTHER;
 import org.idempierelbr.base.model.MLBRDocLinePIS;
 import org.idempierelbr.base.model.MLBRNFS;
 import org.idempierelbr.base.model.MLBRNFSTax;
 import org.idempierelbr.base.model.MLBRTax;
+import org.idempierelbr.base.model.MLBRTaxLine;
+import org.idempierelbr.base.model.MLBRTaxName;
 import org.idempierelbr.nfs.util.NFSUtils;
 import org.idempierelbr.tax.provider.TaxProviderFactory;
 
@@ -63,6 +64,8 @@ public class NFSTaxProvider implements ITaxProviderNFS {
 
 		// Taxes
 		Map<Integer, MLBRNFSTax> nfTaxList = new HashMap<Integer, MLBRNFSTax>();
+		// Retenções, pelo imposto filho: o tributo retido não ocupa o grupo do tributo próprio
+		Map<Integer, MLBRNFSTax> whNfTaxList = new HashMap<Integer, MLBRNFSTax>();
 		BigDecimal grandTotal = totalLines;
 
 		MLBRNFSTax[] taxes = nfs.getTaxes(true);
@@ -93,7 +96,11 @@ public class NFSTaxProvider implements ITaxProviderNFS {
 					if (!newNFTax.save(nfs.get_TrxName()))
 						return false;
 
-					nfTaxList
+					int LBR_TaxName_ID = cTax.get_ValueAsInt("LBR_TaxName_ID");
+					if (LBR_TaxName_ID > 0 && new MLBRTaxName(nfs.getCtx(), LBR_TaxName_ID, nfs.get_TrxName()).isWithholding())
+						whNfTaxList.put(cTax.getC_Tax_ID(), newNFTax);
+					else
+						nfTaxList
 							.put(new Integer(cTax
 									.get_ValueAsInt("LBR_TaxGroup_ID")),
 									newNFTax);
@@ -254,30 +261,24 @@ public class NFSTaxProvider implements ITaxProviderNFS {
 				}
 			}
 			
-			// OTHERS
-			MLBRDocLineOTHER[] otherTaxes = MLBRDocLineOTHER.getOfDetails(details);
-			if (otherTaxes.length > 0) {
-				MLBRDocLineOTHER othersTax = otherTaxes[0];
-				
-				if (othersTax.getLBR_IR_TaxBaseAmt() != null) {
-					if (nfTaxList.containsKey(MLBRTax.getTaxGroupID(MLBRTax.TAX_GROUP_IR_NAME))) {
-						MLBRNFSTax newOTax = nfTaxList.get(MLBRTax.getTaxGroupID(MLBRTax.TAX_GROUP_IR_NAME));
-						newOTax.setIsTaxIncluded(othersTax.isLBR_IR_IsTaxIncluded());
-						newOTax.setTaxBaseAmt(newOTax.getTaxBaseAmt().add(othersTax.getLBR_IR_TaxBaseAmt()));
-						newOTax.setTaxAmt(newOTax.getTaxAmt().add(othersTax.getLBR_IR_TaxAmt()));
-					}
-					
-					if (!othersTax.isLBR_IR_IsTaxIncluded())
-						grandTotal = grandTotal.add(othersTax.getLBR_IR_TaxAmt());
-				}
+			// Retenções: informadas nos impostos da NFS, sem deduzir do total. O valor da NFS-e
+			// é o bruto (valor dos serviços); o líquido é o total menos as retenções.
+			for (MLBRTaxLine tl : details.getWithholdings()) {
+				MLBRNFSTax whTax = whNfTaxList.get(tl.getChild_Tax_ID(nfs.getC_Tax_ID()));
+				if (whTax == null)
+					continue;
+				whTax.setIsTaxIncluded(false);
+				whTax.setTaxBaseAmt(whTax.getTaxBaseAmt().add(tl.getLBR_TaxBaseAmt()));
+				whTax.setTaxAmt(whTax.getTaxAmt().add(tl.getLBR_TaxAmt()));
 			}
 		}
 
 		// Save changed taxes and delete zero amount ones
-		Iterator<Entry<Integer, MLBRNFSTax>> entries = nfTaxList.entrySet().iterator();
+		List<MLBRNFSTax> changedTaxes = new ArrayList<MLBRNFSTax>(nfTaxList.values());
+		changedTaxes.addAll(whNfTaxList.values());
+		Iterator<MLBRNFSTax> entries = changedTaxes.iterator();
 		while (entries.hasNext()) {
-			Entry<Integer, MLBRNFSTax> thisEntry = (Entry<Integer, MLBRNFSTax>) entries.next();
-			MLBRNFSTax newNFTax = thisEntry.getValue();
+			MLBRNFSTax newNFTax = entries.next();
 
 			if (newNFTax.getTaxAmt().signum() == 0)
 				newNFTax.delete(true, nfs.get_TrxName());
@@ -332,8 +333,9 @@ public class NFSTaxProvider implements ITaxProviderNFS {
 						+ "(SELECT COALESCE(SUM(TaxAmt),0) FROM LBR_NFSTax it WHERE i.LBR_NFS_ID=it.LBR_NFS_ID) "
 						+ "WHERE LBR_NFS_ID=" + nfs.getLBR_NFS_ID();
 		} else {
+			// Valor da NFS-e: bruto, sem deduzir as retenções
 			sql = "UPDATE LBR_NFS i SET GrandTotal=TotalLines+"
-					+ details.getNotIncludedTaxAmt() + " WHERE LBR_NFS_ID="
+					+ details.getNotIncludedTaxAmt().subtract(details.getWithholdingAmt()) + " WHERE LBR_NFS_ID="
 					+ nfs.getLBR_NFS_ID();
 		}
 

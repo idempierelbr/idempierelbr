@@ -73,6 +73,7 @@ import org.idempierelbr.base.model.MLBRDocLineImportTax;
 import org.idempierelbr.base.model.MLBRDocLinePIS;
 import org.idempierelbr.base.model.MLBRNCMMono;
 import org.idempierelbr.base.model.MLBRTax;
+import org.idempierelbr.base.model.MLBRTaxLine;
 import org.idempierelbr.base.util.MLBRAccountUtil;
 
 /**
@@ -113,6 +114,8 @@ public class Doc_Invoice extends Doc
 	protected boolean			m_allLinesItem = true;
 	/** LBR							    */
 	protected DocTax[]        m_LBRTaxes = null;
+	/** Retenções das linhas (valor positivo), lançadas por {@link #createWithholdingFacts} */
+	protected ArrayList<DocTax> m_LBRWithholdings = new ArrayList<DocTax>();
 
 	/**
 	 *  Load Specific Document Details
@@ -449,6 +452,8 @@ public class Doc_Invoice extends Doc
 			if (amt != null && amt.signum() != 0)
 				fact.createLine(null, getAccount(Doc.ACCTTYPE_Charge, as),
 					getC_Currency_ID(), null, amt);
+			// Retenções (ARI: retido pelo cliente, a recuperar)
+			createWithholdingFacts(fact, as, true);
 			// LBR Taxes
 			for (int i = 0; i < m_LBRTaxes.length; i++)	{
 				// IMPOSTO A RECOLHER
@@ -560,6 +565,8 @@ public class Doc_Invoice extends Doc
 			if (amt != null && amt.signum() != 0)
 				fact.createLine(null, getAccount(Doc.ACCTTYPE_Charge, as),
 					getC_Currency_ID(), amt, null);
+			// Retenções (ARC: estorno da retenção a recuperar)
+			createWithholdingFacts(fact, as, false);
 			// LBR Taxes
 			for (int i = 0; i < m_LBRTaxes.length; i++)	{
 				// IMPOSTO A RECUPERAR
@@ -683,6 +690,8 @@ public class Doc_Invoice extends Doc
 			//  Charge          DR
 			fact.createLine(null, getAccount(Doc.ACCTTYPE_Charge, as),
 				getC_Currency_ID(), getAmount(Doc.AMTTYPE_Charge), null);
+			// Retenções (API: retido do fornecedor, a recolher)
+			createWithholdingFacts(fact, as, false);
 			// LBR Taxes
 			for (int i = 0; i < m_LBRTaxes.length; i++)	{
 				boolean recuperavel = !m_LBRTaxes[i].isSalesTax();
@@ -870,6 +879,8 @@ public class Doc_Invoice extends Doc
 			//  Charge                  CR
 			fact.createLine (null, getAccount(Doc.ACCTTYPE_Charge, as),
 				getC_Currency_ID(), null, getAmount(Doc.AMTTYPE_Charge));
+			// Retenções (APC: estorno da retenção a recolher)
+			createWithholdingFacts(fact, as, true);
 			// LBR Taxes
 			for (int i = 0; i < m_LBRTaxes.length; i++)	{
 				boolean recuperavel = !m_LBRTaxes[i].isSalesTax();
@@ -2474,6 +2485,16 @@ public class Doc_Invoice extends Doc
 			}
 		}
 		
+		// Retenções: não compõem o custo nem a receita, só a conta do imposto retido
+		if (details != null) {
+			for (MLBRTaxLine tl : details.getWithholdings()) {
+				MTax tax = new MTax(getCtx(), tl.getChild_Tax_ID(line.getC_Tax_ID()), getTrxName());
+				DocTax withholding = new DocTax(tax.getC_Tax_ID(), tax.getName(), tax.getRate(),
+						tl.getLBR_TaxBaseAmt().negate(), tl.getLBR_TaxAmt().negate(), tax.isSalesTax());
+				m_LBRWithholdings.add(getUpdatedDocTax(withholding, line, details));
+			}
+		}
+		
 		if (m_LBRTaxes != null)
 			list.addAll(Arrays.asList(m_LBRTaxes));	
 		
@@ -2484,6 +2505,37 @@ public class Doc_Invoice extends Doc
 		return lineNetAmt;
 	}
 	
+	/**
+	 * 	Lança as retenções na conta do imposto (C_Tax) da retenção. O total do documento,
+	 * 	que vai para a conta a receber ou a pagar, já vem líquido delas.
+	 * 	<p>
+	 * 	Na venda, o valor retido pelo cliente é um direito: conta de imposto a recuperar
+	 * 	(T_Credit). Na compra, o valor retido do fornecedor é uma obrigação: conta de imposto
+	 * 	a recolher (T_Due). Nas notas de crédito o lançamento inverte.
+	 * 	@param debit true para lançar a débito (ARI, APC), false a crédito (ARC, API)
+	 */
+	private void createWithholdingFacts(Fact fact, MAcctSchema as, boolean debit) {
+		for (DocTax withholding : m_LBRWithholdings) {
+			BigDecimal amt = withholding.getAmount();
+			if (amt == null || amt.signum() == 0)
+				continue;
+
+			int acctType = isSOTrx() ? DocTax.ACCTTYPE_TaxCredit : DocTax.ACCTTYPE_TaxDue;
+			FactLine tl = fact.createLine(null, withholding.getAccount(acctType, as),
+					getC_Currency_ID(), debit ? amt : null, debit ? null : amt);
+			if (tl != null) {
+				tl.setC_Tax_ID(withholding.getC_Tax_ID());
+				tl.setM_Product_ID(withholding.getM_Product_ID());
+				tl.setC_Project_ID(withholding.getC_Project_ID());
+				tl.setC_Activity_ID(withholding.getC_Activity_ID());
+				tl.setC_Campaign_ID(withholding.getC_Campaign_ID());
+				tl.setUser1_ID(withholding.getUser1_ID());
+				tl.setUser2_ID(withholding.getUser2_ID());
+				tl.setA_Asset_ID(withholding.getA_Asset_ID());
+			}
+		}
+	}
+
 	private DocTax getUpdatedDocTax(DocTax docTax, MInvoiceLine line, MLBRDocLineDetailsTax details) {
 		if (line.getM_Product_ID() > 0)
 			docTax.setM_Product_ID(line.getM_Product_ID());

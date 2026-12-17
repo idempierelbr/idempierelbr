@@ -16,7 +16,7 @@ public class ValoresRetTrib {
 
 	private String vRetPIS;
 	private String vRetCOFINS;
-	private String vRetCSSL;
+	private String vRetCSLL;
 	private String vBCIRRF;
 	private String vIRRF;
 	private String vBCRetPrev;
@@ -40,14 +40,14 @@ public class ValoresRetTrib {
 	
 		this.vRetCOFINS = vRetCOFINS;
 	}
-	public String getvRetCSSL() {
-		return vRetCSSL;
+	public String getvRetCSLL() {
+		return vRetCSLL;
 	}
-	public void setvRetCSSL(String vRetCSSL) {
-		if (vRetCSSL != null)
-			vRetCSSL = vRetCSSL.trim();
+	public void setvRetCSLL(String vRetCSLL) {
+		if (vRetCSLL != null)
+			vRetCSLL = vRetCSLL.trim();
 	
-		this.vRetCSSL = vRetCSSL;
+		this.vRetCSLL = vRetCSLL;
 	}
 	public String getvBCIRRF() {
 		return vBCIRRF;

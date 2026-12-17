@@ -13,6 +13,7 @@
 package org.idempierelbr.nfe.process;
 
 import java.io.ByteArrayInputStream;
+import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.util.List;
 import java.util.logging.Level;
@@ -27,6 +28,7 @@ import org.compiere.process.DocAction;
 import org.compiere.process.ProcessInfoParameter;
 import org.compiere.process.SvrProcess;
 import org.compiere.util.Env;
+import org.idempierelbr.base.model.MLBRDocLineDetailsTax;
 import org.idempierelbr.base.model.MLBRNFeXML;
 import org.idempierelbr.base.model.MLBRNotaFiscalEventRec;
 import org.idempierelbr.nfe.imports.NFeImportDocument;
@@ -240,7 +242,15 @@ public class GenerateInvoiceFromDFe extends SvrProcess {
 
 		invoice.saveEx();
 
-		if (invoice.getGrandTotal().compareTo(nfe.vNF) != 0)
+		// retenção do imposto do encargo (Definição de Impostos) deduz do total: o
+		// valor a pagar fica menor que o da nota, e isso não é divergência
+		BigDecimal withholdingAmt = getWithholdingAmt(invoice);
+
+		if (withholdingAmt.signum() != 0)
+			addLog("Retenção de " + withholdingAmt.negate() + " deduzida do total da fatura ("
+					+ invoice.getGrandTotal() + "). Valor da nota: " + nfe.vNF + ".");
+
+		if (invoice.getGrandTotal().subtract(withholdingAmt).compareTo(nfe.vNF) != 0)
 			addLog("Atenção: total da fatura (" + invoice.getGrandTotal() + ") diferente do valor da nota ("
 					+ nfe.vNF + "). Confira o imposto do encargo informado.");
 
@@ -338,6 +348,20 @@ public class GenerateInvoiceFromDFe extends SvrProcess {
 		invoice.saveEx();
 
 		addLog(count + " parcela(s) geradas a partir das duplicatas da NF-e.");
+	}
+
+	/** Soma das retenções calculadas pelo LBR nas linhas da fatura, negativa */
+	private BigDecimal getWithholdingAmt(MInvoice invoice) {
+		BigDecimal amt = Env.ZERO;
+
+		for (MInvoiceLine line : invoice.getLines(true)) {
+			MLBRDocLineDetailsTax details = MLBRDocLineDetailsTax.getOfPO(line);
+
+			if (details != null)
+				amt = amt.add(details.getWithholdingAmt());
+		}
+
+		return amt;
 	}
 
 	/** Guarda na origem qual fatura saiu dela, para não faturar duas vezes. */

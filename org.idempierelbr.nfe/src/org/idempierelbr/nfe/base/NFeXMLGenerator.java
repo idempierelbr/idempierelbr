@@ -43,6 +43,7 @@ import org.idempierelbr.base.model.MLBRNotaFiscalPay;
 import org.idempierelbr.base.model.MLBRNotaFiscalPaySched;
 import org.idempierelbr.base.model.MLBRNotaFiscalTax;
 import org.idempierelbr.base.model.MLBRNotaFiscalTransp;
+import org.idempierelbr.base.model.MLBRTaxName;
 import org.idempierelbr.base.model.NFeDebitCreditType;
 import org.idempierelbr.base.model.X_LBR_CEST;
 import org.idempierelbr.base.model.X_LBR_NotaFiscalNote;
@@ -113,6 +114,7 @@ import org.idempierelbr.nfe.beans.TransporteVol;
 import org.idempierelbr.nfe.beans.TributosInciBean;
 import org.idempierelbr.nfe.beans.Valores;
 import org.idempierelbr.nfe.beans.ValoresICMS;
+import org.idempierelbr.nfe.beans.ValoresRetTrib;
 import org.idempierelbr.nfe.util.AssinaturaDigital;
 import org.idempierelbr.nfe.util.BPartnerUtilNfe;
 import org.idempierelbr.nfe.util.NFeLineUtil;
@@ -1306,8 +1308,35 @@ public class NFeXMLGenerator {
 		
 		MLBRNotaFiscalTax[] nfTaxes = nf.getTaxes(true);
 		
+		// Retenções (grupo retTrib): não entram nos totais dos tributos próprios
+		BigDecimal vRetPIS = Env.ZERO, vRetCOFINS = Env.ZERO, vRetCSLL = Env.ZERO;
+		BigDecimal vBCIRRF = Env.ZERO, vIRRF = Env.ZERO, vBCRetPrev = Env.ZERO, vRetPrev = Env.ZERO;
+		
 		for (MLBRNotaFiscalTax nfTax : nfTaxes){
 			MTax tax = new MTax(ctx, nfTax.getC_Tax_ID(), trxName);
+			
+			MLBRTaxName taxName = tax.get_ValueAsInt("LBR_TaxName_ID") > 0
+					? new MLBRTaxName(ctx, tax.get_ValueAsInt("LBR_TaxName_ID"), trxName) : null;
+			if (taxName != null && taxName.isWithholding()) {
+				String type = taxName.getWithholdingType();
+				BigDecimal base = nfTax.getTaxBaseAmt().abs();
+				BigDecimal amt = nfTax.getTaxAmt().abs();
+				if (MLBRTaxName.WITHHOLDING_PIS.equals(type))
+					vRetPIS = vRetPIS.add(amt);
+				else if (MLBRTaxName.WITHHOLDING_COFINS.equals(type))
+					vRetCOFINS = vRetCOFINS.add(amt);
+				else if (MLBRTaxName.WITHHOLDING_CSLL.equals(type))
+					vRetCSLL = vRetCSLL.add(amt);
+				else if (MLBRTaxName.WITHHOLDING_IR.equals(type)) {
+					vBCIRRF = vBCIRRF.add(base);
+					vIRRF = vIRRF.add(amt);
+				}
+				else if (MLBRTaxName.WITHHOLDING_INSS.equals(type)) {
+					vBCRetPrev = vBCRetPrev.add(base);
+					vRetPrev = vRetPrev.add(amt);
+				}
+				continue;
+			}
 			
 			if (tax.get_ValueAsInt("LBR_TaxGroup_ID") <= 0)
 				continue;
@@ -1342,6 +1371,27 @@ public class NFeXMLGenerator {
 		}
 
 		valores.setICMSTot(valoresicms);
+		
+		// Retenção de tributos federais. Informativo: o vNF continua sendo o valor bruto
+		if (vRetPIS.signum() != 0 || vRetCOFINS.signum() != 0 || vRetCSLL.signum() != 0
+				|| vIRRF.signum() != 0 || vRetPrev.signum() != 0) {
+			ValoresRetTrib retTrib = new ValoresRetTrib();
+			if (vRetPIS.signum() != 0)
+				retTrib.setvRetPIS(TextUtil.bigdecimalToString(vRetPIS));
+			if (vRetCOFINS.signum() != 0)
+				retTrib.setvRetCOFINS(TextUtil.bigdecimalToString(vRetCOFINS));
+			if (vRetCSLL.signum() != 0)
+				retTrib.setvRetCSLL(TextUtil.bigdecimalToString(vRetCSLL));
+			if (vIRRF.signum() != 0) {
+				retTrib.setvBCIRRF(TextUtil.bigdecimalToString(vBCIRRF));
+				retTrib.setvIRRF(TextUtil.bigdecimalToString(vIRRF));
+			}
+			if (vRetPrev.signum() != 0) {
+				retTrib.setvBCRetPrev(TextUtil.bigdecimalToString(vBCRetPrev));
+				retTrib.setvRetPrev(TextUtil.bigdecimalToString(vRetPrev));
+			}
+			valores.setRetTrib(retTrib);
+		}
 		
 		// IS
 		ISTot isTot = null;
