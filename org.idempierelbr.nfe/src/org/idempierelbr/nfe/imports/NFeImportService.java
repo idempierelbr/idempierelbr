@@ -344,6 +344,15 @@ public class NFeImportService {
 		}
 	}
 
+	/** Total da nota (vNFTot ou vNF) e o vNF, sem o IBS/CBS/IS que compõe o total a partir de 2027 */
+	private static void setDocumentTotal(MLBRNotaFiscal nf, NFeImportDocument nfe) {
+		if (nfe.getTotal() != null)
+			nf.setGrandTotal(nfe.getTotal());
+
+		if (nfe.vNF != null)
+			nf.setLBR_vNF(nfe.vNF);
+	}
+
 	/** Gancho com a nota já conciliada e ainda em rascunho, na transação do chamador */
 	protected void afterImport(MLBRNotaFiscal nf, NFeImportDocument nfe, NFeImportOptions options) {
 	}
@@ -351,20 +360,21 @@ public class NFeImportService {
 	/**
 	 * O provedor de impostos recalcula o total da nota a partir das linhas. Numa
 	 * nota que nós recebemos, porém, quem manda é o documento do emitente: é o
-	 * vNF dele que será cobrado, e é ele que precisa constar aqui.
+	 * total dele que será cobrado, e é ele que precisa constar aqui. A partir de
+	 * 2027 o total é o vNFTot, com o IBS/CBS/IS por fora, e o vNF fica à parte.
 	 *
 	 * <p>Divergência entre o calculado e o declarado fica no log — costuma
 	 * apontar imposto que o cadastro não reproduz igual ao do fornecedor.
 	 */
 	private void restoreDocumentTotals(MLBRNotaFiscal nf, NFeImportDocument nfe) {
-		if (nfe.vNF == null)
+		if (nfe.getTotal() == null)
 			return;
 
-		if (nf.getGrandTotal() != null && nf.getGrandTotal().compareTo(nfe.vNF) != 0)
-			log.warning("Total calculado (" + nf.getGrandTotal() + ") difere do vNF do XML ("
-					+ nfe.vNF + ") na NF-e " + nfe.chNFe);
+		if (nf.getGrandTotal() != null && nf.getGrandTotal().compareTo(nfe.getTotal()) != 0)
+			log.warning("Total calculado (" + nf.getGrandTotal() + ") difere do total do XML ("
+					+ nfe.getTotal() + ") na NF-e " + nfe.chNFe);
 
-		nf.setGrandTotal(nfe.vNF);
+		setDocumentTotal(nf, nfe);
 
 		if (nfe.vProd != null)
 			nf.setTotalLines(nfe.vProd);
@@ -454,8 +464,7 @@ public class NFeImportService {
 		if (nfe.vProd != null)
 			nf.setTotalLines(nfe.vProd);
 
-		if (nfe.vNF != null)
-			nf.setGrandTotal(nfe.vNF);
+		setDocumentTotal(nf, nfe);
 
 		nf.saveEx();
 

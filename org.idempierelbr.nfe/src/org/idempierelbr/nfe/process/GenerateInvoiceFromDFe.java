@@ -45,7 +45,8 @@ import org.w3c.dom.Document;
  * <p>Para quem recebe NF-e de terceiro e não movimenta estoque, o que importa
  * do documento é o compromisso financeiro. Uma linha só, com o encargo que o
  * usuário escolhe e o valor total da nota: o total da fatura passa a ser o
- * {@code vNF} por construção, que é o que será pago.
+ * total da nota por construção, que é o que será pago. A partir de 2027 é o
+ * {@code vNFTot}, com o IBS/CBS/IS por fora ({@link NFeImportDocument#getTotal()}).
  *
  * <p>Quando o emitente informou o grupo {@code cobr}, as duplicatas viram o
  * cronograma da fatura — número, vencimento e valor como ele mandou. O
@@ -175,7 +176,7 @@ public class GenerateInvoiceFromDFe extends SvrProcess {
 
 		NFeImportDocument nfe = NFeXMLParser.parse(doc);
 
-		if (nfe.vNF == null || nfe.vNF.signum() <= 0)
+		if (nfe.getTotal() == null || nfe.getTotal().signum() <= 0)
 			throw new AdempiereException("Nota sem valor total (vNF) — nada a faturar.");
 
 		new NFeImportService(getCtx(), get_TrxName()).resolveParties(nfe);
@@ -190,7 +191,7 @@ public class GenerateInvoiceFromDFe extends SvrProcess {
 	}
 
 	/**
-	 * Fatura de uma linha só: o total é o {@code vNF} do emitente, sem depender
+	 * Fatura de uma linha só: o total é o da nota do emitente, sem depender
 	 * de rateio entre itens, frete, seguro e imposto — que é o que faria o
 	 * total divergir do que vai ser pago.
 	 */
@@ -235,7 +236,7 @@ public class GenerateInvoiceFromDFe extends SvrProcess {
 
 		createLine(invoice, nfe);
 
-		// GrandTotal fica com o vNF antes de qualquer parcela ser criada: é
+		// GrandTotal fica com o total da nota antes de qualquer parcela ser criada: é
 		// contra ele que o iDempiere valida o cronograma
 		if (!invoice.calculateTaxTotal())
 			throw new AdempiereException("Não foi possível calcular os totais da fatura.");
@@ -248,11 +249,11 @@ public class GenerateInvoiceFromDFe extends SvrProcess {
 
 		if (withholdingAmt.signum() != 0)
 			addLog("Retenção de " + withholdingAmt.negate() + " deduzida do total da fatura ("
-					+ invoice.getGrandTotal() + "). Valor da nota: " + nfe.vNF + ".");
+					+ invoice.getGrandTotal() + "). Valor da nota: " + nfe.getTotal() + ".");
 
-		if (invoice.getGrandTotal().subtract(withholdingAmt).compareTo(nfe.vNF) != 0)
+		if (invoice.getGrandTotal().subtract(withholdingAmt).compareTo(nfe.getTotal()) != 0)
 			addLog("Atenção: total da fatura (" + invoice.getGrandTotal() + ") diferente do valor da nota ("
-					+ nfe.vNF + "). Confira o imposto do encargo informado.");
+					+ nfe.getTotal() + "). Confira o imposto do encargo informado.");
 
 		createPaySchedule(invoice, nfe);
 
@@ -273,7 +274,7 @@ public class GenerateInvoiceFromDFe extends SvrProcess {
 		line.setAD_Org_ID(invoice.getAD_Org_ID());
 		line.setC_Charge_ID(p_C_Charge_ID);
 		line.setQty(Env.ONE);
-		line.setPrice(nfe.vNF);
+		line.setPrice(nfe.getTotal());
 		line.setDescription(p_Description != null && !p_Description.trim().isEmpty()
 				? p_Description : description(nfe));
 

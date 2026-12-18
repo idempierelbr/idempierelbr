@@ -224,7 +224,10 @@ schemas do pacote de liberação **PL_010h v1.03** do Portal da NF-e:
   IS compõem o total do pedido, da fatura, da RMA e da Nota Fiscal: somados ao
   preço quando a lista de preços não inclui imposto, ou extraídos dele quando
   inclui. A NF-e informa o `vNF` sem eles, o `vNFTot` com eles e o `vItem` de cada
-  item. Onde o Fisco estadual exige o IBS e a CBS na base do ICMS, ligue a
+  item. O DANFE (retrato e NFC-e) imprime o preço comercial, com os tributos, e o
+  `vNFTot` como valor total da nota (regra transitória da NT 2026.010 v1.10); a
+  recepção de DF-e e a fatura gerada do DF-e tomam o `vNFTot` como total da nota de
+  terceiro. Onde o Fisco estadual exige o IBS e a CBS na base do ICMS, ligue a
   SysConfig `LBR_ICMS_BASE_INCLUDES_IBSCBS` na organização
   (ver [docs/sysconfig.md](docs/sysconfig.md)).
 - **NF-e de Débito e de Crédito** (`finNFe` 5 e 6) — os 13 tipos da NT, com as

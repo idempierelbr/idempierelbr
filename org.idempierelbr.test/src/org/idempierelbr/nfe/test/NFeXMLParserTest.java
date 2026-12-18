@@ -76,6 +76,27 @@ class NFeXMLParserTest {
 	}
 
 	@Test
+	void total_isTheVNFWithoutTheVNFTot() {
+		assertThat(nfe.vNFTot).as("nota de 2026: sem o vNFTot").isNull();
+		assertThat(nfe.getTotal()).as("o total é o vNF").isEqualByComparingTo(nfe.vNF);
+	}
+
+	@Test
+	void total_isTheVNFTotWhenInformed() throws Exception {
+		// A partir de 2027 o vNFTot (W60) tem o IBS/CBS/IS por fora e fica depois do ICMSTot
+		Document doc = SefazSoapUtils.newHardenedDocumentBuilder()
+			.parse(new ByteArrayInputStream(procNFe()
+				.replace("</ICMSTot></total>", "</ICMSTot><vNFTot>1363.45</vNFTot></total>")
+				.getBytes(StandardCharsets.UTF_8)));
+
+		NFeImportDocument nfe2027 = NFeXMLParser.parse(doc);
+
+		assertThat(nfe2027.vNF).as("vNF sem o IBS/CBS/IS").isEqualByComparingTo(new BigDecimal("1234.56"));
+		assertThat(nfe2027.vNFTot).isEqualByComparingTo(new BigDecimal("1363.45"));
+		assertThat(nfe2027.getTotal()).as("o total cobrado é o vNFTot").isEqualByComparingTo(new BigDecimal("1363.45"));
+	}
+
+	@Test
 	void parse_readsAdditionalInfo() {
 		assertThat(nfe.infCpl).isEqualTo("PEDIDO 4567");
 		assertThat(nfe.infAdFisco).isEqualTo("DOCUMENTO EMITIDO POR ME");
