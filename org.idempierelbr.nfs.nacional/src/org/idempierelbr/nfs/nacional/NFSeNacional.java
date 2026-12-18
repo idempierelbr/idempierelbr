@@ -20,7 +20,6 @@ import org.idempierelbr.nfs.factory.INFSe;
 import org.idempierelbr.nfs.nacional.report.DanfeNacionalUtil;
 import org.idempierelbr.nfs.nacional.util.AdnHttpClient;
 import org.idempierelbr.nfs.nacional.util.AttachmentUtil;
-import org.idempierelbr.nfs.nacional.util.XmlSigner;
 import org.idempierelbr.nfs.nacional.xml.CancelamentoData;
 import org.idempierelbr.nfs.nacional.xml.DPSData;
 import org.idempierelbr.nfs.nacional.xml.DPSXmlBuilder;
@@ -163,7 +162,8 @@ public class NFSeNacional implements INFSe {
 		d.xMotivo = motivo;
 
 		MOrgInfo orgInfo = MOrgInfo.get(m_nfs.getCtx(), m_nfs.getAD_Org_ID(), m_nfs.get_TrxName());
-		String signed = XmlSigner.sign(EventoXmlWriter.toXml(d), EventoXmlWriter.TAG_ASSINADA, orgInfo);
+		String signed = AssinaturaDigital.Assinar(new StringBuilder(EventoXmlWriter.toXml(d)), orgInfo,
+				AssinaturaDigital.PEDIDO_EVENTO_NFSE).toString();
 
 		AdnHttpClient client = new AdnHttpClient(m_nfs.getCtx(), m_nfs.getAD_Org_ID());
 		AdnHttpClient.Response resp = client.postEvento(ws.getURL(), chave, signed);
