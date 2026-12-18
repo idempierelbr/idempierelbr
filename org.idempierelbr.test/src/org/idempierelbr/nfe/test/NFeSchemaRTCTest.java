@@ -3,6 +3,7 @@ package org.idempierelbr.nfe.test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.StringReader;
+import java.math.BigDecimal;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.net.URL;
@@ -32,7 +33,9 @@ import org.idempierelbr.nfe.beans.RedGrupoBean;
 import org.idempierelbr.nfe.beans.TribRegularGrupoBean;
 import org.idempierelbr.nfe.beans.TribSNGrupoBean;
 import org.idempierelbr.nfe.beans.TribSNTot;
+import org.idempierelbr.nfe.beans.TributosInciBean;
 import org.idempierelbr.nfe.beans.Valores;
+import org.idempierelbr.nfe.util.NFeIBSCBSTotUtil;
 import org.idempierelbr.nfe.util.ValidaXML;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -299,6 +302,56 @@ class NFeSchemaRTCTest {
 
 		assertThat(xml).contains("<vBCIBSCBS>0.00</vBCIBSCBS><gTribSN>");
 		assertThat(errors(xml)).isEmpty();
+	}
+
+	@Test
+	void documentWithOnlyImmuneItems_getsTheTotalWithZeroBase() throws Exception {
+		// W34-20 (rejeição 1119): itens só com CST 410, sem gIBSCBS, ainda exigem o IBSCBSTot,
+		// e sem base nos itens o vBCIBSCBS é zero (W35-10)
+		Valores valores = new Valores();
+
+		NFeIBSCBSTotUtil.ensureIBSCBSTot(valores, List.of(item("410", "410999"), item("410", "410999")), null);
+
+		assertThat(valores.getIBSCBSTot()).as("IBSCBSTot").isNotNull();
+		String xml = toXml("IBSCBSTot", valores.getIBSCBSTot());
+		assertThat(xml).contains("<vBCIBSCBS>0.00</vBCIBSCBS>").doesNotContain("<gIBS>").doesNotContain("<gCBS>");
+		assertThat(errors(xml)).isEmpty();
+	}
+
+	@Test
+	void documentWithoutIBSCBSInAnyItem_getsNoTotal() {
+		// W34-10 (rejeição 1118): sem o IBSCBS em nenhum item, o total não pode ir
+		Valores valores = new Valores();
+		List<DetalhesProdServBean> items = new ArrayList<>();
+		items.add(new DetalhesProdServBean(null, new TributosInciBean(), 1));
+		items.add(new DetalhesProdServBean(null, null, 2));
+		items.add(null);
+
+		NFeIBSCBSTotUtil.ensureIBSCBSTot(valores, items, null);
+
+		assertThat(valores.getIBSCBSTot()).isNull();
+	}
+
+	@Test
+	void totalAlreadyBuilt_isKept() {
+		IBSCBSTot tot = new IBSCBSTot();
+		tot.setvBCIBSCBS("28.00");
+		Valores valores = new Valores();
+		valores.setIBSCBSTot(tot);
+
+		NFeIBSCBSTotUtil.ensureIBSCBSTot(valores, List.of(item("000", "000001")), new BigDecimal("28.00"));
+
+		assertThat(valores.getIBSCBSTot()).isSameAs(tot);
+		assertThat(tot.getvBCIBSCBS()).isEqualTo("28.00");
+	}
+
+	private static DetalhesProdServBean item(String cst, String cClassTrib) {
+		IBSCBSBean ibscbs = new IBSCBSBean();
+		ibscbs.setCST(cst);
+		ibscbs.setcClassTrib(cClassTrib);
+		TributosInciBean imposto = new TributosInciBean();
+		imposto.setIBSCBS(ibscbs);
+		return new DetalhesProdServBean(null, imposto, 1);
 	}
 
 	@Test
