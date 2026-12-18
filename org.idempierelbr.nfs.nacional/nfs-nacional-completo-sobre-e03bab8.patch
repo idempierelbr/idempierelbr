@@ -1,0 +1,475 @@
+diff --git a/docs/sysconfig.md b/docs/sysconfig.md
+index de65ad7..1449ee3 100644
+--- a/docs/sysconfig.md
++++ b/docs/sysconfig.md
+@@ -107,6 +107,24 @@ Grupo ZD (`infRespTec`) da NF-e e da NFC-e, definido na NT 2018.005: identifica
+ 
+ **`LBR_READONLYDELIVERYDATE_WHEN_GEN_NF_FROM_XML`** — Com `Y`, o campo **Data de Entrada** fica somente leitura na tela de geração da Nota Fiscal a partir do XML, fixado na data corrente.
+ 
++## NFS-e Padrão Nacional
++
++Usadas pelo módulo `org.idempierelbr.nfs.nacional` ao montar o `regTrib` do DPS. Os três registros ficam na empresa **System** e valem para todas as Organizações, a menos que uma Organização tenha o seu próprio registro.
++
++| SysConfig | Valores | Padrão | Nível | Para que serve |
++|---|---|---|---|---|
++| `LBR_NFSE_NAC_OPSIMPNAC` | `1`, `2` ou `3` | *(vazio)* | Organização | Situação do prestador perante o Simples Nacional (`opSimpNac`) |
++| `LBR_NFSE_NAC_REGAPTRIBSN` | `1`, `2` ou `3` | `1` *(no seed)* | Organização | Regime de apuração dos tributos pelo Simples Nacional (`regApTribSN`) |
++| `LBR_NFSE_NAC_REGESPTRIB` | `0` a `6` ou `9` | `0` *(no seed)* | Organização | Regime especial de tributação (`regEspTrib`) |
++
++**`LBR_NFSE_NAC_OPSIMPNAC`** — `1` = Não optante, `2` = MEI, `3` = ME/EPP. Vazio (padrão), o LBR deduz o valor do `LBR_ICMS_REGIME` da Organização: `SN` → `3`, qualquer outro → `1`. Preencha para sobrepor essa dedução, principalmente para um MEI, que o `LBR_ICMS_REGIME` não distingue. Valor fora de `1`, `2` e `3` impede a geração do DPS.
++
++**`LBR_NFSE_NAC_REGAPTRIBSN`** — Só é lida quando a situação do prestador é `3` (ME/EPP); nos demais casos o grupo não vai no DPS. `1` = tributos federais e municipal apurados pelo Simples Nacional; `2` = federais pelo Simples e ISSQN fora dele, conforme a legislação municipal; `3` = federais e municipal fora do Simples, conforme as legislações de cada tributo. Valor fora de `1`, `2` e `3` impede a geração do DPS.
++
++**`LBR_NFSE_NAC_REGESPTRIB`** — `0` = Nenhum, `1` = Ato Cooperado (Cooperativa), `2` = Estimativa, `3` = Microempresa Municipal, `4` = Notário ou Registrador, `5` = Profissional Autônomo, `6` = Sociedade de Profissionais, `9` = Outros. Valor fora dessa lista impede a geração do DPS.
++
++> O motivo do cancelamento da NFS-e não é uma SysConfig: vem da coluna `LBR_NFSeCancelMotivo` da Nota Fiscal de Serviço (`1` Erro na emissão, `2` Serviço não prestado, `9` Outros). Sem a coluna, ou com ela vazia, vale `9`.
++
+ ## Boleto e CNAB
+ 
+ | SysConfig | Valores | Padrão | Nível | Para que serve |
+diff --git a/org.idempierelbr.nfe/src/org/idempierelbr/nfe/util/AssinaturaDigital.java b/org.idempierelbr.nfe/src/org/idempierelbr/nfe/util/AssinaturaDigital.java
+index e3b8665..f01b03b 100644
+--- a/org.idempierelbr.nfe/src/org/idempierelbr/nfe/util/AssinaturaDigital.java
++++ b/org.idempierelbr.nfe/src/org/idempierelbr/nfe/util/AssinaturaDigital.java
+@@ -89,8 +89,15 @@ public class AssinaturaDigital {
+ 	/** DPS - NFS-e Nacional */
+ 	public static final String DPS = "11";
+ 
+-	/** Evento da NFS-e Nacional */
+-	public static final String EVENTO_NFSE = "12";
++	/**
++	 * Pedido de registro de evento da NFS-e Nacional (cancelamento etc.).
++	 * <p>
++	 * Assina a tag {@code infPedReg}, que e' o que o contribuinte envia: o
++	 * {@code infEvento} e' montado pela Sefin Nacional e devolvido na resposta.
++	 * A {@code Signature} fica como ultimo filho de {@code pedRegEvento}, logo
++	 * depois do {@code infPedReg}, como pede o TCPedRegEvt.
++	 */
++	public static final String PEDIDO_EVENTO_NFSE = "12";
+ 
+ 	/** Algoritmos */
+ 	private static final String C14N_TRANSFORM_METHOD = "http://www.w3.org/TR/2001/REC-xml-c14n-20010315";
+@@ -246,7 +253,7 @@ public class AssinaturaDigital {
+ 			tag = "infCanc";
+ 		else if (docType.equals(INUTILIZACAO_NFE))
+ 			tag = "infInut";
+-		else if (docType.equals(CARTADECORRECAO_CCE) || docType.equals(EVENTO_MDFE) || docType.equals(EVENTO_NFSE))
++		else if (docType.equals(CARTADECORRECAO_CCE) || docType.equals(EVENTO_MDFE))
+ 			tag = "infEvento";
+ 		else if (docType.equals(LOTE_RPS))
+ 			tag = "LoteRps";
+@@ -260,6 +267,8 @@ public class AssinaturaDigital {
+ 			tag = "Cabecalho";
+ 		else if (docType.equals(DPS))
+ 		    tag = "infDPS";
++		else if (docType.equals(PEDIDO_EVENTO_NFSE))
++			tag = "infPedReg";
+ 		
+ 		
+ 		//
+diff --git a/org.idempierelbr.nfs.nacional/src/org/idempierelbr/nfs/nacional/NFSeNacional.java b/org.idempierelbr.nfs.nacional/src/org/idempierelbr/nfs/nacional/NFSeNacional.java
+index 38ae42e..be9bdf2 100644
+--- a/org.idempierelbr.nfs.nacional/src/org/idempierelbr/nfs/nacional/NFSeNacional.java
++++ b/org.idempierelbr.nfs.nacional/src/org/idempierelbr/nfs/nacional/NFSeNacional.java
+@@ -7,7 +7,7 @@ import java.time.format.DateTimeFormatter;
+ 
+ import org.compiere.model.MBPartner;
+ import org.compiere.model.MOrgInfo;
+-import org.compiere.model.MSysConfig;
++import org.compiere.model.Query;
+ import org.compiere.util.CLogger;
+ import org.idempierelbr.base.model.MLBRNFS;
+ import org.idempierelbr.base.model.MLBRNFSConfig;
+@@ -19,7 +19,6 @@ import org.idempierelbr.nfs.factory.INFSe;
+ import org.idempierelbr.nfs.nacional.report.DanfeNacionalUtil;
+ import org.idempierelbr.nfs.nacional.util.AdnHttpClient;
+ import org.idempierelbr.nfs.nacional.util.AttachmentUtil;
+-import org.idempierelbr.nfs.nacional.util.XmlSigner;
+ import org.idempierelbr.nfs.nacional.xml.CancelamentoData;
+ import org.idempierelbr.nfs.nacional.xml.DPSData;
+ import org.idempierelbr.nfs.nacional.xml.DPSXmlBuilder;
+@@ -45,19 +44,30 @@ import org.idempierelbr.nfs.nacional.xml.EventoXmlWriter;
+  *   - generateXML: PRONTO (DPS validado contra o XSD v1.01 e assinado).
+  *   - sendNFSe / cancelNFSe / queryNFSeByRPS: conforme o contrato da API
+  *     Sefin Nacional; nunca testados contra a homologacao real.
+- *   - substituteNFSe: PRONTO (DPS com grupo subst); falta so' um status
+- *     proprio de "substituida" no LBR_NFS para acionar a marca d'agua.
++ *   - substituteNFSe: PRONTO (DPS com grupo subst); depois do envio marca a
++ *     NFS-e antiga, se existir no sistema, com o status "Substituida" (valor
++ *     "3" da lista LBR_NFSeStatus, que precisa existir no dicionario).
+  *   - Lote (sendRPSLot/queryRPSLot) nao se aplica ao padrao nacional.
+  *
+  * Colunas opcionais do LBR_NFS (lidas so' se existirem na tabela):
+  *   - LBR_NFSeCancelMotivo: codigo do motivo do cancelamento (1 Erro na
+- *     emissao, 2 Servico nao prestado, 9 Outros). Sem ela, usa o MSysConfig
+- *     LBR_NFSE_NAC_CANCEL_MOTIVO (padrao 9).
++ *     emissao, 2 Servico nao prestado, 9 Outros). Sem a coluna, ou com ela
++ *     vazia, vale 9 (Outros), com o texto livre em xMotivo.
+  */
+ public class NFSeNacional implements INFSe {
+ 
+ 	private static final CLogger log = CLogger.getCLogger(NFSeNacional.class);
+ 
++	/**
++	 * Valor "Substituida" da lista LBR_NFSeStatus (AD_Reference 800030).
++	 *
++	 * Literal de proposito: a constante gerada (X_LBR_NFS.LBR_NFSESTATUS_Substituida)
++	 * so' existe depois que o valor "3" for criado no dicionario e o modelo
++	 * regenerado. Quando isso acontecer, trocar este valor por ela.
++	 * Atencao: a mesma lista 800030 e' usada por LBR_NFS.LBR_RPSStatus.
++	 */
++	public static final String STATUS_SUBSTITUIDA = "3";
++
+ 	private static final String VER_APLIC = "idempierelbr-1.0";
+ 
+ 	@Override
+@@ -151,7 +161,8 @@ public class NFSeNacional implements INFSe {
+ 		d.xMotivo = motivo;
+ 
+ 		MOrgInfo orgInfo = MOrgInfo.get(m_nfs.getCtx(), m_nfs.getAD_Org_ID(), m_nfs.get_TrxName());
+-		String signed = XmlSigner.sign(EventoXmlWriter.toXml(d), EventoXmlWriter.TAG_ASSINADA, orgInfo);
++		String signed = AssinaturaDigital.Assinar(new StringBuilder(EventoXmlWriter.toXml(d)), orgInfo,
++				AssinaturaDigital.PEDIDO_EVENTO_NFSE).toString();
+ 
+ 		AdnHttpClient client = new AdnHttpClient(m_nfs.getCtx(), m_nfs.getAD_Org_ID());
+ 		AdnHttpClient.Response resp = client.postEvento(ws.getURL(), chave, signed);
+@@ -201,14 +212,57 @@ public class NFSeNacional implements INFSe {
+ 		// fluxo de envio e' o mesmo do sendNFSe.
+ 		sendNFSe(m_nfs);
+ 
+-		// TODO: a NFS-e antiga (identificada por LBR_NFSeSubstituida) deveria
+-		// ficar marcada de alguma forma como substituida, para o DANFSe dela
+-		// passar a exibir a marca d'agua "SUBSTITUIDA" (ver
+-		// DanfeNacionalUtil.generateWatermark). Isso exige um valor novo na
+-		// lista de referencia LBR_NFSeStatus (AD_Ref_List 800030) - hoje so'
+-		// existem Normal e Cancelado - por isso a nota antiga NAO e' tocada
+-		// aqui de proposito, em vez de marca-la com um status que nao seria
+-		// exatamente correto (ela nao foi "cancelada", foi "substituida").
++		// A nova NFS-e ja' foi autorizada. Marca a antiga (se ela existir neste
++		// sistema) como substituida, para o DANFSe dela exibir a marca d'agua
++		// "SUBSTITUIDA" (NT-008, item 2.5.2).
++		marcarSubstituida(m_nfs);
++	}
++
++	/**
++	 * Marca como "Substituida" a LBR_NFS cuja chave de acesso (LBR_NFSeID) e'
++	 * a chave substituida informada em {@code nova.getLBR_NFSeSubstituida()}.
++	 *
++	 * Chamado DEPOIS do envio bem-sucedido da nova nota: a substituicao ja'
++	 * existe na Sefin Nacional, entao uma falha aqui NAO e' relancada (isso
++	 * desfaria a transacao e perderia a nova nota ja' gravada). Fica no log
++	 * com as duas chaves para ajuste manual.
++	 *
++	 * A nota antiga pode nao existir neste sistema (emitida por outro
++	 * sistema ou em outra base): nesse caso nao ha o que marcar.
++	 */
++	private void marcarSubstituida(MLBRNFS nova) {
++
++		String chaveSubstituida = nova.getLBR_NFSeSubstituida().trim();
++
++		try {
++			MLBRNFS antiga = new Query(nova.getCtx(), MLBRNFS.Table_Name,
++					MLBRNFS.COLUMNNAME_LBR_NFSeID + "=? AND " + MLBRNFS.COLUMNNAME_LBR_NFS_ID + "<>?",
++					nova.get_TrxName())
++					.setClient_ID()
++					.setParameters(chaveSubstituida, nova.get_ID())
++					.first();
++
++			if (antiga == null) {
++				log.info("NFS-e substituida " + chaveSubstituida
++						+ " nao existe neste sistema; nada a marcar. Nova NFS-e: " + nova.getLBR_NFSeID());
++				return;
++			}
++
++			// Uma nota cancelada nao volta a ser "substituida"
++			if (X_LBR_NFS.LBR_NFSESTATUS_Cancelado.equals(antiga.getLBR_NFSeStatus())) {
++				log.warning("NFS-e substituida " + chaveSubstituida
++						+ " esta cancelada; status mantido. Nova NFS-e: " + nova.getLBR_NFSeID());
++				return;
++			}
++
++			antiga.setLBR_NFSeStatus(STATUS_SUBSTITUIDA);
++			antiga.saveEx();
++
++			log.info("NFS-e " + chaveSubstituida + " marcada como substituida pela " + nova.getLBR_NFSeID());
++		} catch (Exception e) {
++			log.severe("NFS-e " + nova.getLBR_NFSeID() + " autorizada, mas falhou ao marcar a "
++					+ chaveSubstituida + " como substituida (ajustar o status manualmente): " + e);
++		}
+ 	}
+ 
+ 	@Override
+@@ -340,15 +394,14 @@ public class NFSeNacional implements INFSe {
+ 	}
+ 
+ 	/**
+-	 * Codigo do motivo do cancelamento (TE101101/cMotivo): coluna opcional
+-	 * LBR_NFSeCancelMotivo do LBR_NFS ou, na falta dela, o MSysConfig
+-	 * LBR_NFSE_NAC_CANCEL_MOTIVO (padrao 9 - Outros, com o texto livre em xMotivo).
++	 * Codigo do motivo do cancelamento (TE101101/cMotivo): vem da coluna
++	 * LBR_NFSeCancelMotivo do LBR_NFS. Coluna ausente ou vazia = 9 (Outros),
++	 * com o texto livre em xMotivo.
+ 	 */
+ 	private static String getCancelMotivo(MLBRNFS m_nfs) throws Exception {
+ 		String cMotivo = DPSXmlBuilder.digits(DPSXmlBuilder.optionalColumn(m_nfs, "LBR_NFSeCancelMotivo"));
+ 		if (cMotivo.isEmpty())
+-			cMotivo = MSysConfig.getValue("LBR_NFSE_NAC_CANCEL_MOTIVO", "9", m_nfs.getAD_Client_ID(),
+-					m_nfs.getAD_Org_ID()).trim();
++			cMotivo = "9";
+ 		if (!cMotivo.matches("[129]"))
+ 			throw new Exception("Motivo do cancelamento deve ser 1 (erro na emissao), 2 (servico nao prestado) ou 9 (outros): "
+ 					+ cMotivo);
+diff --git a/org.idempierelbr.nfs.nacional/src/org/idempierelbr/nfs/nacional/factory/NFSeNacionalFactory.java b/org.idempierelbr.nfs.nacional/src/org/idempierelbr/nfs/nacional/factory/NFSeNacionalFactory.java
+index 417d66e..c8034c2 100644
+--- a/org.idempierelbr.nfs.nacional/src/org/idempierelbr/nfs/nacional/factory/NFSeNacionalFactory.java
++++ b/org.idempierelbr.nfs.nacional/src/org/idempierelbr/nfs/nacional/factory/NFSeNacionalFactory.java
+@@ -14,15 +14,16 @@ import org.idempierelbr.nfs.nacional.NFSeNacional;
+  * INFSeFactory registradas ate encontrar uma que reconheca o valor de
+  * LBR_NFSConfig.LBR_NFSModel configurado no C_DocType.
+  *
+- * IMPORTANTE: o valor "NACIONAL" abaixo e' uma convencao definida por nos
+- * para este plugin. E' preciso cadastrar esse valor na lista de referencia
+- * (AD_Ref_List) do campo LBR_NFSModel para que apareca como opcao na
+- * configuracao (LBR_NFSConfig) dentro do iDempiere.
++ * O valor de LBR_NFSModel vem da lista de referencia LBR_NFSModel
++ * (AD_Reference_ID = 800034), a mesma usada pelos demais modelos de NFS-e:
++ * 01 ABRASF 1.0, 02 ABRASF 2.0, 03 NFS-e Paulistana e 04 NFS-e Padrao
++ * Nacional (este plugin). O valor "04" precisa existir na lista (AD_Ref_List)
++ * para aparecer como opcao em LBR_NFSConfig no iDempiere.
+  */
+ public class NFSeNacionalFactory implements INFSeFactory {
+ 
+-	/** Valor de LBR_NFSModel que identifica o padrao nacional (ADN) */
+-	public static final String NFS_MODEL_NACIONAL = "NACIONAL";
++	/** Valor da lista LBR_NFSModel (800034) que identifica o padrao nacional (ADN): 04 NFS-e Padrao Nacional */
++	public static final String NFS_MODEL_NACIONAL = "04";
+ 
+ 	@Override
+ 	public INFSe newNFSeInstance(String nfsModel) {
+diff --git a/org.idempierelbr.nfs.nacional/src/org/idempierelbr/nfs/nacional/report/DanfeNacionalUtil.java b/org.idempierelbr.nfs.nacional/src/org/idempierelbr/nfs/nacional/report/DanfeNacionalUtil.java
+index ff911b7..38673bf 100644
+--- a/org.idempierelbr.nfs.nacional/src/org/idempierelbr/nfs/nacional/report/DanfeNacionalUtil.java
++++ b/org.idempierelbr.nfs.nacional/src/org/idempierelbr/nfs/nacional/report/DanfeNacionalUtil.java
+@@ -23,6 +23,7 @@ import org.compiere.util.CLogger;
+ import org.compiere.util.DB;
+ import org.idempierelbr.base.model.MLBRNFS;
+ import org.idempierelbr.base.model.X_LBR_NFS;
++import org.idempierelbr.nfs.nacional.NFSeNacional;
+ import org.idempierelbr.nfs.nacional.util.AttachmentUtil;
+ import org.w3c.dom.Document;
+ import org.xml.sax.InputSource;
+@@ -53,8 +54,7 @@ import com.google.zxing.qrcode.QRCodeWriter;
+  *
+  *  1. NAO foram implementados: o bloco de Tributacao IBS/CBS, o bloco
+  *     Destinatario/Intermediario da Operacao, as substituicoes de texto das
+- *     Notas 2/3/4 (quando um bloco esta vazio), a marca d'agua "SUBSTITUIDA"
+- *     (falta um status proprio para isso), e a linha obrigatoria de "Totais
++ *     Notas 2/3/4 (quando um bloco esta vazio) e a linha obrigatoria de "Totais
+  *     Aproximados dos Tributos" (Lei 12.741/2012), que o LBR nao calcula hoje.
+  *
+  *  2. O .jrxml e' compilado em tempo de execucao (JasperCompileManager) na
+@@ -99,10 +99,15 @@ public class DanfeNacionalUtil {
+ 		if (qr != null)
+ 			params.put("qrcode", new ByteArrayInputStream(qr));
+ 
+-		if (X_LBR_NFS.LBR_NFSESTATUS_Cancelado.equals(m_nfs.getLBR_NFSeStatus()))
+-			params.put("watermark", new ByteArrayInputStream(generateWatermark("CANCELADA")));
+-		// TODO: quando existir um status proprio de "substituida",
+-		// gerar generateWatermark("SUBSTITUIDA") aqui.
++		// Marca d'agua (NT-008, itens 2.5.1 e 2.5.2)
++		String status = m_nfs.getLBR_NFSeStatus();
++		String marca = null;
++		if (X_LBR_NFS.LBR_NFSESTATUS_Cancelado.equals(status))
++			marca = "CANCELADA";
++		else if (NFSeNacional.STATUS_SUBSTITUIDA.equals(status))
++			marca = "SUBSTITU\u00CDDA"; // SUBSTITUÍDA (escape unicode: independe do encoding do fonte)
++		if (marca != null)
++			params.put("watermark", new ByteArrayInputStream(generateWatermark(marca)));
+ 
+ 		JasperPrint print = JasperFillManager.fillReport(getCompiledReport(), params, new JREmptyDataSource(1));
+ 		return JasperExportManager.exportReportToPdf(print);
+diff --git a/org.idempierelbr.nfs.nacional/src/org/idempierelbr/nfs/nacional/util/XmlSigner.java b/org.idempierelbr.nfs.nacional/src/org/idempierelbr/nfs/nacional/util/XmlSigner.java
+deleted file mode 100644
+index cf77d8a..0000000
+--- a/org.idempierelbr.nfs.nacional/src/org/idempierelbr/nfs/nacional/util/XmlSigner.java
++++ /dev/null
+@@ -1,142 +0,0 @@
+-package org.idempierelbr.nfs.nacional.util;
+-
+-import java.io.InputStream;
+-import java.io.StringReader;
+-import java.io.StringWriter;
+-import java.security.Key;
+-import java.security.KeyStore;
+-import java.security.PrivateKey;
+-import java.security.cert.X509Certificate;
+-import java.util.ArrayList;
+-import java.util.Collections;
+-import java.util.List;
+-
+-import javax.xml.crypto.dsig.CanonicalizationMethod;
+-import javax.xml.crypto.dsig.DigestMethod;
+-import javax.xml.crypto.dsig.Reference;
+-import javax.xml.crypto.dsig.SignatureMethod;
+-import javax.xml.crypto.dsig.SignedInfo;
+-import javax.xml.crypto.dsig.Transform;
+-import javax.xml.crypto.dsig.XMLSignature;
+-import javax.xml.crypto.dsig.XMLSignatureFactory;
+-import javax.xml.crypto.dsig.dom.DOMSignContext;
+-import javax.xml.crypto.dsig.keyinfo.KeyInfo;
+-import javax.xml.crypto.dsig.keyinfo.KeyInfoFactory;
+-import javax.xml.crypto.dsig.spec.C14NMethodParameterSpec;
+-import javax.xml.crypto.dsig.spec.TransformParameterSpec;
+-import javax.xml.parsers.DocumentBuilderFactory;
+-import javax.xml.transform.TransformerFactory;
+-import javax.xml.transform.dom.DOMSource;
+-import javax.xml.transform.stream.StreamResult;
+-
+-import org.compiere.model.MAttachment;
+-import org.compiere.model.MOrgInfo;
+-import org.compiere.util.Env;
+-import org.idempierelbr.base.model.MLBRDigitalCertificate;
+-import org.w3c.dom.Document;
+-import org.w3c.dom.Element;
+-import org.w3c.dom.NodeList;
+-import org.xml.sax.InputSource;
+-
+-/**
+- * Assinatura XMLDSig (enveloped) de um elemento qualquer, identificado pelo
+- * nome da tag, com a assinatura gravada como irma do elemento assinado.
+- *
+- * Existe porque o {@code AssinaturaDigital} do modulo NF-e associa cada tipo
+- * de documento a uma tag fixa e nao conhece o {@code infPedReg} do pedido de
+- * registro de evento da NFS-e Nacional. Usa os mesmos algoritmos dele
+- * (C14N inclusivo, RSA-SHA1, digest SHA-1) e o mesmo certificado da
+- * organizacao (AD_OrgInfo.LBR_DC_Org_ID).
+- *
+- * Suporta certificados PKCS12 e JKS anexados ao cadastro do certificado
+- * digital; token/cartao (PKCS11) nao e' suportado.
+- */
+-public class XmlSigner {
+-
+-	private static final String C14N_TRANSFORM_METHOD = "http://www.w3.org/TR/2001/REC-xml-c14n-20010315";
+-
+-	/**
+-	 * Assina o primeiro elemento {@code tag} do XML (pelo atributo Id).
+-	 *
+-	 * @return XML com o elemento Signature inserido logo apos o elemento assinado
+-	 */
+-	public static String sign(String xml, String tag, MOrgInfo orgInfo) throws Exception {
+-
+-		KeyStore.PrivateKeyEntry key = loadKey(orgInfo);
+-		X509Certificate cert = (X509Certificate) key.getCertificate();
+-		cert.checkValidity();
+-
+-		DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
+-		dbf.setNamespaceAware(true);
+-		Document doc = dbf.newDocumentBuilder().parse(new InputSource(new StringReader(xml)));
+-
+-		NodeList elements = doc.getElementsByTagNameNS("*", tag);
+-		if (elements.getLength() == 0)
+-			throw new Exception("Elemento " + tag + " nao encontrado no XML a assinar");
+-		Element el = (Element) elements.item(0);
+-		String id = el.getAttribute("Id");
+-		if (id.isEmpty())
+-			throw new Exception("Elemento " + tag + " sem atributo Id");
+-		el.setIdAttribute("Id", true);
+-
+-		XMLSignatureFactory sig = XMLSignatureFactory.getInstance("DOM");
+-
+-		List<Transform> transforms = new ArrayList<Transform>();
+-		transforms.add(sig.newTransform(Transform.ENVELOPED, (TransformParameterSpec) null));
+-		transforms.add(sig.newTransform(C14N_TRANSFORM_METHOD, (TransformParameterSpec) null));
+-
+-		Reference ref = sig.newReference("#" + id, sig.newDigestMethod(DigestMethod.SHA1, null), transforms, null,
+-				null);
+-		SignedInfo si = sig.newSignedInfo(
+-				sig.newCanonicalizationMethod(CanonicalizationMethod.INCLUSIVE, (C14NMethodParameterSpec) null),
+-				sig.newSignatureMethod(SignatureMethod.RSA_SHA1, null), Collections.singletonList(ref));
+-
+-		KeyInfoFactory kif = sig.getKeyInfoFactory();
+-		KeyInfo ki = kif.newKeyInfo(Collections.singletonList(kif.newX509Data(Collections.singletonList(cert))));
+-
+-		// Assinatura como irma do elemento assinado (filha do mesmo pai, logo depois dele)
+-		DOMSignContext dsc = new DOMSignContext(key.getPrivateKey(), el.getParentNode(), el.getNextSibling());
+-		sig.newXMLSignature(si, ki).sign(dsc);
+-
+-		StringWriter sw = new StringWriter();
+-		TransformerFactory.newInstance().newTransformer().transform(new DOMSource(doc), new StreamResult(sw));
+-		return sw.toString();
+-	}
+-
+-	private static KeyStore.PrivateKeyEntry loadKey(MOrgInfo orgInfo) throws Exception {
+-
+-		Object certId = orgInfo.get_Value("LBR_DC_Org_ID");
+-		if (!(certId instanceof Number) || ((Number) certId).intValue() <= 0)
+-			throw new Exception("Certificado digital (LBR_DC_Org_ID) nao definido nas informacoes da organizacao");
+-
+-		MLBRDigitalCertificate dc = new MLBRDigitalCertificate(Env.getCtx(), ((Number) certId).intValue(), null);
+-		String certType = dc.getLBR_CertType();
+-		String ksType;
+-		if (MLBRDigitalCertificate.LBR_CERTTYPE_PKCS12.equals(certType))
+-			ksType = "PKCS12";
+-		else if (MLBRDigitalCertificate.LBR_CERTTYPE_JavaKeyStore.equals(certType))
+-			ksType = "JKS";
+-		else
+-			throw new Exception("Tipo de certificado nao suportado para assinatura de eventos da NFS-e Nacional: "
+-					+ certType + " (use PKCS12 ou JKS)");
+-
+-		MAttachment att = dc.getAttachment();
+-		if (att == null || att.getEntryCount() == 0)
+-			throw new Exception("Arquivo do certificado digital nao anexado ao cadastro do certificado");
+-
+-		char[] senha = dc.getPassword() == null ? new char[0] : dc.getPassword().toCharArray();
+-		KeyStore ks = KeyStore.getInstance(ksType);
+-		try (InputStream is = att.getEntry(0).getInputStream()) {
+-			ks.load(is, senha);
+-		}
+-
+-		Key key = ks.getKey(dc.getAlias(), senha);
+-		if (!(key instanceof PrivateKey))
+-			throw new Exception("Chave privada nao encontrada no certificado (alias " + dc.getAlias() + ")");
+-
+-		java.security.cert.Certificate[] chain = ks.getCertificateChain(dc.getAlias());
+-		if (chain == null || chain.length == 0)
+-			chain = new java.security.cert.Certificate[] { ks.getCertificate(dc.getAlias()) };
+-		return new KeyStore.PrivateKeyEntry((PrivateKey) key, chain);
+-	}
+-}
+diff --git a/org.idempierelbr.nfs.nacional/src/org/idempierelbr/nfs/nacional/xml/DPSXmlBuilder.java b/org.idempierelbr.nfs.nacional/src/org/idempierelbr/nfs/nacional/xml/DPSXmlBuilder.java
+index f85c14a..14b1a97 100644
+--- a/org.idempierelbr.nfs.nacional/src/org/idempierelbr/nfs/nacional/xml/DPSXmlBuilder.java
++++ b/org.idempierelbr.nfs.nacional/src/org/idempierelbr/nfs/nacional/xml/DPSXmlBuilder.java
+@@ -35,7 +35,7 @@ import org.idempierelbr.base.model.X_LBR_DocLine_ISSQN;
+  *    ajustes especificos do padrao nacional (todos opcionais, por org):
+  *      LBR_NFSE_NAC_OPSIMPNAC   1 nao optante, 2 MEI, 3 ME/EPP (sobrepoe o LBR_ICMS_REGIME)
+  *      LBR_NFSE_NAC_REGAPTRIBSN 1, 2 ou 3 (so' para ME/EPP; padrao 1)
+- *      LBR_NFSE_NAC_REGESPTRIB  0 a 6 (regime especial de tributacao; padrao 0)
++ *      LBR_NFSE_NAC_REGESPTRIB  0 a 6 ou 9 (regime especial de tributacao; padrao 0)
+  *  - Ambiente: coluna LBR_NFeEnv do tipo de documento (1 = producao, 2 = homologacao)
+  *  - Substituicao: colunas opcionais do LBR_NFS, lidas so' se existirem:
+  *      LBR_NFSeSubstMotivo        codigo da justificativa (01-05, 99; padrao 99)
+@@ -316,8 +316,8 @@ public class DPSXmlBuilder {
+ 		}
+ 
+ 		String regEsp = MSysConfig.getValue("LBR_NFSE_NAC_REGESPTRIB", "0", client, org).trim();
+-		if (!regEsp.matches("[0-6]"))
+-			throw new AdempiereException("LBR_NFSE_NAC_REGESPTRIB deve ser de 0 a 6");
++		if (!regEsp.matches("[0-69]"))
++			throw new AdempiereException("LBR_NFSE_NAC_REGESPTRIB deve ser de 0 a 6 ou 9");
+ 		d.regEspTrib = regEsp;
+ 	}
+ 
+diff --git a/org.idempierelbr.nfs.nacional/src/org/idempierelbr/nfs/nacional/xml/EventoXmlWriter.java b/org.idempierelbr.nfs.nacional/src/org/idempierelbr/nfs/nacional/xml/EventoXmlWriter.java
+index 441f49d..29b1426 100644
+--- a/org.idempierelbr.nfs.nacional/src/org/idempierelbr/nfs/nacional/xml/EventoXmlWriter.java
++++ b/org.idempierelbr.nfs.nacional/src/org/idempierelbr/nfs/nacional/xml/EventoXmlWriter.java
+@@ -24,8 +24,6 @@ public class EventoXmlWriter {
+ 
+ 	public static final String NAMESPACE = "http://www.sped.fazenda.gov.br/nfse";
+ 	public static final String COD_EVENTO_CANCELAMENTO = "101101";
+-	/** Elemento assinado no pedido de registro de evento */
+-	public static final String TAG_ASSINADA = "infPedReg";
+ 
+ 	public static String toXml(CancelamentoData d) {
+ 

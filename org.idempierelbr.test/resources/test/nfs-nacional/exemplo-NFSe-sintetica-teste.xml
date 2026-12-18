@@ -1,0 +1,122 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<NFSe xmlns="http://www.sped.fazenda.gov.br/nfse" xmlns:ds="http://www.w3.org/2000/09/xmldsig#" versao="1.01">
+  <infNFSe Id="NFS41069022212345678000195000000000012326091234567890">
+    <xLocEmi>Curitiba</xLocEmi>
+    <xLocPrestacao>Curitiba</xLocPrestacao>
+    <nNFSe>123</nNFSe>
+    <cLocIncid>4106902</cLocIncid>
+    <xLocIncid>Curitiba</xLocIncid>
+    <xTribNac>Suporte técnico em informática</xTribNac>
+    <xTribMun>Serviços de informática</xTribMun>
+    <xNBS>Serviços de tecnologia da informação</xNBS>
+    <verAplic>idempierelbr-1.0</verAplic>
+    <ambGer>2</ambGer>
+    <tpEmis>1</tpEmis>
+    <cStat>100</cStat>
+    <dhProc>2026-09-28T09:35:00-03:00</dhProc>
+    <nDFSe>123</nDFSe>
+    <emit>
+      <CNPJ>12345678000195</CNPJ>
+      <IM>12345</IM>
+      <xNome>Prestador de Serviços Exemplo Ltda</xNome>
+      <enderNac>
+        <xLgr>Rua Exemplo</xLgr>
+        <nro>100</nro>
+        <xCpl>Sala 2</xCpl>
+        <xBairro>Centro</xBairro>
+        <cMun>4106902</cMun>
+        <UF>PR</UF>
+        <CEP>80010000</CEP>
+      </enderNac>
+      <fone>4133334444</fone>
+      <email>teste@example.com</email>
+    </emit>
+    <valores>
+      <vBC>1500.00</vBC>
+      <pAliqAplic>2.00</pAliqAplic>
+      <vISSQN>30.00</vISSQN>
+      <vTotalRet>0.00</vTotalRet>
+      <vLiq>1500.00</vLiq>
+    </valores>
+    <DPS versao="1.01">
+      <infDPS Id="DPS410690221234567800019500001000000000000123">
+        <tpAmb>2</tpAmb>
+        <dhEmi>2026-09-28T09:30:00-03:00</dhEmi>
+        <verAplic>idempierelbr-1.0</verAplic>
+        <serie>1</serie>
+        <nDPS>123</nDPS>
+        <dCompet>2026-09-28</dCompet>
+        <tpEmit>1</tpEmit>
+        <cLocEmi>4106902</cLocEmi>
+        <prest>
+          <CNPJ>12345678000195</CNPJ>
+          <IM>12345</IM>
+          <regTrib>
+            <opSimpNac>1</opSimpNac>
+            <regEspTrib>0</regEspTrib>
+          </regTrib>
+        </prest>
+        <toma>
+          <CNPJ>98765432000110</CNPJ>
+          <xNome>Cliente Teste &amp; Cia</xNome>
+          <end>
+            <endNac>
+              <cMun>4106902</cMun>
+              <CEP>80010000</CEP>
+            </endNac>
+            <xLgr>Rua A</xLgr>
+            <nro>100</nro>
+            <xCpl>Sala 2</xCpl>
+            <xBairro>Centro</xBairro>
+          </end>
+        </toma>
+        <serv>
+          <locPrest>
+            <cLocPrestacao>4106902</cLocPrestacao>
+          </locPrest>
+          <cServ>
+            <cTribNac>010701</cTribNac>
+            <cTribMun>001</cTribMun>
+            <xDescServ>Suporte tecnico</xDescServ>
+            <cNBS>115090000</cNBS>
+          </cServ>
+        </serv>
+        <valores>
+          <vServPrest>
+            <vServ>1500.00</vServ>
+          </vServPrest>
+          <trib>
+            <tribMun>
+              <tribISSQN>1</tribISSQN>
+              <tpRetISSQN>1</tpRetISSQN>
+              <pAliq>2.00</pAliq>
+            </tribMun>
+            <totTrib>
+              <indTotTrib>0</indTotTrib>
+            </totTrib>
+          </trib>
+        </valores>
+      </infDPS>
+    </DPS>
+  </infNFSe>
+  <ds:Signature>
+    <ds:SignedInfo>
+      <ds:CanonicalizationMethod Algorithm="http://www.w3.org/TR/2001/REC-xml-c14n-20010315"/>
+      <ds:SignatureMethod Algorithm="http://www.w3.org/2000/09/xmldsig#rsa-sha1"/>
+      <ds:Reference URI="#NFS41069022212345678000195000000000012326091234567890">
+        <ds:Transforms>
+          <ds:Transform Algorithm="http://www.w3.org/2000/09/xmldsig#enveloped-signature"/>
+          <ds:Transform Algorithm="http://www.w3.org/TR/2001/REC-xml-c14n-20010315"/>
+        </ds:Transforms>
+        <ds:DigestMethod Algorithm="http://www.w3.org/2000/09/xmldsig#sha1"/>
+        <ds:DigestValue>YWJj</ds:DigestValue>
+      </ds:Reference>
+    </ds:SignedInfo>
+    <ds:SignatureValue>YWJj</ds:SignatureValue>
+    <ds:KeyInfo>
+      <ds:X509Data>
+        <ds:X509Certificate>YWJj</ds:X509Certificate>
+      </ds:X509Data>
+    </ds:KeyInfo>
+  </ds:Signature>
+</NFSe>
