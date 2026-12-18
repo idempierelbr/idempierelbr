@@ -12,6 +12,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.adempiere.exceptions.AdempiereException;
+import org.adempiere.model.POWrapper;
 import org.compiere.model.MAttachment;
 import org.compiere.model.MBPartner;
 import org.compiere.model.MBPartnerLocation;
@@ -33,6 +34,7 @@ import org.compiere.util.Env;
 import org.idempierelbr.base.ibscbs.TotalIBSCBS;
 import org.idempierelbr.base.model.MLBRCFOP;
 import org.idempierelbr.base.model.MLBRDocLineDetailsNfe;
+import org.idempierelbr.base.model.MLBRDocLineIBSCBS;
 import org.idempierelbr.base.model.MLBRDocLineICMS;
 import org.idempierelbr.base.model.MLBRIBPTax;
 import org.idempierelbr.base.model.MLBRNFeWebService;
@@ -58,6 +60,7 @@ import org.idempierelbr.base.util.NFeContingency;
 import org.idempierelbr.base.util.RemoverAcentos;
 import org.idempierelbr.base.util.TextUtil;
 import org.idempierelbr.base.wrapper.I_W_C_BPartner;
+import org.idempierelbr.base.wrapper.I_W_M_Product;
 import org.idempierelbr.nfe.beans.AdicoesDI;
 import org.idempierelbr.nfe.beans.CBSTot;
 import org.idempierelbr.nfe.beans.COFINSBean;
@@ -113,6 +116,8 @@ import org.idempierelbr.nfe.beans.TransporteLacres;
 import org.idempierelbr.nfe.beans.TransporteReboque;
 import org.idempierelbr.nfe.beans.TransporteRetencao;
 import org.idempierelbr.nfe.beans.TransporteVol;
+import org.idempierelbr.nfe.beans.TribSNGrupoBean;
+import org.idempierelbr.nfe.beans.TribSNTot;
 import org.idempierelbr.nfe.beans.TributosInciBean;
 import org.idempierelbr.nfe.beans.Valores;
 import org.idempierelbr.nfe.beans.ValoresICMS;
@@ -298,6 +303,11 @@ public class NFeXMLGenerator {
 
 		Timestamp datedoc = nf.getDateDoc();
 		Timestamp dateSaiEnt = nf.getDateDelivered();
+		
+		// Optante do Simples Nacional sem o regime regular do IBS/CBS, a partir de 2027: cAtivSN em todo
+		// item e gTribSN (NT 2026.005 v1.01)
+		boolean isSimplesNacional = "1".equals(CRT) && datedoc != null
+				&& datedoc.toLocalDateTime().getYear() >= TotalIBSCBS.ANO_INICIO;
 		String aamm = TextUtil.timeToString(datedoc, "yyMM");
 		String orgCPNJ = TextUtil.removeCNPJMask(bpLinked2Org.get_ValueAsString("LBR_CNPJ"));
 		String LBR_UnidentifiedCustomerCPF = TextUtil.formatStringCodes(nf.get_ValueAsString("LBR_UnidentifiedCustomerCPF"));
@@ -1138,6 +1148,17 @@ public class NFeXMLGenerator {
 				produtos.setvOutro(TextUtil.bigdecimalToString(surcharges));
 			
 			produtos.setIndTot(details.isLBR_IsGrossAmtInTotal() ? "1" : "0");
+			
+			// Código de atividade do Simples Nacional (I17d), em cada item: o calculado com o IBS/CBS
+			// da linha ou, sem ele, o do produto (NT 2026.005 v1.01, item 2.2)
+			if (isSimplesNacional) {
+				MLBRDocLineIBSCBS[] ibscbsLines = MLBRDocLineIBSCBS.getOfDetails(details);
+				String cAtivSN = ibscbsLines.length > 0 ? ibscbsLines[0].getLBR_cAtivSN() : null;
+				if (cAtivSN == null || cAtivSN.isEmpty())
+					cAtivSN = POWrapper.create(prdt, I_W_M_Product.class).getLBR_cAtivSN();
+				if (cAtivSN != null && !cAtivSN.isEmpty())
+					produtos.setcAtivSN(cAtivSN);
+			}
 						
 			// Combustíveis e lubrificantes
 			MLBRNotaFiscalLineComb mNFLineComb = MLBRNotaFiscalLineComb.getOfPO(nfLine);
@@ -1492,6 +1513,9 @@ public class NFeXMLGenerator {
 		BigDecimal cbsvDevTrib = null;
 		BigDecimal cbsvCBS = null;		
 		
+		BigDecimal vIBSSN = null;
+		BigDecimal vCBSSN = null;
+		
 		for (DetalhesProdServBean dpsBean : dados.getContent()) {
 			if (dpsBean == null)
 				continue;
@@ -1501,6 +1525,15 @@ public class NFeXMLGenerator {
 			
 			if (dpsBean.imposto.getIBSCBS() == null)
 				continue;
+			
+			// Simples Nacional (gTribSN): o total é a soma dos itens (W59i-10 e W59j-10)
+			TribSNGrupoBean gTribSN = dpsBean.imposto.getIBSCBS().getgTribSN();
+			if (gTribSN != null) {
+				if (gTribSN.getgIBSSN() != null)
+					vIBSSN = (vIBSSN == null ? Env.ZERO : vIBSSN).add(new BigDecimal(gTribSN.getgIBSSN().getvIBSSN()));
+				if (gTribSN.getgCBSSN() != null)
+					vCBSSN = (vCBSSN == null ? Env.ZERO : vCBSSN).add(new BigDecimal(gTribSN.getgCBSSN().getvCBSSN()));
+			}
 			
 			if (dpsBean.imposto.getIBSCBS().getgIBSCBS() == null)
 				continue;
@@ -1692,6 +1725,21 @@ public class NFeXMLGenerator {
 			if (cbsTot != null) {
 				ibsCbsTot.setgCBS(cbsTot);
 			}
+		}
+		
+		// Totais do IBS/CBS do Simples Nacional: só se algum item tem o gTribSN (W59h-10 e W59h-20,
+		// rejeições 1275 e 1276). Sem o gIBSCBS nos itens, a base do total é zero.
+		if (vIBSSN != null || vCBSSN != null) {
+			IBSCBSTot ibsCbsTot = valores.getIBSCBSTot();
+			if (ibsCbsTot == null) {
+				ibsCbsTot = new IBSCBSTot();
+				ibsCbsTot.setvBCIBSCBS(TextUtil.bigdecimalToString(vBCIBSCBS != null ? vBCIBSCBS : Env.ZERO));
+				valores.setIBSCBSTot(ibsCbsTot);
+			}
+			TribSNTot snTot = new TribSNTot();
+			snTot.setvIBSSN(TextUtil.bigdecimalToString(vIBSSN != null ? vIBSSN : Env.ZERO));
+			snTot.setvCBSSN(TextUtil.bigdecimalToString(vCBSSN != null ? vCBSSN : Env.ZERO));
+			ibsCbsTot.setgTribSN(snTot);
 		}
 		
 		// vNFTot - Valor total com o IBS, a CBS e o IS por fora: a partir de 2027, no regime regular, é

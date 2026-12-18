@@ -98,4 +98,17 @@ public interface I_W_M_Product
 	  * Identifies a Product Source
 	  */
 	public String getLBR_ProductSource();
+
+    /** Column name LBR_cAtivSN */
+    public static final String COLUMNNAME_LBR_cAtivSN = "LBR_cAtivSN";
+
+	/** Set Código de Atividade do Simples Nacional.
+	  * Código de atividade do Simples Nacional do item (NT 2026.005, campo cAtivSN)
+	  */
+	public void setLBR_cAtivSN (String LBR_cAtivSN);
+
+	/** Get Código de Atividade do Simples Nacional.
+	  * Código de atividade do Simples Nacional do item (NT 2026.005, campo cAtivSN)
+	  */
+	public String getLBR_cAtivSN();
 }

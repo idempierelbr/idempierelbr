@@ -32,10 +32,12 @@ import org.compiere.util.CLogger;
 import org.compiere.util.DB;
 import org.compiere.util.Env;
 import org.idempierelbr.base.ibscbs.IBSCBSCalculator;
+import org.idempierelbr.base.ibscbs.SimplesNacionalIBSCBS;
 import org.idempierelbr.base.ibscbs.TotalIBSCBS;
 import org.idempierelbr.base.util.TextUtil;
 import org.idempierelbr.base.wrapper.I_W_C_BPartner;
 import org.idempierelbr.base.wrapper.I_W_C_Tax;
+import org.idempierelbr.base.wrapper.I_W_M_Product;
 
 public class MLBRDocLineDetails extends X_LBR_DocLine_Details
 {
@@ -462,6 +464,41 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details
 	 */
 	private boolean isRegularRegime() {
 		return "TN".equals(MSysConfig.getValue("LBR_ICMS_REGIME", "TN", getAD_Client_ID(), getAD_Org_ID()));
+	}
+
+	/**
+	 * 	A organização emite o documento fiscal da linha como optante do Simples Nacional, sem o
+	 * 	regime regular do IBS/CBS (LBR_ICMS_REGIME = SN, CRT 1), a partir de 2027. A organização
+	 * 	emite na venda, na devolução e na Nota Fiscal emitida por ela, como em
+	 * 	{@link #getIBSCBSTotalMode()}.
+	 * 	<p>
+	 * 	Nesse caso o IBS/CBS não é calculado pelo regime regular (o XML não leva o gIBSCBS): a
+	 * 	linha leva o código de atividade e o IBS/CBS do Simples (gTribSN, NT 2026.005 v1.01).
+	 */
+	public boolean isSimplesNacionalIssuer() {
+		if (!IBSCBSDocLineCalculator.isApplicable(this) || isRegularRegime())
+			return false;
+
+		boolean issuedByOrg = false;
+		Timestamp date = null;
+		if (getC_OrderLine_ID() > 0) {
+			MOrder order = new MOrderLine(getCtx(), getC_OrderLine_ID(), get_TrxName()).getParent();
+			issuedByOrg = order.isSOTrx();
+			date = order.getDateOrdered();
+		} else if (getC_InvoiceLine_ID() > 0) {
+			MInvoice invoice = new MInvoiceLine(getCtx(), getC_InvoiceLine_ID(), get_TrxName()).getParent();
+			issuedByOrg = invoice.isSOTrx();
+			date = invoice.getDateInvoiced();
+		} else if (getM_RMALine_ID() > 0) {
+			issuedByOrg = true;
+			date = getDocumentDate();
+		} else if (getLBR_NotaFiscalLine_ID() > 0) {
+			MLBRNotaFiscal nf = new MLBRNotaFiscalLine(getCtx(), getLBR_NotaFiscalLine_ID(), get_TrxName()).getParent();
+			issuedByOrg = nf.isLBR_IsDocIssuedByOrg();
+			date = nf.getDateDoc();
+		}
+
+		return issuedByOrg && date != null && date.toLocalDateTime().getYear() >= TotalIBSCBS.ANO_INICIO;
 	}
 
 	/**
@@ -968,10 +1005,12 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details
 		BigDecimal sign = BigDecimal.valueOf(calc.getSign());
 		// Somado ao preço, o IBS/CBS não está incluído nele; antes de 2027 o destaque é informativo
 		boolean included = getIBSCBSTotalMode() != TotalIBSCBS.Modo.POR_FORA;
+		// Optante do Simples (CRT 1): sem o IBS/CBS do regime regular, só a CST e a cClassTrib
+		boolean simples = isSimplesNacionalIssuer();
 
 		for (Map.Entry<MLBRTaxLine, Integer> entry : ibscbsLines.entrySet()) {
 			MLBRTaxLine tl = entry.getKey();
-			IBSCBSCalculator.Resultado r = calc.calculate(tl, entry.getValue(), base);
+			IBSCBSCalculator.Resultado r = simples ? null : calc.calculate(tl, entry.getValue(), base);
 
 			// A linha de imposto guarda a CST e a cClassTrib; alíquota, reduções e valores vêm do motor
 			tl.setIsTaxIncluded(included);
@@ -986,13 +1025,79 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details
 			createIBSCBS(tl, entry.getValue(), r, sign);
 		}
 
+		if (simples)
+			calculateSimplesNacional(current, product, dateDoc, sign);
+
 		// Validações que não impedem o cálculo: aviso aqui, erro ao preparar ou completar a Nota Fiscal
 		MLBRTaxLine first = ibscbsLines.keySet().iterator().next();
 		List<String> warnings = calc.validate(first.get_ValueAsInt(I_LBR_DocLine_IBSCBS.COLUMNNAME_LBR_CST_IBSCBS_ID),
 				first.get_ValueAsInt(I_LBR_DocLine_IBSCBS.COLUMNNAME_LBR_ClassTrib_IBSCBS_ID),
 				first.getLBR_CSTReg_IBSCBS_ID(), first.getLBR_ClassTribReg_IBSCBS_ID());
+		if (simples) {
+			MLBRDocLineIBSCBS[] ibscbs = MLBRDocLineIBSCBS.getOfDetails(this);
+			if (ibscbs.length > 0) {
+				warnings = new ArrayList<String>(warnings);
+				warnings.addAll(IBSCBSDocLineCalculator.validateSimplesNacional(ibscbs[0], product, dateDoc));
+			}
+		}
 		if (!warnings.isEmpty())
 			log.saveWarning("Warning", "IBS/CBS: " + String.join(" ", warnings));
+	}
+
+	/**
+	 * 	Grava no filho de IBS/CBS o código de atividade e o IBS/CBS do optante do Simples Nacional
+	 * 	(gTribSN, NT 2026.005), com a alíquota efetiva do PGDAS-D da organização vigente na data
+	 * 	({@link MLBRSNRate}). Sem código de atividade, sem alíquota ou com cClassTrib que não é
+	 * 	receita tributada, os valores ficam vazios e {@link IBSCBSDocLineCalculator#validateSimplesNacional}
+	 * 	diz o que falta.
+	 *
+	 * 	@param current detalhes com os valores gravados (base do cálculo)
+	 * 	@param product produto da linha
+	 * 	@param dateDoc data do documento
+	 * 	@param sign sinal dos valores (negativo no estorno)
+	 */
+	private void calculateSimplesNacional(MLBRDocLineDetails current, MProduct product, Timestamp dateDoc,
+			BigDecimal sign) {
+		MLBRDocLineIBSCBS[] ibscbsArray = MLBRDocLineIBSCBS.getOfDetails(this);
+		if (ibscbsArray.length == 0)
+			return;
+		MLBRDocLineIBSCBS ibscbs = ibscbsArray[0];
+
+		String tpRBSN = ibscbs.getLBR_ClassTrib_IBSCBS_ID() > 0 ? ibscbs.getLBR_ClassTrib_IBSCBS().getLBR_tpRBSN() : null;
+		String productCAtivSN = product != null ? POWrapper.create(product, I_W_M_Product.class).getLBR_cAtivSN() : null;
+		if (productCAtivSN != null && productCAtivSN.isEmpty())
+			productCAtivSN = null;
+		String cAtivSN = SimplesNacionalIBSCBS.getCAtivSN(productCAtivSN, tpRBSN);
+		BigDecimal factor = SimplesNacionalIBSCBS.getFatorDevido(tpRBSN);
+
+		BigDecimal ibsRate = null;
+		BigDecimal cbsRate = null;
+		if (factor != null && factor.signum() > 0) {
+			MLBRSNRate rate = MLBRSNRate.get(getCtx(), getAD_Client_ID(), getAD_Org_ID(),
+					SimplesNacionalIBSCBS.getAnexo(cAtivSN), dateDoc, get_TrxName());
+			if (rate != null) {
+				ibsRate = (BigDecimal) rate.get_Value(MLBRSNRate.COLUMNNAME_LBR_IBSSN_TaxRate);
+				cbsRate = rate.getLBR_CBSSN_TaxRate();
+			}
+		}
+
+		// Receita bruta do item: vProd + vFrete + vSeg + vOutro - vDesc
+		BigDecimal revenue = abs(current.getLBR_GrossAmt()).add(abs(current.getFreightAmt()))
+				.add(abs(current.getInsuredAmount())).add(abs(current.getSurcharges()))
+				.subtract(abs(current.getDiscountAmt()));
+
+		ibscbs.setLBR_cAtivSN(cAtivSN);
+		ibscbs.setLBR_IBSSN_TaxRate(ibsRate);
+		ibscbs.setLBR_IBSSN_TaxAmt(ibsRate != null
+				? SimplesNacionalIBSCBS.calcularValor(revenue, factor, ibsRate).multiply(sign) : null);
+		ibscbs.setLBR_CBSSN_TaxRate(cbsRate);
+		ibscbs.setLBR_CBSSN_TaxAmt(cbsRate != null
+				? SimplesNacionalIBSCBS.calcularValor(revenue, factor, cbsRate).multiply(sign) : null);
+		ibscbs.saveEx();
+	}
+
+	private static BigDecimal abs(BigDecimal value) {
+		return value != null ? value.abs() : Env.ZERO;
 	}
 
 	/**
