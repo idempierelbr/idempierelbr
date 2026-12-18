@@ -409,12 +409,30 @@ public class NFTaxProvider implements ITaxProviderNfe {
 						+ "(SELECT COALESCE(SUM(TaxAmt),0) FROM LBR_NotaFiscalTax it WHERE i.LBR_NotaFiscal_ID=it.LBR_NotaFiscal_ID) "
 						+ "WHERE LBR_NotaFiscal_ID=" + line.getLBR_NotaFiscal_ID();
 		} else {
-			// Valor da nota: bruto, sem deduzir as retenções. O vNF fica sem o IBS/CBS/IS que, a
-			// partir de 2027, compõe o total (vNFTot)
-			BigDecimal notIncluded = details.getNotIncludedTaxAmt().subtract(details.getWithholdingAmt());
+			// Soma todas as linhas gravadas, como o calculateNFTaxTotal: gravar ou excluir uma linha
+			// não pode tirar do total os impostos, o frete, o seguro e as despesas das outras (quem
+			// chamou pode ter acabado de excluir uma). O mesmo que o getHeaderAmtOverLines do pedido
+			BigDecimal overLines = Env.ZERO;
+			BigDecimal ibscbsInTotal = Env.ZERO;
+			for (MLBRNotaFiscalLine nfLine : new MLBRNotaFiscal(line.getCtx(), line.getLBR_NotaFiscal_ID(), line.get_TrxName()).getLines()) {
+				MLBRDocLineDetailsNfe lineDetails = MLBRDocLineDetailsNfe.getOfPO(nfLine);
+				if (lineDetails == null)
+					continue;
+
+				// Valor da nota: bruto, sem deduzir as retenções
+				overLines = overLines.add(lineDetails.getNotIncludedTaxAmt())
+						.subtract(lineDetails.getWithholdingAmt())
+						.add(zeroIfNull(lineDetails.getSurcharges()))
+						.add(zeroIfNull(lineDetails.getFreightAmt()))
+						.add(zeroIfNull(lineDetails.getInsuredAmount()))
+						.subtract(lineDetails.getDiscountNotInLineAmt(nfLine.getLineNetAmt()));
+				ibscbsInTotal = ibscbsInTotal.add(lineDetails.getIBSCBSInTotalAmt());
+			}
+
+			// O vNF fica sem o IBS/CBS/IS que, a partir de 2027, compõe o total (vNFTot)
 			sql = "UPDATE LBR_NotaFiscal i "
-					+ " SET GrandTotal=TotalLines+" + notIncluded
-					+ ", LBR_vNF=TotalLines+" + notIncluded.subtract(details.getIBSCBSInTotalAmt())
+					+ " SET GrandTotal=TotalLines+" + overLines
+					+ ", LBR_vNF=TotalLines+" + overLines.subtract(ibscbsInTotal)
 						+ " WHERE LBR_NotaFiscal_ID=" + line.getLBR_NotaFiscal_ID();
 		}
 		
@@ -434,6 +452,10 @@ public class NFTaxProvider implements ITaxProviderNfe {
 		return null;
 	}
 	
+	private static BigDecimal zeroIfNull(BigDecimal amt) {
+		return amt != null ? amt : Env.ZERO;
+	}
+
 	private boolean isLBRTaxProvider(I_C_TaxProvider i_C_TaxProvider) {
 		if (i_C_TaxProvider == null)
 			return false;

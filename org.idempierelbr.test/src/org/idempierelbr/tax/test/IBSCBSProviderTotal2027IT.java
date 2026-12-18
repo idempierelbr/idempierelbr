@@ -67,6 +67,7 @@ class IBSCBSProviderTotal2027IT extends AbstractLBRTestCase {
 	private static final Timestamp DATE_2027 = TimeUtil.getDay(2027, 1, 11);
 	private static final BigDecimal GROSS = new BigDecimal("1000.00");
 	private static final BigDecimal ICMS = new BigDecimal("180.00");
+	private static final BigDecimal FREIGHT = new BigDecimal("50.00");
 	private static final int GST = DictionaryIDs.C_Tax.GST.id;
 	private static final int PST = DictionaryIDs.C_Tax.PST.id;
 	private static final int GST_PST = DictionaryIDs.C_Tax.GST_PST.id;
@@ -193,6 +194,32 @@ class IBSCBSProviderTotal2027IT extends AbstractLBRTestCase {
 	}
 
 	@Test
+	void savingALineKeepsTheCBSAndTheFreightOfTheOtherLines() {
+		MLBRNotaFiscal nf = notaFiscal(DATE_2027);
+		MLBRDocLineDetailsNfe first = MLBRDocLineDetailsNfe.getOfPO(nf.getLines()[0]);
+		first.setFreightAmt(FREIGHT);
+		first.saveEx();
+		// A segunda linha é gravada depois do frete da primeira e atualiza o cabeçalho
+		notaFiscalLine(nf, 20, new MLBRTax(Env.getCtx(), first.getLBR_Tax_ID(), getTrxName()));
+		nf.load(getTrxName());
+
+		MLBRNotaFiscalLine[] lines = nf.getLines();
+		assertThat(lines).hasSize(2);
+		BigDecimal cbs = cbs(MLBRDocLineDetailsNfe.getOfPO(lines[0])).add(cbs(MLBRDocLineDetailsNfe.getOfPO(lines[1])));
+		BigDecimal vNF = GROSS.add(GROSS).add(FREIGHT);
+		assertThat(nf.getGrandTotal()).as("total com a CBS e o frete de todas as linhas, e não só da última gravada")
+				.isEqualByComparingTo(vNF.add(cbs));
+		assertThat(nf.getLBR_vNF()).as("vNF com o frete e sem a CBS de todas as linhas").isEqualByComparingTo(vNF);
+
+		assertThat(new NFTaxProvider().calculateNFTaxTotal(provider, nf)).as("cálculo completo da nota").isTrue();
+		nf.saveEx();
+		nf.load(getTrxName());
+		assertThat(nf.getGrandTotal()).as("cálculo completo igual ao da gravação da linha")
+				.isEqualByComparingTo(vNF.add(cbs));
+		assertThat(nf.getLBR_vNF()).isEqualByComparingTo(vNF);
+	}
+
+	@Test
 	void notaFiscalOf2026HasTheVNFEqualToTheTotal() {
 		MLBRNotaFiscal nf = notaFiscal(TimeUtil.getDay(2026, 6, 15));
 
@@ -277,10 +304,17 @@ class IBSCBSProviderTotal2027IT extends AbstractLBRTestCase {
 		nf.setProcessed(false);
 		nf.saveEx();
 
+		notaFiscalLine(nf, 10, tax);
+		nf.load(getTrxName());
+		return nf;
+	}
+
+	/** Linha de 10 × 100 da Nota Fiscal, com os detalhes na transação de impostos */
+	private void notaFiscalLine(MLBRNotaFiscal nf, int lineNo, MLBRTax tax) {
 		MLBRNotaFiscalLine line = new MLBRNotaFiscalLine(Env.getCtx(), 0, getTrxName());
 		line.setAD_Org_ID(nf.getAD_Org_ID());
 		line.setLBR_NotaFiscal_ID(nf.get_ID());
-		line.setLine(10);
+		line.setLine(lineNo);
 		line.setM_Product_ID(DictionaryIDs.M_Product.ELM.id);
 		line.setC_UOM_ID(DictionaryIDs.C_UOM.EACH.id);
 		line.setQty(BigDecimal.TEN);
@@ -295,9 +329,6 @@ class IBSCBSProviderTotal2027IT extends AbstractLBRTestCase {
 		details.setLBR_GrossAmt(GROSS);
 		details.setLBR_QtyTax(BigDecimal.TEN);
 		details.saveEx();
-
-		nf.load(getTrxName());
-		return nf;
 	}
 
 	/** Transação de impostos com CBS e ICMS 18% (CST 00) */
