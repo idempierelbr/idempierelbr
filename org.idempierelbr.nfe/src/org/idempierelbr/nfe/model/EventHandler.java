@@ -214,21 +214,27 @@ public class EventHandler extends AbstractEventHandler {
 			}
 		}
 		
-		if (po instanceof MLBRDocLineDetailsNfe) {			
+		// A janela grava o detalhe com a classe que o MappedModelFactory escolhe para a tabela (a
+		// MLBRDocLineDetailsNFS, primeira subclasse em ordem de nome), e não com a da NF-e. Sem tratar
+		// as duas, a troca do imposto na aba não recalculava a linha e a NF-e saía sem os grupos de
+		// imposto (rejeição 745, "NF-e sem grupo do PIS").
+		if (po instanceof MLBRDocLineDetails) {			
 			if (event.getTopic().equals(IEventTopics.PO_AFTER_NEW) ||event.getTopic().equals(IEventTopics.PO_AFTER_CHANGE)) {
 				boolean newRecord = (event.getTopic().equals(IEventTopics.PO_AFTER_NEW) ? true : false);
 				
-				MLBRDocLineDetailsNfe det = (MLBRDocLineDetailsNfe)po;
+				MLBRDocLineDetails saved = (MLBRDocLineDetails)po;
 				
-				if (det.getLBR_NotaFiscalLine_ID() > 0) {	
+				if (saved.getLBR_NotaFiscalLine_ID() > 0) {	
+					MLBRDocLineDetailsNfe det = saved instanceof MLBRDocLineDetailsNfe ? (MLBRDocLineDetailsNfe) saved
+							: new MLBRDocLineDetailsNfe(saved.getCtx(), saved.get_ID(), saved.get_TrxName());
 					boolean shouldContinue = true;
 					
 					// Copiado de outro documento: copia os filhos, salvo quando o IBS/CBS é de outro ano
 					// e o cálculo da linha se repete (extração do preço ou IBS/CBS na base do ICMS)
 					boolean recalculateOnCopy = false;
-					if (det.m_DetailsFrom != null) {
-						MLBRDocLineDetails detailsFrom = det.m_DetailsFrom;
-						det.m_DetailsFrom = null;
+					if (saved.m_DetailsFrom != null) {
+						MLBRDocLineDetails detailsFrom = saved.m_DetailsFrom;
+						saved.m_DetailsFrom = null;
 						recalculateOnCopy = det.isRecalculatedOnCopy(detailsFrom);
 						if (!recalculateOnCopy) {
 							det.copyChildren(detailsFrom);
@@ -240,13 +246,13 @@ public class EventHandler extends AbstractEventHandler {
 						// Frete, seguro e outras despesas compõem a base unificada do IBS/CBS: recalcula só
 						// o IBS/CBS, e só na nota emitida pela organização (a de terceiro guarda o do XML).
 						// Se o cálculo da linha se repete, recalcula a linha inteira.
-						boolean chargesChanged = !newRecord && (det.is_ValueChanged(MLBRDocLineDetailsNfe.COLUMNNAME_FreightAmt)
-								|| det.is_ValueChanged(MLBRDocLineDetailsNfe.COLUMNNAME_InsuredAmount)
-								|| det.is_ValueChanged(MLBRDocLineDetailsNfe.COLUMNNAME_Surcharges));
+						boolean chargesChanged = !newRecord && (saved.is_ValueChanged(MLBRDocLineDetailsNfe.COLUMNNAME_FreightAmt)
+								|| saved.is_ValueChanged(MLBRDocLineDetailsNfe.COLUMNNAME_InsuredAmount)
+								|| saved.is_ValueChanged(MLBRDocLineDetailsNfe.COLUMNNAME_Surcharges));
 						
 						// Calculate (or recalculate) taxes
 						if (det.getLBR_Tax_ID() > 0 &&
-								((!newRecord && (det.is_ValueChanged("LBR_Tax_ID") || det.is_ValueChanged("LBR_GrossAmt") || det.is_ValueChanged("DiscountAmt"))) ||
+								((!newRecord && (saved.is_ValueChanged("LBR_Tax_ID") || saved.is_ValueChanged("LBR_GrossAmt") || saved.is_ValueChanged("DiscountAmt"))) ||
 								(newRecord) || recalculateOnCopy || (chargesChanged && det.isIBSCBSIterative()))
 							) {
 				
