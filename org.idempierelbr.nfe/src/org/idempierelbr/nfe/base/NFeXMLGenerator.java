@@ -124,6 +124,7 @@ import org.idempierelbr.nfe.beans.ValoresICMS;
 import org.idempierelbr.nfe.beans.ValoresRetTrib;
 import org.idempierelbr.nfe.util.AssinaturaDigital;
 import org.idempierelbr.nfe.util.BPartnerUtilNfe;
+import org.idempierelbr.nfe.util.NFeIBSCBSTotUtil;
 import org.idempierelbr.nfe.util.NFeLineUtil;
 import org.idempierelbr.nfe.util.NFeUtil;
 import org.idempierelbr.nfe.util.ValidaXML;
@@ -1741,6 +1742,9 @@ public class NFeXMLGenerator {
 			snTot.setvCBSSN(TextUtil.bigdecimalToString(vCBSSN != null ? vCBSSN : Env.ZERO));
 			ibsCbsTot.setgTribSN(snTot);
 		}
+		
+		// W34-20 (rejeição 1119): com o IBSCBS em algum item, o total vai mesmo sem o gIBSCBS (CST 410)
+		NFeIBSCBSTotUtil.ensureIBSCBSTot(valores, dados.getContent(), vBCIBSCBS);
 		
 		// vNFTot - Valor total com o IBS, a CBS e o IS por fora: a partir de 2027, no regime regular, é
 		// o total da nota, e a soma dos vItem fecha com ele (NT 2025.002-RTC, regras W60-05 e W60-10)
