@@ -20,6 +20,7 @@ public class IBSCBSBean {
 	private String CST;
 	private String cClassTrib;
 	private IBSCBSGrupoBean gIBSCBS;
+	private TribSNGrupoBean gTribSN;
 	
 	public String getCST() {
 		return CST;
@@ -38,5 +39,11 @@ public class IBSCBSBean {
 	}
 	public void setgIBSCBS(IBSCBSGrupoBean gIBSCBS) {
 		this.gIBSCBS = gIBSCBS;
+	}
+	public TribSNGrupoBean getgTribSN() {
+		return gTribSN;
+	}
+	public void setgTribSN(TribSNGrupoBean gTribSN) {
+		this.gTribSN = gTribSN;
 	}	
 }

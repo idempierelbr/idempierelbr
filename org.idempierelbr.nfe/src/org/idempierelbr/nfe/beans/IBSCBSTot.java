@@ -16,6 +16,7 @@ public class IBSCBSTot {
 	private String vBCIBSCBS;
 	private IBSTot gIBS;
 	private CBSTot gCBS;
+	private TribSNTot gTribSN;
 	
 	public String getvBCIBSCBS() {
 		return vBCIBSCBS;
@@ -34,5 +35,11 @@ public class IBSCBSTot {
 	}
 	public void setgCBS(CBSTot gCBS) {
 		this.gCBS = gCBS;
+	}
+	public TribSNTot getgTribSN() {
+		return gTribSN;
+	}
+	public void setgTribSN(TribSNTot gTribSN) {
+		this.gTribSN = gTribSN;
 	}
 }
