@@ -860,7 +860,7 @@ public class WNFeImportDFe implements IFormController, EventListener<Event>, Val
 			item.appendChild(cell(documentNo(nfe), documentKey(nfe)));
 			item.appendChild(cell(nfe.emitName));
 			item.appendChild(cell(format(nfe.dhEmi), nfe.dhEmi));
-			item.appendChild(cell(format(nfe.vNF), nfe.vNF));
+			item.appendChild(cell(format(nfe.getTotal()), nfe.getTotal()));
 			item.appendChild(cell(String.valueOf(items), items));
 			item.appendChild(cell(String.valueOf(pendingItems), pendingItems));
 			item.appendChild(cell(status == null ? "Pronta" : status));

@@ -268,6 +268,8 @@ public class NFeXMLParser {
 
 		nfe.vProd = childAmt(icmsTot, "vProd");
 		nfe.vNF = childAmt(icmsTot, "vNF");
+		// Fora do ICMSTot: o total com o IBS/CBS/IS por fora (NT 2025.002-RTC, W60)
+		nfe.vNFTot = childAmt((Element) icmsTot.getParentNode(), "vNFTot");
 	}
 
 	/**
