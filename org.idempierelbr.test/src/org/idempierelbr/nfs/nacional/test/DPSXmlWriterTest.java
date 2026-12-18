@@ -59,6 +59,14 @@ class DPSXmlWriterTest {
 	}
 
 	@Test
+	void validaRegimeEspecialDeTributacaoOutros() throws Exception {
+		DPSData d = dadosBasicos();
+		d.regEspTrib = "9"; // 9 - Outros (TSRegEspTrib)
+
+		validar(d);
+	}
+
+	@Test
 	void validaDpsSemTomador() throws Exception {
 		validar(dadosBasicos());
 	}

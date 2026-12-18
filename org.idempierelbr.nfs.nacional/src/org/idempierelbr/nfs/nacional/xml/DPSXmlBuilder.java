@@ -35,7 +35,7 @@ import org.idempierelbr.base.model.X_LBR_DocLine_ISSQN;
  *    ajustes especificos do padrão nacional (todos opcionais, por org):
  *      LBR_NFSE_NAC_OPSIMPNAC   1 não optante, 2 MEI, 3 ME/EPP (sobrepõe o LBR_ICMS_REGIME)
  *      LBR_NFSE_NAC_REGAPTRIBSN 1, 2 ou 3 (só para ME/EPP; padrão 1)
- *      LBR_NFSE_NAC_REGESPTRIB  0 a 6 (regime especial de tributação; padrão 0)
+ *      LBR_NFSE_NAC_REGESPTRIB  0 a 6 ou 9 (regime especial de tributação; padrão 0)
  *  - Ambiente: coluna LBR_NFeEnv do tipo de documento (1 = produção, 2 = homologação)
  *  - Substituição: colunas opcionais do LBR_NFS, lidas só se existirem:
  *      LBR_NFSeSubstMotivo        código da justificativa (01-05, 99; padrão 99)
@@ -313,8 +313,8 @@ public class DPSXmlBuilder {
 		}
 
 		String regEsp = MSysConfig.getValue("LBR_NFSE_NAC_REGESPTRIB", "0", client, org).trim();
-		if (!regEsp.matches("[0-6]"))
-			throw new AdempiereException("LBR_NFSE_NAC_REGESPTRIB deve ser de 0 a 6");
+		if (!regEsp.matches("[0-69]"))
+			throw new AdempiereException("LBR_NFSE_NAC_REGESPTRIB deve ser de 0 a 6 ou 9");
 		d.regEspTrib = regEsp;
 	}
 

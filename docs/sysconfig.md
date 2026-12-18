@@ -165,14 +165,14 @@ Todas são lidas no nível da **Organização** (Cliente e Organização), por i
 |---|---|---|---|---|
 | `LBR_NFSE_NAC_OPSIMPNAC` | `1`, `2` ou `3` | *(vazio)* | Organização | Situação do prestador perante o Simples Nacional (`opSimpNac`) |
 | `LBR_NFSE_NAC_REGAPTRIBSN` | `1`, `2` ou `3` | `1` | Organização | Regime de apuração dos tributos para ME/EPP (`regApTribSN`) |
-| `LBR_NFSE_NAC_REGESPTRIB` | `0` a `6` | `0` | Organização | Regime especial de tributação (`regEspTrib`) |
+| `LBR_NFSE_NAC_REGESPTRIB` | `0` a `6` ou `9` | `0` | Organização | Regime especial de tributação (`regEspTrib`) |
 | `LBR_NFSE_NAC_CANCEL_MOTIVO` | `1`, `2` ou `9` | `9` | Organização | Código do motivo do cancelamento, quando a nota não informa o seu |
 
 **`LBR_NFSE_NAC_OPSIMPNAC`** — `1` = não optante, `2` = optante MEI, `3` = optante ME/EPP. Com o valor vazio, o LBR deduz do `LBR_ICMS_REGIME`: `SN` → `3`, qualquer outro → `1`. Valor fora de `1`, `2` ou `3` impede a geração da DPS.
 
 **`LBR_NFSE_NAC_REGAPTRIBSN`** — Só é lido quando a situação do prestador é `3` (ME/EPP). `1` = tributos federais e municipal apurados pelo Simples Nacional; `2` = federais pelo SN e ISSQN fora do SN; `3` = federais e municipal fora do SN. Valor fora dessa faixa impede a geração da DPS.
 
-**`LBR_NFSE_NAC_REGESPTRIB`** — `0` = nenhum, `1` = ato cooperado (cooperativa), `2` = estimativa, `3` = microempresa municipal, `4` = notário ou registrador, `5` = profissional autônomo, `6` = sociedade de profissionais. O leiaute da NFS-e prevê também `9` (outros), que o LBR ainda não aceita: valor fora de `0` a `6` impede a geração da DPS.
+**`LBR_NFSE_NAC_REGESPTRIB`** — `0` = nenhum, `1` = ato cooperado (cooperativa), `2` = estimativa, `3` = microempresa municipal, `4` = notário ou registrador, `5` = profissional autônomo, `6` = sociedade de profissionais, `9` = outros. Valor fora de `0` a `6` ou `9` impede a geração da DPS.
 
 **`LBR_NFSE_NAC_CANCEL_MOTIVO`** — `1` = erro na emissão, `2` = serviço não prestado, `9` = outros (com o texto livre em `xMotivo`). É o valor usado quando a coluna `LBR_NFSeCancelMotivo` da nota está vazia. Valor fora de `1`, `2` ou `9` impede o cancelamento.
 
