@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 
 import org.compiere.model.MOrderLine;
 import org.compiere.model.MTax;
@@ -16,8 +17,10 @@ import org.compiere.util.Env;
 import org.idempierelbr.base.model.MLBRDocLineCOFINS;
 import org.idempierelbr.base.model.MLBRDocLineDetails;
 import org.idempierelbr.base.model.MLBRDocLineDetailsTax;
+import org.idempierelbr.base.model.MLBRDocLineIBSCBS;
 import org.idempierelbr.base.model.MLBRDocLineICMS;
 import org.idempierelbr.base.model.MLBRDocLineIPI;
+import org.idempierelbr.base.model.MLBRDocLineIS;
 import org.idempierelbr.base.model.MLBRDocLineISSQN;
 import org.idempierelbr.base.model.MLBRDocLineImportTax;
 import org.idempierelbr.base.model.MLBRDocLinePIS;
@@ -46,9 +49,10 @@ import org.idempierelbr.base.model.MLBRTax;
  * exceções: NCM monofásico nunca é recuperável, e o ICMS próprio não entra no cálculo
  * quando a linha tem ICMS-ST.
  * <p>
- * IBS, CBS e IS não entram no custo: em 2026 o destaque é informativo (não é pago nem
- * gera crédito), e o LBR ainda não gera o total com os tributos por fora (vNFTot) do
- * regime de 2027. A regra do custo desses tributos deve ser revista junto com o vNFTot.
+ * IBS, CBS e IS seguem a mesma regra a partir de 2027, quando compõem o total do documento
+ * (somados ao preço ou extraídos dele, {@link MLBRDocLineDetails#isIBSCBSInTotal()}): o
+ * recuperável fica fora do custo e o não recuperável soma. Até 2026 o destaque é
+ * informativo (não é pago nem gera crédito) e não entra no custo.
  * <p>
  * Quando é gravado: o {@code PriceCost} é um campo do core, opcional e editável na janela
  * de pedido de compra. O LBR o preenche sempre que mudam os dados de que ele depende
@@ -68,7 +72,8 @@ public class AcquisitionCost {
 	/** Tabelas de impostos da linha que entram no custo */
 	public static final String[] TAX_TABLES = new String[] {
 		MLBRDocLineICMS.Table_Name, MLBRDocLineIPI.Table_Name, MLBRDocLinePIS.Table_Name,
-		MLBRDocLineCOFINS.Table_Name, MLBRDocLineImportTax.Table_Name, MLBRDocLineISSQN.Table_Name
+		MLBRDocLineCOFINS.Table_Name, MLBRDocLineImportTax.Table_Name, MLBRDocLineISSQN.Table_Name,
+		MLBRDocLineIBSCBS.Table_Name, MLBRDocLineIS.Table_Name
 	};
 
 	/**
@@ -174,11 +179,11 @@ public class AcquisitionCost {
 	 * Um grupo sem imposto na tributação da linha não entra no custo.
 	 */
 	private static List<TaxPart> getTaxParts(MOrderLine line, MLBRDocLineDetailsTax details) {
-		Map<Integer, MTax> taxByGroup = getTaxByGroup(line);
-		String ncm = details.getLBR_NCM_ID() > 0 ? details.getLBR_NCM().getValue() : null;
+		Map<Integer, MTax> taxByGroup = getTaxByGroup(line.getCtx(), line.getC_Tax_ID());
+		String ncm = getNCM(details);
 		List<TaxPart> parts = new ArrayList<TaxPart>();
 
-		//	IBS, CBS e IS ficam fora do custo (ver a documentação da classe)
+		addIBSCBS(parts, taxByGroup, ncm, details);
 
 		MLBRDocLineICMS[] icmsLines = MLBRDocLineICMS.getOfDetails(details);
 		if (icmsLines.length > 0) {
@@ -213,6 +218,44 @@ public class AcquisitionCost {
 		return parts;
 	}
 
+	/**
+	 * IBS, CBS e IS da linha de qualquer documento de compra, com a recuperabilidade do imposto
+	 * do grupo na tributação da linha, pela regra da classe. Até 2026 (destaque informativo), a
+	 * lista sai vazia. Para plugins que calculam o custo por conta própria, como o da fatura de
+	 * compra: some {@link TaxPart#costAdjustment()} ao total da linha.
+	 * @param details detalhes da linha
+	 * @param C_Tax_ID imposto da linha (resumo ou não)
+	 * @return parcelas de IBS, CBS e IS
+	 */
+	public static List<TaxPart> getIBSCBSTaxParts(MLBRDocLineDetails details, int C_Tax_ID) {
+		List<TaxPart> parts = new ArrayList<TaxPart>();
+		addIBSCBS(parts, getTaxByGroup(details.getCtx(), C_Tax_ID), getNCM(details), details);
+		return parts;
+	}
+
+	/**	IBS, CBS e IS: só a partir de 2027 (ver a documentação da classe) */
+	private static void addIBSCBS(List<TaxPart> parts, Map<Integer, MTax> taxByGroup, String ncm,
+			MLBRDocLineDetails details) {
+		if (!details.isIBSCBSInTotal())
+			return;
+
+		MLBRDocLineIBSCBS[] ibscbsLines = MLBRDocLineIBSCBS.getOfDetails(details);
+		if (ibscbsLines.length > 0) {
+			MLBRDocLineIBSCBS ibscbs = ibscbsLines[0];
+			add(parts, taxByGroup, ncm, MLBRTax.TAX_GROUP_IBS_UF_NAME, ibscbs.getLBR_IBS_UF_TaxAmt(), ibscbs.isLBR_IBS_UF_IsTaxIncluded());
+			add(parts, taxByGroup, ncm, MLBRTax.TAX_GROUP_IBS_MUN_NAME, ibscbs.getLBR_IBS_Mun_TaxAmt(), ibscbs.isLBR_IBS_Mun_IsTaxIncluded());
+			add(parts, taxByGroup, ncm, MLBRTax.TAX_GROUP_CBS_NAME, ibscbs.getLBR_CBS_TaxAmt(), ibscbs.isLBR_CBS_IsTaxIncluded());
+		}
+
+		MLBRDocLineIS[] isLines = MLBRDocLineIS.getOfDetails(details);
+		if (isLines.length > 0)
+			add(parts, taxByGroup, ncm, MLBRTax.TAX_GROUP_IS_NAME, isLines[0].getLBR_TaxAmt(), isLines[0].isTaxIncluded());
+	}
+
+	private static String getNCM(MLBRDocLineDetails details) {
+		return details.getLBR_NCM_ID() > 0 ? details.getLBR_NCM().getValue() : null;
+	}
+
 	private static void add(List<TaxPart> parts, Map<Integer, MTax> taxByGroup, String ncm,
 			String groupName, BigDecimal amount, boolean included) {
 		if (amount == null || amount.signum() == 0)
@@ -234,11 +277,11 @@ public class AcquisitionCost {
 	 * imposto resumo, ou o próprio imposto. É o mesmo desdobramento que o provedor de
 	 * impostos faz no C_OrderTax ao preparar o pedido, mas não depende dele.
 	 */
-	private static Map<Integer, MTax> getTaxByGroup(MOrderLine line) {
+	private static Map<Integer, MTax> getTaxByGroup(Properties ctx, int C_Tax_ID) {
 		Map<Integer, MTax> taxByGroup = new HashMap<Integer, MTax>();
-		if (line.getC_Tax_ID() <= 0)
+		if (C_Tax_ID <= 0)
 			return taxByGroup;
-		MTax tax = MTax.get(line.getCtx(), line.getC_Tax_ID());
+		MTax tax = MTax.get(ctx, C_Tax_ID);
 		MTax[] taxes = tax.isSummary() ? tax.getChildTaxes(false) : new MTax[] {tax};
 		for (MTax t : taxes) {
 			int groupID = t.get_ValueAsInt("LBR_TaxGroup_ID");

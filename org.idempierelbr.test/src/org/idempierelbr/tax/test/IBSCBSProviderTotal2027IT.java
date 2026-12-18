@@ -17,6 +17,8 @@ import org.compiere.model.MDocType;
 import org.compiere.model.MFactAcct;
 import org.compiere.model.MInvoice;
 import org.compiere.model.MInvoiceLine;
+import org.compiere.model.MOrder;
+import org.compiere.model.MOrderLine;
 import org.compiere.model.MOrgInfo;
 import org.compiere.model.MProduct;
 import org.compiere.model.MTax;
@@ -33,6 +35,7 @@ import org.idempierelbr.base.model.MLBRDocLineDetails;
 import org.idempierelbr.base.model.MLBRDocLineDetailsNfe;
 import org.idempierelbr.base.model.MLBRDocLineDetailsTax;
 import org.idempierelbr.base.model.MLBRDocLineIBSCBS;
+import org.idempierelbr.base.model.MLBRDocLineICMS;
 import org.idempierelbr.base.model.MLBRTax;
 import org.idempierelbr.base.model.MLBRTaxLine;
 import org.idempierelbr.base.model.MLBRNotaFiscal;
@@ -50,7 +53,8 @@ import org.mockito.MockedStatic;
 /**
  * Contabilização da fatura com a CBS a partir de 2027 (Doc_Invoice do LBR): somada ao preço,
  * vai para a conta a receber ou a pagar; extraída do preço, é despesa sobre a receita, como o
- * ICMS. Em todos os casos o lançamento fecha.
+ * ICMS. Em todos os casos o lançamento fecha. Também a Nota Fiscal (vNF e vNFTot) e o custo de
+ * aquisição do pedido de compra (PriceCost), com a CBS recuperável ou não.
  * <p>
  * A fatura é do GardenWorld, com o imposto resumo GST/PST ligado ao provider do LBR, numa
  * transação de impostos de CBS e ICMS de 18% (CST 00): GST faz o papel da CBS e PST o do ICMS.
@@ -65,6 +69,7 @@ class IBSCBSProviderTotal2027IT extends AbstractLBRTestCase {
 
 	/** Dentro do período aberto do GardenWorld (controle automático: até 100 dias à frente) */
 	private static final Timestamp DATE_2027 = TimeUtil.getDay(2027, 1, 11);
+	private static final BigDecimal PRICE = new BigDecimal("100");
 	private static final BigDecimal GROSS = new BigDecimal("1000.00");
 	private static final BigDecimal ICMS = new BigDecimal("180.00");
 	private static final BigDecimal FREIGHT = new BigDecimal("50.00");
@@ -171,6 +176,48 @@ class IBSCBSProviderTotal2027IT extends AbstractLBRTestCase {
 				.satisfies(f -> assertThat(f.getAmtSourceDr()).isEqualByComparingTo(ICMS));
 	}
 
+	// ------------------------------------------------------------ Custo de aquisição
+
+	@Test
+	void purchaseCostLeavesTheRecoverableCBSAddedToThePriceOut() {
+		MOrderLine line = purchaseOrderLine(DATE_2027, false, true);
+		MLBRDocLineDetailsTax details = MLBRDocLineDetailsTax.getOfPO(line);
+		cbs(details);	// pré-condição: há CBS
+
+		assertThat(line.getPriceCost()).as("CBS por fora e recuperável: não entra; ICMS incluído e recuperável: sai")
+				.isEqualByComparingTo(PRICE.subtract(unit(icms(details))));
+	}
+
+	@Test
+	void purchaseCostAddsTheNonRecoverableCBSAddedToThePrice() {
+		MOrderLine line = purchaseOrderLine(DATE_2027, false, false);
+		MLBRDocLineDetailsTax details = MLBRDocLineDetailsTax.getOfPO(line);
+
+		assertThat(line.getPriceCost()).as("CBS por fora e não recuperável: soma ao custo")
+				.isEqualByComparingTo(PRICE.subtract(unit(icms(details))).add(unit(cbs(details))));
+	}
+
+	@Test
+	void purchaseCostLeavesTheRecoverableCBSExtractedFromThePriceOut() {
+		MOrderLine line = purchaseOrderLine(DATE_2027, true, true);
+		MLBRDocLineDetailsTax details = MLBRDocLineDetailsTax.getOfPO(line);
+		assertThat(details.getIBSCBSTotalMode()).isEqualTo(TotalIBSCBS.Modo.EXTRAIDO);
+
+		assertThat(line.getPriceCost()).as("CBS extraída do preço e recuperável: sai do custo, como o ICMS")
+				.isEqualByComparingTo(PRICE.subtract(unit(icms(details))).subtract(unit(cbs(details))));
+	}
+
+	@Test
+	void purchaseCostOf2026LeavesTheInformativeCBSOut() {
+		MOrderLine line = purchaseOrderLine(TimeUtil.getDay(2026, 6, 15), false, true);
+		MLBRDocLineDetailsTax details = MLBRDocLineDetailsTax.getOfPO(line);
+		assertThat(details.isIBSCBSInTotal()).isFalse();
+
+		// Informativa, a CBS de 2026 fica como incluída no preço: se entrasse, sairia do custo
+		assertThat(line.getPriceCost()).as("CBS informativa em 2026, mesmo recuperável, fica fora do custo")
+				.isEqualByComparingTo(PRICE.subtract(unit(icms(details))));
+	}
+
 	// ------------------------------------------------------------ Nota Fiscal
 
 	@Test
@@ -275,6 +322,62 @@ class IBSCBSProviderTotal2027IT extends AbstractLBRTestCase {
 		assertThat(error).as("contabilização da fatura").isNull();
 		invoice.load(getTrxName());
 		return invoice;
+	}
+
+	/**
+	 * Linha de pedido de compra de 10 × 100, com CBS e ICMS 18% (CST 00), recarregada com o custo
+	 * gravado pelo LBR. O ICMS é recuperável; a CBS, conforme o parâmetro (C_Tax.IsSalesTax = N)
+	 */
+	private MOrderLine purchaseOrderLine(Timestamp date, boolean taxIncluded, boolean cbsRecoverable) {
+		recoverable(GST, cbsRecoverable);
+		recoverable(PST, true);
+		MLBRTax tax = lbrTax();
+
+		MOrder order = new MOrder(Env.getCtx(), 0, getTrxName());
+		order.setIsSOTrx(false);
+		order.setC_DocTypeTarget_ID(DictionaryIDs.C_DocType.PURCHASE_ORDER.id);
+		order.setBPartner(MBPartner.get(Env.getCtx(), DictionaryIDs.C_BPartner.SEED_FARM.id));
+		order.setM_PriceList_ID(DictionaryIDs.M_PriceList.PURCHASE.id);
+		order.setDateOrdered(date);
+		order.setDatePromised(date);
+		order.setIsTaxIncluded(taxIncluded);
+		order.set_ValueOfColumn("LBR_TransactionType", "RES");
+		order.saveEx();
+		assertThat(order.isTaxIncluded()).as("pré-condição: lista com ou sem imposto").isEqualTo(taxIncluded);
+
+		MOrderLine line = new MOrderLine(order);
+		line.setProduct(MProduct.get(Env.getCtx(), DictionaryIDs.M_Product.ELM.id));
+		line.setQty(BigDecimal.TEN);
+		line.setPrice(PRICE);
+		line.setC_Tax_ID(GST_PST);
+		line.saveEx();
+
+		MLBRDocLineDetailsTax details = MLBRDocLineDetailsTax.getOfPO(line);
+		assertThat(details).as("detalhes criados pelo LBR ao gravar a linha").isNotNull();
+		details.setLBR_Tax_ID(tax.get_ID());
+		details.setLBR_GrossAmt(GROSS);
+		details.setLBR_QtyTax(BigDecimal.TEN);
+		details.saveEx();
+
+		return new MOrderLine(Env.getCtx(), line.get_ID(), getTrxName());
+	}
+
+	private void recoverable(int C_Tax_ID, boolean recoverable) {
+		MTax tax = new MTax(Env.getCtx(), C_Tax_ID, getTrxName());
+		tax.setIsSalesTax(!recoverable);
+		tax.saveEx();
+	}
+
+	private BigDecimal icms(MLBRDocLineDetails details) {
+		MLBRDocLineICMS[] icms = MLBRDocLineICMS.getOfDetails(details);
+		assertThat(icms).hasSize(1);
+		assertThat(icms[0].getLBR_TaxAmt()).as("pré-condição: ICMS por dentro").isPositive();
+		return icms[0].getLBR_TaxAmt();
+	}
+
+	/** Valor da linha de 10 unidades por unidade */
+	private static BigDecimal unit(BigDecimal lineAmt) {
+		return lineAmt.divide(BigDecimal.TEN);
 	}
 
 	/** Nota Fiscal emitida pela organização, sem documento de origem, de 10 × 100, com CBS e ICMS 18% */
