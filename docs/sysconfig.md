@@ -157,6 +157,25 @@ Parâmetros da integração com as APIs de apuração da CBS da Receita Federal 
 
 **`LBR_RTC_FISCO_OPEN_WAIT_SECONDS`** — Depois de abrir, o processo *Abrir Solicitação ao Fisco* espera a estimativa da Receita (`tEASegundos`, mais 2 segundos de folga; 5 segundos quando ela não informa) e já baixa e importa, como o *Consultar e Importar Solicitação* faria. Se a estimativa passar deste valor, a solicitação fica para a consulta posterior. Com `0`, a abertura só abre. A Receita tem estimado 1 segundo, e o tíquete deixa de existir em menos de um dia: deixar para depois é o que costuma perder o arquivo.
 
+## NFS-e — padrão nacional
+
+Todas são lidas no nível da **Organização** (Cliente e Organização), por isso cada filial pode ter valores diferentes. Servem ao plugin `org.idempierelbr.nfs.nacional`.
+
+| SysConfig | Valores | Padrão | Nível | Para que serve |
+|---|---|---|---|---|
+| `LBR_NFSE_NAC_OPSIMPNAC` | `1`, `2` ou `3` | *(vazio)* | Organização | Situação do prestador perante o Simples Nacional (`opSimpNac`) |
+| `LBR_NFSE_NAC_REGAPTRIBSN` | `1`, `2` ou `3` | `1` | Organização | Regime de apuração dos tributos para ME/EPP (`regApTribSN`) |
+| `LBR_NFSE_NAC_REGESPTRIB` | `0` a `6` | `0` | Organização | Regime especial de tributação (`regEspTrib`) |
+| `LBR_NFSE_NAC_CANCEL_MOTIVO` | `1`, `2` ou `9` | `9` | Organização | Código do motivo do cancelamento, quando a nota não informa o seu |
+
+**`LBR_NFSE_NAC_OPSIMPNAC`** — `1` = não optante, `2` = optante MEI, `3` = optante ME/EPP. Com o valor vazio, o LBR deduz do `LBR_ICMS_REGIME`: `SN` → `3`, qualquer outro → `1`. Valor fora de `1`, `2` ou `3` impede a geração da DPS.
+
+**`LBR_NFSE_NAC_REGAPTRIBSN`** — Só é lido quando a situação do prestador é `3` (ME/EPP). `1` = tributos federais e municipal apurados pelo Simples Nacional; `2` = federais pelo SN e ISSQN fora do SN; `3` = federais e municipal fora do SN. Valor fora dessa faixa impede a geração da DPS.
+
+**`LBR_NFSE_NAC_REGESPTRIB`** — `0` = nenhum, `1` = ato cooperado (cooperativa), `2` = estimativa, `3` = microempresa municipal, `4` = notário ou registrador, `5` = profissional autônomo, `6` = sociedade de profissionais. O leiaute da NFS-e prevê também `9` (outros), que o LBR ainda não aceita: valor fora de `0` a `6` impede a geração da DPS.
+
+**`LBR_NFSE_NAC_CANCEL_MOTIVO`** — `1` = erro na emissão, `2` = serviço não prestado, `9` = outros (com o texto livre em `xMotivo`). É o valor usado quando a coluna `LBR_NFSeCancelMotivo` da nota está vazia. Valor fora de `1`, `2` ou `9` impede o cancelamento.
+
 ## SysConfig do core usadas pelo LBR
 
 Não são próprias do LBR, mas alteram o comportamento de telas do LBR:
