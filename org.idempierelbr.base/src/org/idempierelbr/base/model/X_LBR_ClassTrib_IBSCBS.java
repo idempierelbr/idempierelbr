@@ -34,7 +34,7 @@ public class X_LBR_ClassTrib_IBSCBS extends PO implements I_LBR_ClassTrib_IBSCBS
 	/**
 	 *
 	 */
-	private static final long serialVersionUID = 20261123L;
+	private static final long serialVersionUID = 20261218L;
 
     /** Standard Constructor */
     public X_LBR_ClassTrib_IBSCBS (Properties ctx, int LBR_ClassTrib_IBSCBS_ID, String trxName)
@@ -767,6 +767,39 @@ public class X_LBR_ClassTrib_IBSCBS extends PO implements I_LBR_ClassTrib_IBSCBS
 		if (bd == null)
 			 return Env.ZERO;
 		return bd;
+	}
+
+	/** LBR_tpRBSN AD_Reference_ID=800138 */
+	public static final int LBR_TPRBSN_AD_Reference_ID=800138;
+	/** Não é receita bruta = 0 */
+	public static final String LBR_TPRBSN_NãoÉReceitaBruta = "0";
+	/** Receita bruta - interna = 1 */
+	public static final String LBR_TPRBSN_ReceitaBruta_Interna = "1";
+	/** Receita bruta - interna sem cálculo de IBS e CBS = 2 */
+	public static final String LBR_TPRBSN_ReceitaBruta_InternaSemCálculoDeIBSECBS = "2";
+	/** Receita bruta - exportação direta = 3 */
+	public static final String LBR_TPRBSN_ReceitaBruta_ExportaçãoDireta = "3";
+	/** Receita bruta - exportação indireta = 4 */
+	public static final String LBR_TPRBSN_ReceitaBruta_ExportaçãoIndireta = "4";
+	/** Receita bruta - mercado interno e exportação = 5 */
+	public static final String LBR_TPRBSN_ReceitaBruta_MercadoInternoEExportação = "5";
+	/** Fornecimento incompatível com SN = 9 */
+	public static final String LBR_TPRBSN_FornecimentoIncompatívelComSN = "9";
+	/** Set Tipo de Receita Bruta do Simples Nacional.
+		@param LBR_tpRBSN Tipo de receita bruta do Simples Nacional da classificação tributária (NT 2026.005, tpRBSN). Define se a receita do item é tributada pelo IBS e pela CBS do Simples.
+	*/
+	public void setLBR_tpRBSN (String LBR_tpRBSN)
+	{
+
+		set_Value (COLUMNNAME_LBR_tpRBSN, LBR_tpRBSN);
+	}
+
+	/** Get Tipo de Receita Bruta do Simples Nacional.
+		@return Tipo de receita bruta do Simples Nacional da classificação tributária (NT 2026.005, tpRBSN). Define se a receita do item é tributada pelo IBS e pela CBS do Simples.
+	  */
+	public String getLBR_tpRBSN()
+	{
+		return (String)get_Value(COLUMNNAME_LBR_tpRBSN);
 	}
 
 	/** Set Name.

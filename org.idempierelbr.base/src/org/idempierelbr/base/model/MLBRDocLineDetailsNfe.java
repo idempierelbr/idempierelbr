@@ -176,6 +176,7 @@ public class MLBRDocLineDetailsNfe extends MLBRDocLineDetailsTax implements IDoc
 				//	params.put("IVA", getAdjustedIva().divide(Env.ONEHUNDRED, 4, BigDecimal.ROUND_HALF_UP));
 			
 				MLBRTax tax = new MLBRTax (getCtx(), getLBR_Tax_ID(), get_TrxName());
+				setIBSCBSParams(params);
 				tax.calculate (nf.isTaxIncluded(), nf.getDateDoc(), params, nf.get_ValueAsString("LBR_TransactionType"));
 			}
 		}

@@ -243,6 +243,7 @@ public class MLBRDocLineDetailsTax extends MLBRDocLineDetails implements IDocLin
 				//	params.put("IVA", getAdjustedIva().divide(Env.ONEHUNDRED, 4, BigDecimal.ROUND_HALF_UP));
 			
 				MLBRTax tax = new MLBRTax (getCtx(), getLBR_Tax_ID(), get_TrxName());
+				setIBSCBSParams(params);
 				tax.calculate (order.isTaxIncluded(), order.getDateOrdered(), params, order.get_ValueAsString("LBR_TransactionType"));
 			}
 		} else if (MInvoiceLine.Table_Name.equals(poLine.get_TableName())) {
@@ -269,6 +270,7 @@ public class MLBRDocLineDetailsTax extends MLBRDocLineDetails implements IDocLin
 				//	params.put("IVA", getAdjustedIva().divide(Env.ONEHUNDRED, 4, BigDecimal.ROUND_HALF_UP));
 				
 				MLBRTax tax = new MLBRTax (getCtx(), getLBR_Tax_ID(), get_TrxName());
+				setIBSCBSParams(params);
 				tax.calculate (invoice.isTaxIncluded(), invoice.getDateInvoiced(), params, invoice.get_ValueAsString("LBR_TransactionType"));
 			}
 		} else if (MRMALine.Table_Name.equals(poLine.get_TableName())) {
@@ -307,6 +309,7 @@ public class MLBRDocLineDetailsTax extends MLBRDocLineDetails implements IDocLin
 				}
 				
 				MLBRTax tax = new MLBRTax (getCtx(), getLBR_Tax_ID(), get_TrxName());
+				setIBSCBSParams(params);
 				tax.calculate (rma.isTaxIncluded(), rma.getInOut().getMovementDate(), params, transactionType);
 			}
 		}
@@ -354,30 +357,36 @@ public class MLBRDocLineDetailsTax extends MLBRDocLineDetails implements IDocLin
 			return success;
 		
 		if (getC_OrderLine_ID() > 0 || getC_InvoiceLine_ID() > 0 || getM_RMALine_ID() > 0) {		
+			// Copiado de outro documento: copia os filhos, salvo quando o IBS/CBS é de outro ano e o
+			// cálculo da linha se repete (extração do preço ou IBS/CBS na base do ICMS)
+			boolean recalculateOnCopy = false;
 			if (m_DetailsFrom != null) {
-				copyChildren(m_DetailsFrom);			
+				MLBRDocLineDetails detailsFrom = m_DetailsFrom;
 				m_DetailsFrom = null;
-				return true;
+				recalculateOnCopy = isRecalculatedOnCopy(detailsFrom);
+				if (!recalculateOnCopy) {
+					copyChildren(detailsFrom);
+					return true;
+				}
 			}
+			
+			// Frete, seguro e outras despesas compõem a base unificada do IBS/CBS, mas não disparam o
+			// recálculo da linha. Quando chegam depois do cálculo (Ratear Valor para os Detalhes, frete
+			// do PDV, outras despesas de uma customização), recalcula só o IBS/CBS. Se o cálculo da
+			// linha se repete (extração do preço ou IBS/CBS na base do ICMS), recalcula a linha inteira.
+			boolean chargesChanged = !newRecord && (is_ValueChanged(COLUMNNAME_FreightAmt)
+					|| is_ValueChanged(COLUMNNAME_InsuredAmount) || is_ValueChanged(COLUMNNAME_Surcharges));
 			
 			// Calculate (or recalculate) taxes
 			if (getLBR_Tax_ID() > 0 &&
 					((!newRecord && (is_ValueChanged("LBR_Tax_ID") || is_ValueChanged("LBR_GrossAmt") || is_ValueChanged("DiscountAmt"))) ||
-					(newRecord))
+					(newRecord) || recalculateOnCopy || (chargesChanged && isIBSCBSIterative()))
 				) {
 	
-				deleteChildren();
-				
-				// Array para somar os impostos de todas as linhas
-				Map<Integer, Object[]> taxes = new HashMap<Integer, Object[]>();
-				MLBRTax tax = new MLBRTax (getCtx(), getLBR_Tax_ID(), get_TrxName());
-				
 				if (getC_OrderLine_ID() > 0) {
 					MOrderLine orderLine = new MOrderLine(getCtx(), getC_OrderLine_ID(), get_TrxName());
 					MOrder order = orderLine.getParent();
-					calculateTaxes(order, orderLine);
-					processTax(taxes, tax, orderLine.getC_Tax_ID());
-					createChildren(taxes, tax, orderLine.getC_Tax_ID(),
+					calculateChildren(() -> calculateTaxes(order, orderLine), orderLine.getC_Tax_ID(),
 							(MProduct) orderLine.getM_Product(),
 							order.getC_BPartner_ID(),
 							order.getC_BPartner_Location_ID(),
@@ -388,9 +397,7 @@ public class MLBRDocLineDetailsTax extends MLBRDocLineDetails implements IDocLin
 				} else if (getC_InvoiceLine_ID() > 0) {
 					MInvoiceLine invoiceLine = new MInvoiceLine(getCtx(), getC_InvoiceLine_ID(), get_TrxName());
 					MInvoice invoice = invoiceLine.getParent();
-					calculateTaxes(invoice, invoiceLine);
-					processTax(taxes, tax, invoiceLine.getC_Tax_ID());
-					createChildren(taxes, tax, invoiceLine.getC_Tax_ID(),
+					calculateChildren(() -> calculateTaxes(invoice, invoiceLine), invoiceLine.getC_Tax_ID(),
 							(MProduct) invoiceLine.getM_Product(),
 							invoice.getC_BPartner_ID(),
 							invoice.getC_BPartner_Location_ID(),
@@ -406,9 +413,7 @@ public class MLBRDocLineDetailsTax extends MLBRDocLineDetails implements IDocLin
 					MOrder originalOrder = rma.getOriginalOrder();
 
 					// 
-					calculateTaxes(rma, rmaLine);
-					processTax(taxes, tax, rmaLine.getC_Tax_ID());
-					createChildren(taxes, tax, rmaLine.getC_Tax_ID(),
+					calculateChildren(() -> calculateTaxes(rma, rmaLine), rmaLine.getC_Tax_ID(),
 							(MProduct) rmaLine.getM_Product(),
 							rma.getC_BPartner_ID(),
 							originalOrder.getC_BPartner_Location_ID(),
@@ -418,11 +423,7 @@ public class MLBRDocLineDetailsTax extends MLBRDocLineDetails implements IDocLin
 					rmaLine.updateHeaderAmt();
 				}
 			}
-			// Frete, seguro e outras despesas compõem a base unificada do IBS/CBS, mas não disparam o
-			// recálculo da linha. Quando chegam depois do cálculo (Ratear Valor para os Detalhes, frete
-			// do PDV, outras despesas de uma customização), recalcula só o IBS/CBS.
-			else if (!newRecord && (is_ValueChanged(COLUMNNAME_FreightAmt) || is_ValueChanged(COLUMNNAME_InsuredAmount)
-					|| is_ValueChanged(COLUMNNAME_Surcharges)) && recalculateIBSCBS()) {
+			else if (chargesChanged && recalculateIBSCBS()) {
 				if (getC_OrderLine_ID() > 0)
 					new MOrderLine(getCtx(), getC_OrderLine_ID(), get_TrxName()).updateHeaderTax();
 				else if (getC_InvoiceLine_ID() > 0)

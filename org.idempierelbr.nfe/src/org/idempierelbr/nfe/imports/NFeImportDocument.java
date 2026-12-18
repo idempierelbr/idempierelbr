@@ -97,6 +97,8 @@ public class NFeImportDocument {
 
 	public BigDecimal vProd;
 	public BigDecimal vNF;
+	/** Valor total com o IBS, a CBS e o IS por fora ({@code vNFTot}), informado a partir de 2027 */
+	public BigDecimal vNFTot;
 	public BigDecimal vTroco;
 
 	/** Informações complementares de interesse do contribuinte ({@code infCpl}) */
@@ -135,6 +137,15 @@ public class NFeImportDocument {
 	/** @return true se a NF-e está autorizada (cStat 100 ou 150) */
 	public boolean isAuthorized() {
 		return "100".equals(cStat) || "150".equals(cStat);
+	}
+
+	/**
+	 * Total da nota, o que será cobrado: o {@code vNFTot} quando informado (a partir de 2027,
+	 * com o IBS/CBS/IS por fora, NT 2025.002-RTC, W60), senão o {@code vNF}
+	 * @return total, ou nulo sem os dois
+	 */
+	public BigDecimal getTotal() {
+		return vNFTot != null ? vNFTot : vNF;
 	}
 
 	/** @return itens que o de-para não resolveu */

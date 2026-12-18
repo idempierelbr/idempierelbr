@@ -42,6 +42,7 @@ public class ProdutosNFEBean {
 	private String vDesc;
 	private String vOutro;
 	private String indTot;
+	private String cAtivSN;
 	private String xPed;
 	private String nItemPed;
 	private String nFCI;
@@ -221,6 +222,12 @@ public class ProdutosNFEBean {
 	}
 	public void setIndTot(String indTot) {
 		this.indTot = indTot;
+	}
+	public String getcAtivSN() {
+		return cAtivSN;
+	}
+	public void setcAtivSN(String cAtivSN) {
+		this.cAtivSN = cAtivSN;
 	}
 	public String getxPed() {
 		return xPed;

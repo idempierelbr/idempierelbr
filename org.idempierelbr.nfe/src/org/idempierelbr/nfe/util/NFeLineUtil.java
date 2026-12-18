@@ -28,6 +28,7 @@ import org.idempierelbr.base.model.MLBRNotaFiscalDI;
 import org.idempierelbr.base.model.MLBRNotaFiscalLine;
 import org.idempierelbr.base.util.TextUtil;
 import org.idempierelbr.nfe.beans.CBSGrupoBean;
+import org.idempierelbr.nfe.beans.CBSSNGrupoBean;
 import org.idempierelbr.nfe.beans.COFINSBean;
 import org.idempierelbr.nfe.beans.COFINSGrupoBean;
 import org.idempierelbr.nfe.beans.COFINSSTBean;
@@ -37,6 +38,7 @@ import org.idempierelbr.nfe.beans.DifGrupoBean;
 import org.idempierelbr.nfe.beans.IBSCBSBean;
 import org.idempierelbr.nfe.beans.IBSCBSGrupoBean;
 import org.idempierelbr.nfe.beans.IBSMunGrupoBean;
+import org.idempierelbr.nfe.beans.IBSSNGrupoBean;
 import org.idempierelbr.nfe.beans.IBSUFGrupoBean;
 import org.idempierelbr.nfe.beans.ICMSBean;
 import org.idempierelbr.nfe.beans.ICMSGrupoBean;
@@ -51,6 +53,7 @@ import org.idempierelbr.nfe.beans.PISGrupoBean;
 import org.idempierelbr.nfe.beans.PISSTBean;
 import org.idempierelbr.nfe.beans.RedGrupoBean;
 import org.idempierelbr.nfe.beans.TribRegularGrupoBean;
+import org.idempierelbr.nfe.beans.TribSNGrupoBean;
 import org.idempierelbr.nfe.model.NFTaxProvider;
 
 public class NFeLineUtil {
@@ -103,7 +106,11 @@ public class NFeLineUtil {
 			if (ibsCbsLines[0].getLBR_ClassTrib_IBSCBS() == null)
 				throw new AdempiereException(prefixException + "'@LBR_ClassTrib_IBSCBS_ID@'");			
 			ibsCbs.setcClassTrib(ibsCbsLines[0].getLBR_ClassTrib_IBSCBS().getValue());
-			
+
+			// Optante do Simples Nacional (CRT 1): composição do IBS/CBS que ele paga no Simples, sem o
+			// gIBSCBS do regime regular (NT 2026.005 v1.01, item 2.3 e grupo UB115a)
+			ibsCbs.setgTribSN(getTribSNBean(ibsCbsLines[0]));
+
 			// Se não tem Base de Cálculo, retorna apenas informações acima
 			if (ibsCbsLines[0].getLBR_TaxBaseAmt() == null)
 				return ibsCbs;
@@ -297,6 +304,31 @@ public class NFeLineUtil {
 	 * 	Alíquota ou percentual de IBS/CBS no XML (TDec_0302_04): de 2 a 4 casas, como a
 	 * 	Calculadora RTC publica. Com 2 casas fixas, uma alíquota como 8,8123 % perderia precisão.
 	 */
+	/**
+	 *	Grupo gTribSN do item: só quando a linha tem a CBS do Simples calculada (alíquota efetiva
+	 *	informada e cClassTrib de receita tributada). O gIBSSN sai só com a alíquota do IBS.
+	 *	@return bean ou null
+	 */
+	private static TribSNGrupoBean getTribSNBean(MLBRDocLineIBSCBS line) {
+		BigDecimal pCBSSN = (BigDecimal) line.get_Value(MLBRDocLineIBSCBS.COLUMNNAME_LBR_CBSSN_TaxRate);
+		if (pCBSSN == null)
+			return null;
+
+		TribSNGrupoBean g = new TribSNGrupoBean();
+		BigDecimal pIBSSN = (BigDecimal) line.get_Value(MLBRDocLineIBSCBS.COLUMNNAME_LBR_IBSSN_TaxRate);
+		if (pIBSSN != null) {
+			IBSSNGrupoBean gIBSSN = new IBSSNGrupoBean();
+			gIBSSN.setpIBSSN(aliquota(pIBSSN));
+			gIBSSN.setvIBSSN(TextUtil.bigdecimalToString(line.getLBR_IBSSN_TaxAmt()));
+			g.setgIBSSN(gIBSSN);
+		}
+		CBSSNGrupoBean gCBSSN = new CBSSNGrupoBean();
+		gCBSSN.setpCBSSN(aliquota(pCBSSN));
+		gCBSSN.setvCBSSN(TextUtil.bigdecimalToString(line.getLBR_CBSSN_TaxAmt()));
+		g.setgCBSSN(gCBSSN);
+		return g;
+	}
+
 	private static String aliquota(BigDecimal value) {
 		if (value == null)
 			return TextUtil.ZERO_STRING;

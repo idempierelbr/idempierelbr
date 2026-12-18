@@ -35,12 +35,15 @@ Alterações em `AD_SysConfig` são lidas em cache; reinicie o servidor ou use *
 | `LBR_USE_ICMS_MATRIX` | Y/N | `Y` *(no seed)* | Cliente | Aplica a Matriz de ICMS no cálculo de impostos |
 | `LBR_USE_ISS_MATRIX` | Y/N | `Y` *(no seed)* | Cliente | Aplica a Matriz de ISS no cálculo de impostos |
 | `LBR_PRODUCT_FISCAL_NAME_SIMPLIFIED` | Y/N | `N` | Organização | Usa a Categoria do Produto como descrição fiscal do item |
+| `LBR_ICMS_BASE_INCLUDES_IBSCBS` | Y/N | `N` | Organização | A partir de 2027, inclui o IBS e a CBS na base do ICMS próprio |
 
 **`LBR_ICMS_REGIME`** — `TN` = Regime Normal, `SN` = Simples Nacional. Define onde a CST/CSOSN é gravada nos detalhes da linha (`LBR_ICMS_TaxStatusTN` ou `LBR_ICMS_TaxStatusSN`) e o CRT enviado no XML da NF-e: `TN` → `3` (Regime Normal), `SN` → `1` (Simples Nacional). Qualquer outro valor resulta em CRT em branco no XML.
 
 **`LBR_USE_ICMS_MATRIX` / `LBR_USE_ISS_MATRIX`** — Com `N`, a consulta à matriz correspondente devolve vazio e as alíquotas cadastradas em **Matriz de ICMS** (origem × destino) ou **Matriz de ISS** (região/cidade/produto) deixam de ser consideradas — o cálculo passa a depender apenas da configuração de impostos do produto/parceiro.
 
 **`LBR_PRODUCT_FISCAL_NAME_SIMPLIFIED`** — Com `Y`, a descrição do item que vai para o documento fiscal (e daí para o XML) passa a ser o nome da **Categoria do Produto** em vez do nome do produto. Usado por quem precisa de descrição genérica no documento.
+
+**`LBR_ICMS_BASE_INCLUDES_IBSCBS`** — A LC 214/2025 só tira o ICMS da base do IBS e da CBS; não diz se o IBS e a CBS entram na base do ICMS. Alguns Fiscos estaduais exigem a inclusão a partir de 2027 (SP, por exemplo, na Resposta à Consulta 32.303/2025). Com `Y`, nos documentos de 2027 em diante emitidos no regime regular, o IBS (UF e município) e a CBS da linha entram na base do ICMS próprio. A conta fica circular, porque o ICMS sai da base do IBS e da CBS: o LBR recalcula a linha até os valores pararem de mudar. ST, DIFAL e importação continuam sem o IBS e a CBS na base. Com `N` (padrão), a base do ICMS fica como antes. O valor é lido pela organização do documento: ligue só nas organizações das UFs que exigem a inclusão.
 
 ## NF-e — emissão
 

@@ -2,6 +2,7 @@ package org.idempierelbr.nfe.base;
 
 import java.io.File;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.sql.Timestamp;
 import java.util.Calendar;
 import java.util.List;
@@ -11,6 +12,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.adempiere.exceptions.AdempiereException;
+import org.adempiere.model.POWrapper;
 import org.compiere.model.MAttachment;
 import org.compiere.model.MBPartner;
 import org.compiere.model.MBPartnerLocation;
@@ -29,8 +31,10 @@ import org.compiere.model.MUOM;
 import org.compiere.model.X_C_City;
 import org.compiere.util.CLogger;
 import org.compiere.util.Env;
+import org.idempierelbr.base.ibscbs.TotalIBSCBS;
 import org.idempierelbr.base.model.MLBRCFOP;
 import org.idempierelbr.base.model.MLBRDocLineDetailsNfe;
+import org.idempierelbr.base.model.MLBRDocLineIBSCBS;
 import org.idempierelbr.base.model.MLBRDocLineICMS;
 import org.idempierelbr.base.model.MLBRIBPTax;
 import org.idempierelbr.base.model.MLBRNFeWebService;
@@ -43,6 +47,7 @@ import org.idempierelbr.base.model.MLBRNotaFiscalPay;
 import org.idempierelbr.base.model.MLBRNotaFiscalPaySched;
 import org.idempierelbr.base.model.MLBRNotaFiscalTax;
 import org.idempierelbr.base.model.MLBRNotaFiscalTransp;
+import org.idempierelbr.base.model.MLBRTaxName;
 import org.idempierelbr.base.model.NFeDebitCreditType;
 import org.idempierelbr.base.model.X_LBR_CEST;
 import org.idempierelbr.base.model.X_LBR_NotaFiscalNote;
@@ -55,6 +60,7 @@ import org.idempierelbr.base.util.NFeContingency;
 import org.idempierelbr.base.util.RemoverAcentos;
 import org.idempierelbr.base.util.TextUtil;
 import org.idempierelbr.base.wrapper.I_W_C_BPartner;
+import org.idempierelbr.base.wrapper.I_W_M_Product;
 import org.idempierelbr.nfe.beans.AdicoesDI;
 import org.idempierelbr.nfe.beans.CBSTot;
 import org.idempierelbr.nfe.beans.COFINSBean;
@@ -110,9 +116,12 @@ import org.idempierelbr.nfe.beans.TransporteLacres;
 import org.idempierelbr.nfe.beans.TransporteReboque;
 import org.idempierelbr.nfe.beans.TransporteRetencao;
 import org.idempierelbr.nfe.beans.TransporteVol;
+import org.idempierelbr.nfe.beans.TribSNGrupoBean;
+import org.idempierelbr.nfe.beans.TribSNTot;
 import org.idempierelbr.nfe.beans.TributosInciBean;
 import org.idempierelbr.nfe.beans.Valores;
 import org.idempierelbr.nfe.beans.ValoresICMS;
+import org.idempierelbr.nfe.beans.ValoresRetTrib;
 import org.idempierelbr.nfe.util.AssinaturaDigital;
 import org.idempierelbr.nfe.util.BPartnerUtilNfe;
 import org.idempierelbr.nfe.util.NFeLineUtil;
@@ -294,6 +303,11 @@ public class NFeXMLGenerator {
 
 		Timestamp datedoc = nf.getDateDoc();
 		Timestamp dateSaiEnt = nf.getDateDelivered();
+		
+		// Optante do Simples Nacional sem o regime regular do IBS/CBS, a partir de 2027: cAtivSN em todo
+		// item e gTribSN (NT 2026.005 v1.01)
+		boolean isSimplesNacional = "1".equals(CRT) && datedoc != null
+				&& datedoc.toLocalDateTime().getYear() >= TotalIBSCBS.ANO_INICIO;
 		String aamm = TextUtil.timeToString(datedoc, "yyMM");
 		String orgCPNJ = TextUtil.removeCNPJMask(bpLinked2Org.get_ValueAsString("LBR_CNPJ"));
 		String LBR_UnidentifiedCustomerCPF = TextUtil.formatStringCodes(nf.get_ValueAsString("LBR_UnidentifiedCustomerCPF"));
@@ -952,6 +966,12 @@ public class NFeXMLGenerator {
 		MLBRNotaFiscalLine[] nfLines = nf.getLines();
 		int linhaNF = 1;
 		
+		// A partir de 2027, no regime regular, o IBS/CBS/IS compõe o total (vNFTot e vItem). Extraído
+		// do preço, ele sai do vProd, do vDesc, do vFrete, do vSeg e do vOutro dos itens, e dos totais
+		boolean ibscbsInTotal = nf.isIBSCBSInTotal();
+		BigDecimal extractedProd = Env.ZERO, extractedDesc = Env.ZERO, extractedFrete = Env.ZERO;
+		BigDecimal extractedSeg = Env.ZERO, extractedOutro = Env.ZERO, totalItems = Env.ZERO;
+		
 		for (MLBRNotaFiscalLine nfLine : nfLines) {
 			String prefixLineMandatory = ", @Field@ @IsMandatory@: ";
 			
@@ -1034,12 +1054,33 @@ public class NFeXMLGenerator {
 			if (nfLine.getPriceActual() == null)
 				return "@Line@: " + nfLine.getLine() + prefixLineMandatory + "'@PriceActual@'";
 			
-			produtos.setvUnCom(TextUtil.bigdecimalToString(nfLine.getPriceActual(),10));
-			
 			if (details.getLBR_GrossAmt() == null)
 				return "@Line@: " + nfLine.getLine() + prefixLineMandatory + "'@LBR_GrossAmt@'";
 			
-			produtos.setvProd(TextUtil.bigdecimalToString(details.getLBR_GrossAmt()));
+			// Com o desconto impresso, o preço da linha já vem descontado e o vProd é o valor
+			// bruto, da lista de preços. Os preços unitários saem do valor bruto, para que o
+			// vProd feche com qCom x vUnCom e com qTrib x vUnTrib; o desconto vai no vDesc
+			boolean isDiscountInLine = MLBRDocLineDetailsNfe.getDiscountInLineAmt(
+					details.getLBR_GrossAmt(), nfLine.getLineNetAmt(), details.getDiscountAmt()).signum() != 0;
+			
+			BigDecimal priceCom = nfLine.getPriceActual();
+			if (isDiscountInLine && nfLine.getQty().signum() != 0)
+				priceCom = details.getLBR_GrossAmt().divide(nfLine.getQty(), 10, RoundingMode.HALF_UP);
+			
+			// IBS/CBS/IS extraído do preço (lista de preços com imposto, a partir de 2027): o vProd e os
+			// preços unitários saem sem ele, e o preço comercial com ele vai só no DANFE (NT 2026.010)
+			boolean extracted = details.isIBSCBSExtracted();
+			TotalIBSCBS.Liquido net = extracted ? details.getNetAmounts() : null;
+			BigDecimal vProd = details.getLBR_GrossAmt();
+			if (extracted) {
+				vProd = net.getvProd().multiply(BigDecimal.valueOf(details.getLBR_GrossAmt().signum()));
+				if (nfLine.getQty().signum() != 0)
+					priceCom = vProd.divide(nfLine.getQty(), 10, RoundingMode.HALF_UP);
+				extractedProd = extractedProd.add(details.getLBR_GrossAmt().subtract(vProd));
+			}
+			
+			produtos.setvUnCom(TextUtil.bigdecimalToString(priceCom,10));
+			produtos.setvProd(TextUtil.bigdecimalToString(vProd));
 			
 			// GTIN da unidade tributável, com a mesma regra do cEAN: em branco a SEFAZ
 			// rejeita com 888. Na mesma unidade da comercial, vai o próprio cEAN. O
@@ -1069,25 +1110,55 @@ public class NFeXMLGenerator {
 			if (details.getLBR_PriceTax() == null)
 				return "@Line@: " + nfLine.getLine() + prefixLineMandatory + "'@LBR_PriceTax@'";
 			
-			produtos.setvUnTrib(TextUtil.bigdecimalToString(details.getLBR_PriceTax(), 10));
+			BigDecimal priceTax = details.getLBR_PriceTax();
+			if ((isDiscountInLine || extracted) && details.getLBR_QtyTax().signum() != 0)
+				priceTax = vProd.divide(details.getLBR_QtyTax(), 10, RoundingMode.HALF_UP);
+			
+			produtos.setvUnTrib(TextUtil.bigdecimalToString(priceTax, 10));
+			
+			BigDecimal freight = details.getFreightAmt();
+			BigDecimal insurance = details.getInsuredAmount();
+			BigDecimal discountAmt = details.getDiscountAmt() == null ? null : details.getDiscountAmt().abs();
+			BigDecimal surcharges = details.getSurcharges();
+			if (extracted) {
+				extractedFrete = extractedFrete.add(freight.abs().subtract(net.getvFrete()));
+				extractedSeg = extractedSeg.add(insurance.abs().subtract(net.getvSeg()));
+				extractedDesc = extractedDesc.add(discountAmt.subtract(net.getvDesc()));
+				extractedOutro = extractedOutro.add(surcharges.abs().subtract(net.getvOutro()));
+				freight = net.getvFrete();
+				insurance = net.getvSeg();
+				discountAmt = net.getvDesc();
+				surcharges = net.getvOutro();
+			}
 			
 			// freight
-			if (details.getFreightAmt() != null && details.getFreightAmt().compareTo(Env.ZERO) != 0)
-				produtos.setvFrete(TextUtil.bigdecimalToString(details.getFreightAmt()));
+			if (freight != null && freight.compareTo(Env.ZERO) != 0)
+				produtos.setvFrete(TextUtil.bigdecimalToString(freight));
 
 			// insurance
-			if (details.getInsuredAmount() != null && details.getInsuredAmount().compareTo(Env.ZERO) != 0)
-				produtos.setvSeg(TextUtil.bigdecimalToString(details.getInsuredAmount()));
+			if (insurance != null && insurance.compareTo(Env.ZERO) != 0)
+				produtos.setvSeg(TextUtil.bigdecimalToString(insurance));
 			
 			// Discount
-			if (details.getDiscountAmt() != null && details.getDiscountAmt().compareTo(Env.ZERO) != 0)
-				produtos.setvDesc(TextUtil.bigdecimalToString(details.getDiscountAmt().abs(),2));
+			if (discountAmt != null && discountAmt.compareTo(Env.ZERO) != 0)
+				produtos.setvDesc(TextUtil.bigdecimalToString(discountAmt,2));
 			
 			// Surcharges
-			if (details.getSurcharges() != null && details.getSurcharges().compareTo(Env.ZERO) != 0)
-				produtos.setvOutro(TextUtil.bigdecimalToString(details.getSurcharges()));
+			if (surcharges != null && surcharges.compareTo(Env.ZERO) != 0)
+				produtos.setvOutro(TextUtil.bigdecimalToString(surcharges));
 			
 			produtos.setIndTot(details.isLBR_IsGrossAmtInTotal() ? "1" : "0");
+			
+			// Código de atividade do Simples Nacional (I17d), em cada item: o calculado com o IBS/CBS
+			// da linha ou, sem ele, o do produto (NT 2026.005 v1.01, item 2.2)
+			if (isSimplesNacional) {
+				MLBRDocLineIBSCBS[] ibscbsLines = MLBRDocLineIBSCBS.getOfDetails(details);
+				String cAtivSN = ibscbsLines.length > 0 ? ibscbsLines[0].getLBR_cAtivSN() : null;
+				if (cAtivSN == null || cAtivSN.isEmpty())
+					cAtivSN = POWrapper.create(prdt, I_W_M_Product.class).getLBR_cAtivSN();
+				if (cAtivSN != null && !cAtivSN.isEmpty())
+					produtos.setcAtivSN(cAtivSN);
+			}
 						
 			// Combustíveis e lubrificantes
 			MLBRNotaFiscalLineComb mNFLineComb = MLBRNotaFiscalLineComb.getOfPO(nfLine);
@@ -1152,6 +1223,14 @@ public class NFeXMLGenerator {
 						? String.valueOf(detBean.nItem) : null;
 
 				detBean.DFeReferenciado = new DFeReferenciadoBean(refDFeChaveAcesso, refNItem);
+			}
+
+			// Valor total do item, com o IBS/CBS/IS: a soma dos itens fecha com o vNFTot (NT 2025.002-RTC,
+			// regras VB01-05 e W60-10)
+			if (ibscbsInTotal) {
+				BigDecimal vItem = getVItem(nfLine, details);
+				detBean.vItem = TextUtil.bigdecimalToString(vItem);
+				totalItems = totalItems.add(vItem);
 			}
 
 			dados.add(detBean);
@@ -1292,22 +1371,54 @@ public class NFeXMLGenerator {
 		valoresicms.setvST(TextUtil.ZERO_STRING); // vST - Valor Total do ICMS ST
 		valoresicms.setvFCPST(TextUtil.bigdecimalToString(Env.ZERO));
 		valoresicms.setvFCPSTRet(TextUtil.bigdecimalToString(Env.ZERO));
-		valoresicms.setvProd(TextUtil.bigdecimalToString(nf.getTotalLines())); // vProd - Valor Total dos produtos e serviços
-		valoresicms.setvFrete(TextUtil.bigdecimalToString(nf.getTotalFreight())); // vFrete - Valor Total do Frete
-		valoresicms.setvSeg(TextUtil.bigdecimalToString(nf.getTotalInsurance())); // vSeg - Valor Total do Seguro
-		valoresicms.setvOutro(TextUtil.bigdecimalToString(nf.getTotalSurcharges())); // vOutro - Despesa acessórias
-		valoresicms.setvDesc(TextUtil.bigdecimalToString(nf.getDiscount())); // vDesc - Valor Total do Desconto
+		// vProd - Valor Total dos produtos e serviços: o valor bruto das linhas, com o desconto
+		// impresso (que já está no TotalLines) somado de volta, porque ele vai no vDesc
+		// Com o IBS/CBS/IS extraído do preço, os totais saem sem ele, como os itens
+		BigDecimal discount = nf.getDiscount();
+		valoresicms.setvProd(TextUtil.bigdecimalToString(nf.getTotalLines()
+				.add(discount.subtract(nf.getDiscountNotInLines())).subtract(extractedProd)));
+		valoresicms.setvFrete(TextUtil.bigdecimalToString(nf.getTotalFreight().subtract(extractedFrete))); // vFrete - Valor Total do Frete
+		valoresicms.setvSeg(TextUtil.bigdecimalToString(nf.getTotalInsurance().subtract(extractedSeg))); // vSeg - Valor Total do Seguro
+		valoresicms.setvOutro(TextUtil.bigdecimalToString(nf.getTotalSurcharges().subtract(extractedOutro))); // vOutro - Despesa acessórias
+		valoresicms.setvDesc(TextUtil.bigdecimalToString(discount.subtract(extractedDesc))); // vDesc - Valor Total do Desconto
 		valoresicms.setvII(TextUtil.ZERO_STRING); // vII - Valor Total do II
 		valoresicms.setvIPI(TextUtil.ZERO_STRING); // vIPI - Valor Total do IPI
 		valoresicms.setvIPIDevol(TextUtil.bigdecimalToString(Env.ZERO));
 		valoresicms.setvPIS(TextUtil.ZERO_STRING); // vPIS - Valor do PIS
 		valoresicms.setvCOFINS(TextUtil.ZERO_STRING); // vCOFINS - Valor do COFINS
-		valoresicms.setvNF(TextUtil.bigdecimalToString(nf.getGrandTotal())); // vNF - Valor Total da NF-e
+		// vNF - Valor Total da NF-e, sem o IBS/CBS/IS (rejeição 610, regra W16-10)
+		valoresicms.setvNF(TextUtil.bigdecimalToString(nf.getvNF()));
 		
 		MLBRNotaFiscalTax[] nfTaxes = nf.getTaxes(true);
 		
+		// Retenções (grupo retTrib): não entram nos totais dos tributos próprios
+		BigDecimal vRetPIS = Env.ZERO, vRetCOFINS = Env.ZERO, vRetCSLL = Env.ZERO;
+		BigDecimal vBCIRRF = Env.ZERO, vIRRF = Env.ZERO, vBCRetPrev = Env.ZERO, vRetPrev = Env.ZERO;
+		
 		for (MLBRNotaFiscalTax nfTax : nfTaxes){
 			MTax tax = new MTax(ctx, nfTax.getC_Tax_ID(), trxName);
+			
+			MLBRTaxName taxName = MLBRTaxName.get(ctx, tax.get_ValueAsInt("LBR_TaxName_ID"));
+			if (taxName != null && taxName.isWithholding()) {
+				String type = taxName.getWithholdingType();
+				BigDecimal base = nfTax.getTaxBaseAmt().abs();
+				BigDecimal amt = nfTax.getTaxAmt().abs();
+				if (MLBRTaxName.WITHHOLDING_PIS.equals(type))
+					vRetPIS = vRetPIS.add(amt);
+				else if (MLBRTaxName.WITHHOLDING_COFINS.equals(type))
+					vRetCOFINS = vRetCOFINS.add(amt);
+				else if (MLBRTaxName.WITHHOLDING_CSLL.equals(type))
+					vRetCSLL = vRetCSLL.add(amt);
+				else if (MLBRTaxName.WITHHOLDING_IR.equals(type)) {
+					vBCIRRF = vBCIRRF.add(base);
+					vIRRF = vIRRF.add(amt);
+				}
+				else if (MLBRTaxName.WITHHOLDING_INSS.equals(type)) {
+					vBCRetPrev = vBCRetPrev.add(base);
+					vRetPrev = vRetPrev.add(amt);
+				}
+				continue;
+			}
 			
 			if (tax.get_ValueAsInt("LBR_TaxGroup_ID") <= 0)
 				continue;
@@ -1342,6 +1453,27 @@ public class NFeXMLGenerator {
 		}
 
 		valores.setICMSTot(valoresicms);
+		
+		// Retenção de tributos federais. Informativo: o vNF continua sendo o valor bruto
+		if (vRetPIS.signum() != 0 || vRetCOFINS.signum() != 0 || vRetCSLL.signum() != 0
+				|| vIRRF.signum() != 0 || vRetPrev.signum() != 0) {
+			ValoresRetTrib retTrib = new ValoresRetTrib();
+			if (vRetPIS.signum() != 0)
+				retTrib.setvRetPIS(TextUtil.bigdecimalToString(vRetPIS));
+			if (vRetCOFINS.signum() != 0)
+				retTrib.setvRetCOFINS(TextUtil.bigdecimalToString(vRetCOFINS));
+			if (vRetCSLL.signum() != 0)
+				retTrib.setvRetCSLL(TextUtil.bigdecimalToString(vRetCSLL));
+			if (vIRRF.signum() != 0) {
+				retTrib.setvBCIRRF(TextUtil.bigdecimalToString(vBCIRRF));
+				retTrib.setvIRRF(TextUtil.bigdecimalToString(vIRRF));
+			}
+			if (vRetPrev.signum() != 0) {
+				retTrib.setvBCRetPrev(TextUtil.bigdecimalToString(vBCRetPrev));
+				retTrib.setvRetPrev(TextUtil.bigdecimalToString(vRetPrev));
+			}
+			valores.setRetTrib(retTrib);
+		}
 		
 		// IS
 		ISTot isTot = null;
@@ -1381,6 +1513,9 @@ public class NFeXMLGenerator {
 		BigDecimal cbsvDevTrib = null;
 		BigDecimal cbsvCBS = null;		
 		
+		BigDecimal vIBSSN = null;
+		BigDecimal vCBSSN = null;
+		
 		for (DetalhesProdServBean dpsBean : dados.getContent()) {
 			if (dpsBean == null)
 				continue;
@@ -1390,6 +1525,15 @@ public class NFeXMLGenerator {
 			
 			if (dpsBean.imposto.getIBSCBS() == null)
 				continue;
+			
+			// Simples Nacional (gTribSN): o total é a soma dos itens (W59i-10 e W59j-10)
+			TribSNGrupoBean gTribSN = dpsBean.imposto.getIBSCBS().getgTribSN();
+			if (gTribSN != null) {
+				if (gTribSN.getgIBSSN() != null)
+					vIBSSN = (vIBSSN == null ? Env.ZERO : vIBSSN).add(new BigDecimal(gTribSN.getgIBSSN().getvIBSSN()));
+				if (gTribSN.getgCBSSN() != null)
+					vCBSSN = (vCBSSN == null ? Env.ZERO : vCBSSN).add(new BigDecimal(gTribSN.getgCBSSN().getvCBSSN()));
+			}
 			
 			if (dpsBean.imposto.getIBSCBS().getgIBSCBS() == null)
 				continue;
@@ -1582,7 +1726,30 @@ public class NFeXMLGenerator {
 				ibsCbsTot.setgCBS(cbsTot);
 			}
 		}
-		//		
+		
+		// Totais do IBS/CBS do Simples Nacional: só se algum item tem o gTribSN (W59h-10 e W59h-20,
+		// rejeições 1275 e 1276). Sem o gIBSCBS nos itens, a base do total é zero.
+		if (vIBSSN != null || vCBSSN != null) {
+			IBSCBSTot ibsCbsTot = valores.getIBSCBSTot();
+			if (ibsCbsTot == null) {
+				ibsCbsTot = new IBSCBSTot();
+				ibsCbsTot.setvBCIBSCBS(TextUtil.bigdecimalToString(vBCIBSCBS != null ? vBCIBSCBS : Env.ZERO));
+				valores.setIBSCBSTot(ibsCbsTot);
+			}
+			TribSNTot snTot = new TribSNTot();
+			snTot.setvIBSSN(TextUtil.bigdecimalToString(vIBSSN != null ? vIBSSN : Env.ZERO));
+			snTot.setvCBSSN(TextUtil.bigdecimalToString(vCBSSN != null ? vCBSSN : Env.ZERO));
+			ibsCbsTot.setgTribSN(snTot);
+		}
+		
+		// vNFTot - Valor total com o IBS, a CBS e o IS por fora: a partir de 2027, no regime regular, é
+		// o total da nota, e a soma dos vItem fecha com ele (NT 2025.002-RTC, regras W60-05 e W60-10)
+		if (ibscbsInTotal) {
+			valores.setvNFTot(TextUtil.bigdecimalToString(nf.getGrandTotal()));
+			if (totalItems.compareTo(nf.getGrandTotal()) != 0)
+				log.warning("Nota Fiscal " + nf.getDocumentNo() + ": soma dos vItem (" + totalItems
+						+ ") difere do vNFTot (" + nf.getGrandTotal() + ")");
+		}
 		
 		dados.setTotal(valores);
 	
@@ -2191,5 +2358,25 @@ public class NFeXMLGenerator {
 					+ " não é uma Nota de Débito do tipo 06-Pagamento antecipado";
 
 		return null;
+	}
+
+	/**
+	 * 	Valor total do item (vItem): a participação da linha no total da nota, com o IBS, a CBS e
+	 * 	o IS. É a mesma composição do total no NFTaxProvider: o valor da linha (com o IBS/CBS/IS,
+	 * 	quando extraído do preço), os tributos por fora (inclusive o IBS/CBS/IS somado ao preço),
+	 * 	frete, seguro e outras despesas, menos o desconto que não está na linha. As retenções não
+	 * 	entram. A composição campo a campo da regra VB01-10 ainda é implementação futura na SEFAZ.
+	 * 	@param nfLine linha da nota
+	 * 	@param details detalhes da linha
+	 * 	@return vItem
+	 */
+	private static BigDecimal getVItem(MLBRNotaFiscalLine nfLine, MLBRDocLineDetailsNfe details) {
+		BigDecimal lineNetAmt = nfLine.getLineNetAmt();
+		return lineNetAmt
+				.add(details.getNotIncludedTaxAmt().subtract(details.getWithholdingAmt()))
+				.add(details.getFreightAmt())
+				.add(details.getInsuredAmount())
+				.add(details.getSurcharges())
+				.subtract(details.getDiscountNotInLineAmt(lineNetAmt));
 	}
 }

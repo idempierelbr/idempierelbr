@@ -417,6 +417,19 @@ public interface I_LBR_ClassTrib_IBSCBS
 	  */
 	public BigDecimal getLBR_TaxDeferralRate();
 
+    /** Column name LBR_tpRBSN */
+    public static final String COLUMNNAME_LBR_tpRBSN = "LBR_tpRBSN";
+
+	/** Set Tipo de Receita Bruta do Simples Nacional.
+	  * Tipo de receita bruta do Simples Nacional da classificação tributária (NT 2026.005, tpRBSN). Define se a receita do item é tributada pelo IBS e pela CBS do Simples.
+	  */
+	public void setLBR_tpRBSN (String LBR_tpRBSN);
+
+	/** Get Tipo de Receita Bruta do Simples Nacional.
+	  * Tipo de receita bruta do Simples Nacional da classificação tributária (NT 2026.005, tpRBSN). Define se a receita do item é tributada pelo IBS e pela CBS do Simples.
+	  */
+	public String getLBR_tpRBSN();
+
     /** Column name Name */
     public static final String COLUMNNAME_Name = "Name";
 
