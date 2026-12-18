@@ -3,10 +3,17 @@ package org.idempierelbr.nfs.nacional.test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.URL;
+import java.io.StringReader;
+
+import javax.xml.transform.stream.StreamSource;
+import javax.xml.validation.Schema;
+import javax.xml.validation.Validator;
 
 import javax.xml.validation.SchemaFactory;
 
 import org.junit.jupiter.api.Test;
+import org.idempierelbr.nfs.nacional.xml.CancelamentoData;
+import org.idempierelbr.nfs.nacional.xml.EventoXmlWriter;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.FrameworkUtil;
@@ -44,6 +51,28 @@ class NFSeNacionalSchemaTest {
 			// relativos, inclusive tiposComplexos, tiposSimples e XMLDSig.
 			factory.newSchema(schemaUrl);
 		}
+	}
+
+	@Test
+	void pedidoDeCancelamentoGeradoPeloWriterValidaContraXsdOficial() throws Exception {
+		Bundle bundle = localizarBundleNacional();
+		URL schemaUrl = bundle.getEntry(XSD_DIRECTORY + "pedRegEvento_v1.01.xsd");
+		assertThat(schemaUrl).as("XSD oficial do pedido de registro de evento").isNotNull();
+
+		CancelamentoData d = new CancelamentoData();
+		String chave = "35167052123456780001950000000000000000000000000000";
+		d.idPedReg = EventoXmlWriter.buildIdPedReg(chave);
+		d.tpAmb = "2";
+		d.verAplic = "idempierelbr-1.0";
+		d.dhEvento = "2026-12-18T12:00:00-03:00";
+		d.cnpjAutor = "12345678000195";
+		d.chNFSe = chave;
+		d.cMotivo = "9";
+		d.xMotivo = "Cancelamento para teste de validacao do XML";
+
+		Schema schema = SchemaTestSupport.novaFabrica().newSchema(schemaUrl);
+		Validator validator = schema.newValidator();
+		validator.validate(new StreamSource(new StringReader(EventoXmlWriter.toXml(d))));
 	}
 
 	private Bundle localizarBundleNacional() {
