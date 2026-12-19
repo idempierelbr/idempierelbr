@@ -229,6 +229,37 @@ class NFeXMLParserTest {
 	}
 
 	// -------------------------------------------------------------------------
+	// Intermediador (NT 2020.006)
+	// -------------------------------------------------------------------------
+
+	@Test
+	void intermed_isAbsentWhenTheSaleHasNoIntermediary() {
+		assertThat(nfe.indIntermed).as("venda presencial: o emitente não informa o indIntermed").isNull();
+		assertThat(nfe.intermedCNPJ).isNull();
+		assertThat(nfe.idCadIntTran).isNull();
+	}
+
+	@Test
+	void intermed_isReadFromInfIntermed() throws Exception {
+		// venda por marketplace: indIntermed=1 no ide e o grupo infIntermed depois do pag
+		Document doc = SefazSoapUtils.newHardenedDocumentBuilder()
+			.parse(new ByteArrayInputStream(procNFe()
+				.replace("<indPres>0</indPres>", "<indPres>2</indPres><indIntermed>1</indIntermed>")
+				.replace("</pag>", "</pag><infIntermed><CNPJ>11222333000181</CNPJ>"
+					+ "<idCadIntTran>COMPRADOR-42</idCadIntTran></infIntermed>")
+				.getBytes(StandardCharsets.UTF_8)));
+
+		NFeImportDocument marketplace = NFeXMLParser.parse(doc);
+
+		assertThat(marketplace.indPres).isEqualTo("2");
+		assertThat(marketplace.indIntermed).isEqualTo("1");
+		assertThat(marketplace.intermedCNPJ)
+			.as("o CNPJ é o do infIntermed, não o da credenciadora do cartão no detPag")
+			.isEqualTo("11222333000181");
+		assertThat(marketplace.idCadIntTran).isEqualTo("COMPRADOR-42");
+	}
+
+	// -------------------------------------------------------------------------
 	// Reforma Tributária: os grupos repetidos não podem se misturar
 	// -------------------------------------------------------------------------
 

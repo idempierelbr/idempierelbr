@@ -73,6 +73,11 @@ public class NFeImportDocument {
 	public String indIntermed;
 	public String cMunFG;
 
+	/** CNPJ do intermediador da transação ({@code infIntermed/CNPJ}) */
+	public String intermedCNPJ;
+	/** Identificador do comprador no intermediador ({@code infIntermed/idCadIntTran}) */
+	public String idCadIntTran;
+
 	public Timestamp dhEmi;
 	public Timestamp dhSaiEnt;
 
