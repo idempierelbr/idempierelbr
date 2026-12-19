@@ -125,6 +125,7 @@ import org.idempierelbr.nfe.beans.ValoresRetTrib;
 import org.idempierelbr.nfe.util.AssinaturaDigital;
 import org.idempierelbr.nfe.util.BPartnerUtilNfe;
 import org.idempierelbr.nfe.util.NFeIBSCBSTotUtil;
+import org.idempierelbr.nfe.util.NFeICMSTotAccumulator;
 import org.idempierelbr.nfe.util.NFeLineUtil;
 import org.idempierelbr.nfe.util.NFeUtil;
 import org.idempierelbr.nfe.util.ValidaXML;
@@ -1395,7 +1396,9 @@ public class NFeXMLGenerator {
 		// Retenções (grupo retTrib): não entram nos totais dos tributos próprios
 		BigDecimal vRetPIS = Env.ZERO, vRetCOFINS = Env.ZERO, vRetCSLL = Env.ZERO;
 		BigDecimal vBCIRRF = Env.ZERO, vIRRF = Env.ZERO, vBCRetPrev = Env.ZERO, vRetPrev = Env.ZERO;
-		
+		// Totais do ICMSTot: somados por grupo, que pode ter mais de um imposto (ex.: ICMSST e IVA)
+		NFeICMSTotAccumulator icmsTot = new NFeICMSTotAccumulator();
+
 		for (MLBRNotaFiscalTax nfTax : nfTaxes){
 			MTax tax = new MTax(ctx, nfTax.getC_Tax_ID(), trxName);
 			
@@ -1425,34 +1428,10 @@ public class NFeXMLGenerator {
 				continue;
 			
 			X_LBR_TaxGroup taxGroup = new X_LBR_TaxGroup(ctx, tax.get_ValueAsInt("LBR_TaxGroup_ID"), null);
-			
-			if (taxGroup.getName().toUpperCase().equals("ICMSST")) {
-				valoresicms.setvBCST(TextUtil.bigdecimalToString(nfTax.getTaxBaseAmt())); // vBCST - BC do ICMS ST
-				valoresicms.setvST(TextUtil.bigdecimalToString(nfTax.getTaxAmt())); // vST - Valor Total do ICMS ST
-			}
-
-			if (taxGroup.getName().toUpperCase().equals("ICMS")) {
-				valoresicms.setvBC(TextUtil.bigdecimalToString(nfTax.getTaxBaseAmt())); // vBC - BC do ICMS
-				valoresicms.setvICMS(TextUtil.bigdecimalToString(nfTax.getTaxAmt())); // vICMS - Valor Total do ICMS
-			}
-
-			if (taxGroup.getName().toUpperCase().equals("PIS")) {
-				valoresicms.setvPIS(TextUtil.bigdecimalToString(nfTax.getTaxAmt())); // vPIS - Valor do PIS
-			}
-
-			if (taxGroup.getName().toUpperCase().equals("COFINS")) {
-				valoresicms.setvCOFINS(TextUtil.bigdecimalToString(nfTax.getTaxAmt())); // vCOFINS - Valor do COFINS
-			}
-
-			if (taxGroup.getName().toUpperCase().equals("IPI")) {
-				valoresicms.setvIPI(TextUtil.bigdecimalToString(nfTax.getTaxAmt())); // vIPI - Valor Total do IPI
-			}
-
-			if (taxGroup.getName().toUpperCase().equals("II")) {
-				valoresicms.setvII(TextUtil.bigdecimalToString(nfTax.getTaxAmt())); // vII - Valor Total do II
-			}
+			icmsTot.add(taxGroup.getName(), nfTax.getTaxBaseAmt(), nfTax.getTaxAmt());
 		}
 
+		icmsTot.applyTo(valoresicms);
 		valores.setICMSTot(valoresicms);
 		
 		// Retenção de tributos federais. Informativo: o vNF continua sendo o valor bruto
