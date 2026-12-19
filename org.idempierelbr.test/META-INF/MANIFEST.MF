@@ -24,4 +24,5 @@ Import-Package: org.adempiere.webui.component,
  org.junit.jupiter.params;version="5.9.0",
  org.junit.jupiter.params.provider;version="5.9.0",
  org.mockito,
- org.mockito.junit.jupiter
+ org.mockito.junit.jupiter,
+ org.osgi.framework
