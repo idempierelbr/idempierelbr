@@ -14,16 +14,15 @@ import org.idempierelbr.nfs.nacional.NFSeNacional;
  * INFSeFactory registradas até encontrar uma que reconheça o valor de
  * LBR_NFSConfig.LBR_NFSModel configurado no C_DocType.
  *
- * O valor de LBR_NFSModel vem da lista de referência LBR_NFSModel
- * (AD_Reference_ID = 800034), a mesma usada pelos demais modelos de NFS-e:
- * 01 ABRASF 1.0, 02 ABRASF 2.0, 03 NFS-e Paulistana e 04 NFS-e Padrão
- * Nacional (este plugin). O valor "04" precisa existir na lista (AD_Ref_List)
- * para aparecer como opção em LBR_NFSConfig no iDempiere.
+ *
+ *
+ * a constante NFS_MODEL_NACIONAL vai receber o valor 04 . valor que está
+ * na referência LBR_NFSModel
  */
 public class NFSeNacionalFactory implements INFSeFactory {
 
-	/** Valor da lista LBR_NFSModel (800034) que identifica o padrão nacional (ADN): 04 NFS-e Padrão Nacional */
-	public static final String NFS_MODEL_NACIONAL = "04";
+	/** Constante para identificar o plugin org.idempierelbr.nfs.nacional  */
+	 public static final String NFS_MODEL_NACIONAL = "04";
 
 	@Override
 	public INFSe newNFSeInstance(String nfsModel) {
