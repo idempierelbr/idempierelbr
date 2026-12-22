@@ -360,11 +360,10 @@ class NFeSchemaRTCTest {
 		List<String> layout = sequence("prod");
 		List<String> fields = fieldsIn(ProdutosNFEBean.class, layout);
 
-		// Só o cAtivSN: o DI do bean vem depois do xPed, fora da ordem do leiaute (anterior a este teste)
-		assertThat(layout).as("cAtivSN no leiaute do bundle").containsSubsequence("indTot", "cAtivSN", "xPed");
-		assertThat(fields).as("campos do prod").containsSubsequence("indTot", "cAtivSN", "xPed");
+		assertThat(layout).as("cAtivSN no leiaute do bundle").containsSubsequence("indTot", "cAtivSN", "DI", "xPed");
+		assertThat(fields).as("campos do prod").containsSubsequence("indTot", "cAtivSN", "DI", "xPed", "nItemPed", "nFCI");
 		assertThat(fields.get(fields.indexOf("indTot") + 1)).as("cAtivSN logo depois do indTot").isEqualTo("cAtivSN");
-		assertThat(fields.get(fields.indexOf("cAtivSN") + 1)).as("xPed logo depois do cAtivSN").isEqualTo("xPed");
+		assertThat(fields.get(fields.indexOf("cAtivSN") + 1)).as("DI logo depois do cAtivSN").isEqualTo("DI");
 	}
 
 	@Test
