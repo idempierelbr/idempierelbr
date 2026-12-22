@@ -558,6 +558,20 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details
 	}
 
 	/**
+	 * 	Descrição do produto no documento fiscal: o nome do produto ou, com a SysConfig
+	 * 	LBR_PRODUCT_FISCAL_NAME_SIMPLIFIED, o da categoria dele.
+	 * 	@param product produto
+	 * 	@param po linha do documento
+	 * 	@return descrição
+	 */
+	protected static String getFiscalProductName(MProduct product, PO po) {
+		if (MSysConfig.getBooleanValue("LBR_PRODUCT_FISCAL_NAME_SIMPLIFIED", false, po.getAD_Client_ID(), po.getAD_Org_ID()))
+			return product.getM_Product_Category().getName();
+		
+		return product.getName();
+	}
+	
+	/**
 	 * 	Ajusta os parâmetros do cálculo dos impostos da linha ({@link MLBRTax#calculate}) ao passe
 	 * 	atual do {@link #calculateChildren}. Com o IBS/CBS/IS extraído do preço, o valor da linha,
 	 * 	o frete, o seguro e as outras despesas saem sem ele. Com o IBS e a CBS na base do ICMS,

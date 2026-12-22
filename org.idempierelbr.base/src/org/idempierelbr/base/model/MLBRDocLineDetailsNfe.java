@@ -113,7 +113,13 @@ public class MLBRDocLineDetailsNfe extends MLBRDocLineDetailsTax implements IDoc
 			if (product.get_ID() > 0) {
 				I_W_M_Product pW = POWrapper.create(product, I_W_M_Product.class);
 				setProductValue(product.getValue());
-				setProductName(product.getName());
+				
+				// Na nota de terceiro, a descrição não é da organização
+				if (((MLBRNotaFiscalLine) po).getParent().isLBR_IsDocIssuedByOrg())
+					setProductName(getFiscalProductName(product, po));
+				else
+					setProductName(product.getName());
+				
 				setLBR_NCM_ID(pW.getLBR_NCM_ID());
 				setLBR_UPCTax(product.getUPC());
 				
