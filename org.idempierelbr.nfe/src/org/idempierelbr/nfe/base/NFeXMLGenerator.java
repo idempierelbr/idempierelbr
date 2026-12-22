@@ -817,7 +817,8 @@ public class NFeXMLGenerator {
 			// CNPJ padrão (181) e, com o CNPJ real de um contribuinte, exigem a IE (232).
 			// Com LBR_NFE_HOMOLOG_REAL_DEST=Y, o destinatário vai como em produção, só com o nome trocado
 			boolean realDest = MSysConfig.getBooleanValue("LBR_NFE_HOMOLOG_REAL_DEST", false, nf.getAD_Client_ID(), nf.getAD_Org_ID());
-			if (uf != null && !realDest){
+			// Destinatário no exterior vai só com o idEstrangeiro: o XSD não aceita os dois
+			if (uf != null && !realDest && bpLoc.getC_Country_ID() == BPartnerUtil.BRASIL){
 				destinatario.setCPF(null);
 				destinatario.setCNPJ("99999999000191");
 			}
