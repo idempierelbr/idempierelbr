@@ -29,7 +29,7 @@ public class NFeDIUtil {
 		DeclaracaoDI diBean = new DeclaracaoDI();
 
 		diBean.setnDI( di.getLBR_DI_No() );
-		diBean.setdDI((new SimpleDateFormat("yyyy-MM-dd")).format( di.getCreated()) );
+		diBean.setdDI((new SimpleDateFormat("yyyy-MM-dd")).format( di.getDateDoc()) );
 		diBean.setxLocDesemb( di.getC_City().getName() );
 		diBean.setUFDesemb( di.getC_Region().getName() );
 		diBean.setdDesemb( (new SimpleDateFormat("yyyy-MM-dd")).format(di.getLBR_ClearanceDate()) );
