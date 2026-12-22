@@ -2016,8 +2016,13 @@ public class NFeXMLGenerator {
 		DetPag detPag = new DetPag();		
 		detPag.setIndPag(indPag);		
 	
+		// Nota gerada da DUIMP: documenta a entrada, e o pagamento é o do câmbio ao exportador
+		boolean isFromDI = false;
+		for (MLBRNotaFiscalLine line : nf.getLines())
+			isFromDI |= line.getLBR_DI_Line_ID() > 0;
+		
 		// Determina qual forma de pagamento	
-		if (FinNFE.equals("3") || FinNFE.equals("4")) {
+		if (FinNFE.equals("3") || FinNFE.equals("4") || isFromDI) {
 			detPag.settPag(NFeUtil.NFCe_TPAG_SEM_PAGAMENTO);
 			detPag.setvPag(TextUtil.bigdecimalToString(Env.ZERO));
 		} else {

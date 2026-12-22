@@ -122,8 +122,8 @@ pedido, na fatura, na remessa e na RMA, como parte do fluxo normal do ERP.
 - **Distribuir Valor aos Detalhes** — rateia frete, seguro, desconto ou despesa
   acessória entre as linhas, na proporção certa e com tratamento do resíduo de
   arredondamento.
-- **Declaração de Importação (DI)** — DI, adições e vínculo com o produto,
-  incluindo a FCI (número de controle por item).
+- **Declaração de Importação (DUIMP e DI)** — itens, tributos e vínculo com o
+  produto e o exportador, incluindo a FCI (número de controle por item).
 
 ![Diálogo de impostos com CST e Classificação Tributária de IBS/CBS](docs/img/definicao-impostos.png)
 
@@ -141,6 +141,12 @@ Layout **NF-e 4.00**, modelos **55** (NF-e) e **65** (NFC-e).
   intermediador, comércio exterior.
 - **Gerar Nota Fiscal** — cria a Nota Fiscal a partir do Pedido, da Fatura, da
   Remessa ou da RMA, trazendo os impostos já calculados.
+- **Nota Fiscal de importação pela DUIMP** — **Importar DUIMP** busca a declaração
+  no Portal Único Siscomex, com a chave de acesso do importador (**Configuração
+  do Portal Único**), e **Gerar NF-e de Importação** cria a nota de entrada, uma por
+  exportador, com os valores e tributos da declaração. O ICMS é calculado pela
+  Definição de Impostos. O Pedido de Compra na moeda do exportador sai da própria
+  Nota Fiscal.
 - **Certificado Digital** — cadastro de A1 (PKCS#12), A3/token (PKCS#11), JKS
   ou TrustStore da ICP-Brasil, com processo de validação e geração dos
   certificados dos web services da SEFAZ.
