@@ -16,6 +16,7 @@ import org.compiere.model.MTaxProvider;
 import org.compiere.model.PO;
 import org.compiere.util.CLogger;
 import org.compiere.util.Env;
+import org.idempierelbr.base.model.MLBRDocLineDetails;
 import org.idempierelbr.base.model.MLBRDocLineDetailsNFS;
 import org.idempierelbr.base.model.MLBRDocLineDetailsTax;
 import org.idempierelbr.base.model.MLBRNFS;
@@ -154,10 +155,11 @@ public class EventHandler extends AbstractEventHandler {
 			}
 		}
 		
-		if (po instanceof MLBRDocLineDetailsNFS) {
+		// O registro pode vir com qualquer uma das classes da tabela: vale o documento preenchido
+		if (po instanceof MLBRDocLineDetails) {
 			if (event.getTopic().equals(IEventTopics.PO_AFTER_NEW) ||
 					event.getTopic().equals(IEventTopics.PO_AFTER_CHANGE)) {
-				MLBRDocLineDetailsNFS details = (MLBRDocLineDetailsNFS)po;
+				MLBRDocLineDetails details = (MLBRDocLineDetails)po;
 				
 				if (details.get_ValueAsInt("LBR_NFS_ID") > 0) {		
 					boolean shouldContinue = true;
