@@ -34,6 +34,7 @@ import org.compiere.util.Env;
 import org.idempierelbr.base.ibscbs.IBSCBSCalculator;
 import org.idempierelbr.base.ibscbs.SimplesNacionalIBSCBS;
 import org.idempierelbr.base.ibscbs.TotalIBSCBS;
+import org.idempierelbr.base.util.ICMSImportacao;
 import org.idempierelbr.base.util.TextUtil;
 import org.idempierelbr.base.wrapper.I_W_C_BPartner;
 import org.idempierelbr.base.wrapper.I_W_C_Tax;
@@ -65,6 +66,8 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details implements IDocLin
 
 	/**	Máximo de passes do cálculo da linha com o IBS/CBS/IS extraído do preço ou na base do ICMS	*/
 	private static final int MAX_PASSES = 10;
+	/** Código de Enquadramento Legal do IPI: tributação normal, outros */
+	private static final int IPI_REGARDINGCODE_NORMAL = 999;
 
 	/**	Modo do IBS/CBS/IS no total, durante o {@link #calculateChildren}	*/
 	private TotalIBSCBS.Modo m_totalMode = null;
@@ -806,6 +809,10 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details implements IDocLin
 		} else if (MLBRNotaFiscalLine.Table_Name.equals(poLine.get_TableName())) {
 			MLBRNotaFiscal nf = po != null ? (MLBRNotaFiscal) po : ((MLBRNotaFiscalLine) poLine).getParent();
 			calculateTaxes(nf.isTaxIncluded(), nf.getDateDoc(), nf.get_ValueAsString("LBR_TransactionType"), false);
+			
+			MLBRDILine diLine = getDILine();
+			if (diLine != null)
+				applyDITaxes(diLine);
 		} else if (MLBRNFS.Table_Name.equals(poLine.get_TableName())) {
 			MLBRNFS nfs = (MLBRNFS) poLine;
 			calculateTaxes(nfs.isTaxIncluded(), nfs.getDateDoc(), nfs.getLBR_TransactionType(), false);
@@ -838,6 +845,66 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details implements IDocLin
 		tax.calculate (isTaxIncluded, dateDoc, params, transactionType);
 	}
 	
+	/**
+	 * 	Item da declaração de importação (DUIMP) que originou a linha da Nota Fiscal destes
+	 * 	detalhes. Quando existe, o II, o IPI, o PIS, a COFINS, o IBS e a CBS são os da declaração, e
+	 * 	só o ICMS é calculado aqui.
+	 * 	@return item, ou null se a linha não veio de uma declaração de importação
+	 */
+	public MLBRDILine getDILine() {
+		if (getLBR_NotaFiscalLine_ID() <= 0)
+			return null;
+
+		int LBR_DI_Line_ID = new MLBRNotaFiscalLine(getCtx(), getLBR_NotaFiscalLine_ID(), get_TrxName())
+				.getLBR_DI_Line_ID();
+		return LBR_DI_Line_ID > 0 ? new MLBRDILine(getCtx(), LBR_DI_Line_ID, get_TrxName()) : null;
+	}
+
+	/**
+	 * 	Troca, nas linhas de imposto da transação, os valores calculados pelas fórmulas pelos da
+	 * 	declaração de importação, e calcula o ICMS sobre a soma deles ({@link ICMSImportacao}). O
+	 * 	IBS e a CBS são tratados no {@link #calculateIBSCBS}.
+	 * 	<p>
+	 * 	O II e o IPI somam ao total da nota. PIS, COFINS e ICMS não: o vNF só aceita vProd, vFrete,
+	 * 	vSeg, vOutro, vII e vIPI (rejeição 610), e eles não vão no vOutro.
+	 */
+	private void applyDITaxes(MLBRDILine diLine) {
+		MLBRTaxLine icms = null;
+
+		for (MLBRTaxLine tl : new MLBRTax(getCtx(), getLBR_Tax_ID(), get_TrxName()).getLines()) {
+			String taxName = tl.getLBR_TaxName().getName().trim();
+			if ("ICMSPROD".equalsIgnoreCase(taxName)) {
+				icms = tl;
+				continue;
+			}
+
+			String taxType = MLBRDILineTax.getTaxTypeOfTaxName(taxName);
+			if (taxType == null || MLBRDILineTax.isIBSCBS(taxType))
+				continue;
+
+			MLBRDILineTax diTax = diLine.getTax(taxType);
+			tl.setIsTaxIncluded(!MLBRDILineTax.LBR_DI_TAXTYPE_ImpostoDeImportaçãoII.equals(taxType)
+					&& !MLBRDILineTax.LBR_DI_TAXTYPE_IPI.equals(taxType));
+			tl.setLBR_TaxRate(diTax != null ? diTax.getLBR_TaxRate() : Env.ZERO);
+			tl.setLBR_TaxBaseAmt(diTax != null ? diTax.getLBR_TaxBaseAmt() : Env.ZERO);
+			tl.setLBR_TaxAmt(diTax != null ? diTax.getTaxAmt() : Env.ZERO);
+			tl.saveEx();
+		}
+
+		if (icms == null)
+			return;
+
+		BigDecimal sum = diLine.getICMSBaseSum();
+		if (m_icmsBaseIBSCBS != null)
+			sum = sum.add(m_icmsBaseIBSCBS);
+
+		BigDecimal base = ICMSImportacao.calcularBase(sum, icms.getLBR_TaxRate(), icms.getLBR_TaxBase());
+		icms.setIsTaxIncluded(true);
+		icms.setLBR_TaxBaseAmt(base);
+		icms.setLBR_TaxAmt(ICMSImportacao.calcularValor(base, icms.getLBR_TaxRate()));
+		icms.saveEx();
+	}
+
 	/**
 	 * 	Descrição do produto no documento fiscal: o nome do produto ou, com a SysConfig
 	 * 	LBR_PRODUCT_FISCAL_NAME_SIMPLIFIED, o da categoria dele.
@@ -1302,10 +1369,20 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details implements IDocLin
 		boolean included = getIBSCBSTotalMode() != TotalIBSCBS.Modo.POR_FORA;
 		// Optante do Simples (CRT 1): sem o IBS/CBS do regime regular, só a CST e a cClassTrib
 		boolean simples = isSimplesNacionalIssuer();
+		// Linha de uma declaração de importação: o IBS/CBS é o que ela calculou
+		MLBRDILine diLine = simples ? null : getDILine();
 
 		for (Map.Entry<MLBRTaxLine, Integer> entry : ibscbsLines.entrySet()) {
 			MLBRTaxLine tl = entry.getKey();
-			IBSCBSCalculator.Resultado r = simples ? null : calc.calculate(tl, entry.getValue(), base);
+			MLBRDILineTax diTax = diLine != null
+					? diLine.getTax(MLBRDILineTax.getTaxTypeOfTaxName(tl.getLBR_TaxName().getName())) : null;
+			if (diTax != null && diTax.getLBR_CST_IBSCBS_ID() > 0 && diTax.getLBR_ClassTrib_IBSCBS_ID() > 0) {
+				tl.set_ValueOfColumn(I_LBR_DocLine_IBSCBS.COLUMNNAME_LBR_CST_IBSCBS_ID, diTax.getLBR_CST_IBSCBS_ID());
+				tl.set_ValueOfColumn(I_LBR_DocLine_IBSCBS.COLUMNNAME_LBR_ClassTrib_IBSCBS_ID,
+						diTax.getLBR_ClassTrib_IBSCBS_ID());
+			}
+			IBSCBSCalculator.Resultado r = simples ? null
+					: calc.calculate(tl, entry.getValue(), diTax != null ? diTax.getLBR_TaxBaseAmt() : base);
 
 			// A linha de imposto guarda a CST e a cClassTrib; alíquota, reduções e valores vêm do motor
 			tl.setIsTaxIncluded(included);
@@ -1318,6 +1395,8 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details implements IDocLin
 			tl.saveEx();
 
 			createIBSCBS(tl, entry.getValue(), r, sign);
+			if (diTax != null && r != null)
+				applyDIIBSCBS(diTax, tl);
 		}
 
 		if (simples)
@@ -1337,6 +1416,45 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details implements IDocLin
 		}
 		if (!warnings.isEmpty())
 			log.saveWarning("Warning", "IBS/CBS: " + String.join(" ", warnings));
+	}
+
+	/**
+	 * 	Grava no filho de IBS/CBS e na linha de imposto a alíquota e o valor do tributo na declaração
+	 * 	de importação. O motor já calculou sobre a base dela: o que sobra aqui é a diferença de
+	 * 	arredondamento ou de alíquota. Com redução, a alíquota da declaração é a efetiva.
+	 */
+	private void applyDIIBSCBS(MLBRDILineTax diTax, MLBRTaxLine tl) {
+		MLBRDocLineIBSCBS ibscbs = MLBRDocLineIBSCBS.getOfDetails(this)[0];
+		BigDecimal rate = diTax.getLBR_TaxRate();
+		BigDecimal amt = diTax.getTaxAmt();
+
+		switch (diTax.getLBR_DI_TaxType()) {
+			case MLBRDILineTax.LBR_DI_TAXTYPE_IBSEstadual:
+				if (ibscbs.get_Value(MLBRDocLineIBSCBS.COLUMNNAME_LBR_IBS_UF_TaxRedEfetRate) != null)
+					ibscbs.setLBR_IBS_UF_TaxRedEfetRate(rate);
+				else
+					ibscbs.setLBR_IBS_UF_TaxRate(rate);
+				ibscbs.setLBR_IBS_UF_TaxAmt(amt);
+				break;
+			case MLBRDILineTax.LBR_DI_TAXTYPE_IBSMunicipal:
+				if (ibscbs.get_Value(MLBRDocLineIBSCBS.COLUMNNAME_LBR_IBS_Mun_TaxRedEfetRate) != null)
+					ibscbs.setLBR_IBS_Mun_TaxRedEfetRate(rate);
+				else
+					ibscbs.setLBR_IBS_Mun_TaxRate(rate);
+				ibscbs.setLBR_IBS_Mun_TaxAmt(amt);
+				break;
+			default:
+				if (ibscbs.get_Value(MLBRDocLineIBSCBS.COLUMNNAME_LBR_CBS_TaxRedEfetRate) != null)
+					ibscbs.setLBR_CBS_TaxRedEfetRate(rate);
+				else
+					ibscbs.setLBR_CBS_TaxRate(rate);
+				ibscbs.setLBR_CBS_TaxAmt(amt);
+				break;
+		}
+		ibscbs.saveEx();
+
+		tl.setLBR_TaxAmt(amt);
+		tl.saveEx();
 	}
 
 	/**
@@ -1901,6 +2019,10 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details implements IDocLin
 			ipi.setLBR_TaxBaseAmt(tl.getLBR_TaxBaseAmt());
 			ipi.setLBR_TaxRate(tl.getLBR_TaxRate());
 			ipi.setLBR_TaxAmt(tl.getLBR_TaxAmt());
+			
+			// Item tributado de uma declaração de importação, sem código específico: tributação normal
+			if (ipi.getLBR_IPI_RegardingCode() <= 0 && getDILine() != null)
+				ipi.setLBR_IPI_RegardingCode(IPI_REGARDINGCODE_NORMAL);
 		}
 		
 		ipi.saveEx();
@@ -2025,6 +2147,13 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details implements IDocLin
 		ii.setIsTaxIncluded(tl.isTaxIncluded());
 		ii.setLBR_TaxBaseAmt(tl.getLBR_TaxBaseAmt());
 		ii.setLBR_TaxAmt(tl.getLBR_TaxAmt());
+		
+		// Despesas aduaneiras (vDespAdu): a taxa de utilização do Siscomex, como na declaração
+		MLBRDILine diLine = getDILine();
+		if (diLine != null) {
+			ii.setCustomsValue(diLine.getLBR_SiscomexAmt());
+			ii.setLBR_IOFAmt(Env.ZERO);
+		}
 		ii.saveEx();
 	}	
 

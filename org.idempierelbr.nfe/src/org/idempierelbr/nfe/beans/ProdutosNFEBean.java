@@ -43,11 +43,11 @@ public class ProdutosNFEBean {
 	private String vOutro;
 	private String indTot;
 	private String cAtivSN;
+	private List<DeclaracaoDI> DI = new ArrayList<DeclaracaoDI>();
 	private String xPed;
 	private String nItemPed;
 	private String nFCI;
 	private Comb comb;
-	private List<DeclaracaoDI> DI = new ArrayList<DeclaracaoDI>();
 
 	public String getProd() {
 		return prod;

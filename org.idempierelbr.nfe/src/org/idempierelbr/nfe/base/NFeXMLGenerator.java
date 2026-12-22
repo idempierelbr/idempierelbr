@@ -817,7 +817,8 @@ public class NFeXMLGenerator {
 			// CNPJ padrão (181) e, com o CNPJ real de um contribuinte, exigem a IE (232).
 			// Com LBR_NFE_HOMOLOG_REAL_DEST=Y, o destinatário vai como em produção, só com o nome trocado
 			boolean realDest = MSysConfig.getBooleanValue("LBR_NFE_HOMOLOG_REAL_DEST", false, nf.getAD_Client_ID(), nf.getAD_Org_ID());
-			if (uf != null && !realDest){
+			// Destinatário no exterior vai só com o idEstrangeiro: o XSD não aceita os dois
+			if (uf != null && !realDest && bpLoc.getC_Country_ID() == BPartnerUtil.BRASIL){
 				destinatario.setCPF(null);
 				destinatario.setCNPJ("99999999000191");
 			}
@@ -2015,8 +2016,13 @@ public class NFeXMLGenerator {
 		DetPag detPag = new DetPag();		
 		detPag.setIndPag(indPag);		
 	
+		// Nota gerada da DUIMP: documenta a entrada, e o pagamento é o do câmbio ao exportador
+		boolean isFromDI = false;
+		for (MLBRNotaFiscalLine line : nf.getLines())
+			isFromDI |= line.getLBR_DI_Line_ID() > 0;
+		
 		// Determina qual forma de pagamento	
-		if (FinNFE.equals("3") || FinNFE.equals("4")) {
+		if (FinNFE.equals("3") || FinNFE.equals("4") || isFromDI) {
 			detPag.settPag(NFeUtil.NFCe_TPAG_SEM_PAGAMENTO);
 			detPag.setvPag(TextUtil.bigdecimalToString(Env.ZERO));
 		} else {

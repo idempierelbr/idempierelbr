@@ -23,7 +23,7 @@ import org.compiere.util.KeyNamePair;
 
 /** Generated Interface for LBR_NotaFiscalLine
  *  @author iDempiere (generated) 
- *  @version Release 11
+ *  @version Release 13
  */
 @SuppressWarnings("all")
 public interface I_LBR_NotaFiscalLine 
@@ -77,6 +77,7 @@ public interface I_LBR_NotaFiscalLine
 	  */
 	public int getC_Charge_ID();
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_Charge getC_Charge() throws RuntimeException;
 
     /** Column name C_InvoiceLine_ID */
@@ -92,6 +93,7 @@ public interface I_LBR_NotaFiscalLine
 	  */
 	public int getC_InvoiceLine_ID();
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_InvoiceLine getC_InvoiceLine() throws RuntimeException;
 
     /** Column name C_OrderLine_ID */
@@ -107,6 +109,7 @@ public interface I_LBR_NotaFiscalLine
 	  */
 	public int getC_OrderLine_ID();
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_OrderLine getC_OrderLine() throws RuntimeException;
 
     /** Column name C_Tax_ID */
@@ -122,6 +125,7 @@ public interface I_LBR_NotaFiscalLine
 	  */
 	public int getC_Tax_ID();
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_Tax getC_Tax() throws RuntimeException;
 
     /** Column name C_UOM_ID */
@@ -137,6 +141,7 @@ public interface I_LBR_NotaFiscalLine
 	  */
 	public int getC_UOM_ID();
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_UOM getC_UOM() throws RuntimeException;
 
     /** Column name Created */
@@ -181,6 +186,22 @@ public interface I_LBR_NotaFiscalLine
 	  */
 	public boolean isActive();
 
+    /** Column name LBR_DI_Line_ID */
+    public static final String COLUMNNAME_LBR_DI_Line_ID = "LBR_DI_Line_ID";
+
+	/** Set Item da Declaração de Importação.
+	  * Item da DUIMP ou da DI
+	  */
+	public void setLBR_DI_Line_ID (int LBR_DI_Line_ID);
+
+	/** Get Item da Declaração de Importação.
+	  * Item da DUIMP ou da DI
+	  */
+	public int getLBR_DI_Line_ID();
+
+	@Deprecated(since="13") // use better methods with cache
+	public I_LBR_DI_Line getLBR_DI_Line() throws RuntimeException;
+
     /** Column name LBR_NotaFiscalLine_ID */
     public static final String COLUMNNAME_LBR_NotaFiscalLine_ID = "LBR_NotaFiscalLine_ID";
 
@@ -220,6 +241,7 @@ public interface I_LBR_NotaFiscalLine
 	  */
 	public int getLBR_NotaFiscal_ID();
 
+	@Deprecated(since="13") // use better methods with cache
 	public I_LBR_NotaFiscal getLBR_NotaFiscal() throws RuntimeException;
 
     /** Column name Line */
@@ -261,6 +283,7 @@ public interface I_LBR_NotaFiscalLine
 	  */
 	public int getM_Product_ID();
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_M_Product getM_Product() throws RuntimeException;
 
     /** Column name M_RMALine_ID */
@@ -276,6 +299,7 @@ public interface I_LBR_NotaFiscalLine
 	  */
 	public int getM_RMALine_ID();
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_M_RMALine getM_RMALine() throws RuntimeException;
 
     /** Column name PriceActual */

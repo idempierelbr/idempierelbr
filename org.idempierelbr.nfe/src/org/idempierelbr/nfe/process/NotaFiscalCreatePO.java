@@ -1,13 +1,16 @@
 package org.idempierelbr.nfe.process;
 
+import java.math.BigDecimal;
 import java.util.logging.Level;
 
+import org.adempiere.exceptions.AdempiereException;
 import org.compiere.model.MOrder;
 import org.compiere.model.MOrderLine;
 import org.compiere.process.DocAction;
 import org.compiere.process.ProcessInfoParameter;
 import org.compiere.process.SvrProcess;
 import org.compiere.util.Msg;
+import org.idempierelbr.base.model.MLBRDILine;
 import org.idempierelbr.base.model.MLBRDocLineCOFINS;
 import org.idempierelbr.base.model.MLBRDocLineDetailsNfe;
 import org.idempierelbr.base.model.MLBRDocLineDetailsTax;
@@ -124,9 +127,21 @@ public class NotaFiscalCreatePO extends SvrProcess
 			orderLine.setQty(nfLine.getQty());
 			orderLine.setC_UOM_ID(nfLine.getC_UOM_ID());
 			orderLine.setC_Tax_ID(nfLine.getC_Tax_ID());
-			orderLine.setPriceActual(nfLine.getPriceActual());
+			
+			// Nota de importação: o fornecedor cobra o preço negociado, na moeda dele, e sem impostos
+			MLBRDILine diLine = nfLine.getLBR_DI_Line_ID() > 0
+					? new MLBRDILine(getCtx(), nfLine.getLBR_DI_Line_ID(), get_TrxName()) : null;
+			if (diLine != null)
+				orderLine.setPrice(getForeignPrice(order, diLine));
+			else
+				orderLine.setPriceActual(nfLine.getPriceActual());
 			
 			orderLine.saveEx();
+			
+			if (diLine != null) {
+				removeTaxes(orderLine);
+				continue;
+			}
 			
 			// Generate details and taxes
 			MLBRDocLineDetailsNfe nflDetails = MLBRDocLineDetailsNfe.getOfPO(nfLine);
@@ -172,6 +187,38 @@ public class NotaFiscalCreatePO extends SvrProcess
 				}
 			}
 		}
+	}
+
+	/**
+	 * Preço unitário negociado com o exportador, para o pedido na moeda da declaração de importação.
+	 */
+	private BigDecimal getForeignPrice(MOrder order, MLBRDILine diLine) {
+		if (diLine.getC_Currency_ID() <= 0 || diLine.getPriceActual().signum() <= 0)
+			throw new AdempiereException("Informe a Moeda e o Preço do item " + diLine.getLine() + " na Declaração de "
+					+ "Importação " + diLine.getLBR_DI().getLBR_DI_No() + ".");
+		
+		if (order.getC_Currency_ID() != diLine.getC_Currency_ID())
+			throw new AdempiereException("A mercadoria do item " + diLine.getLine() + " foi negociada em "
+					+ diLine.getC_Currency().getISO_Code() + ", e a Lista de Preços escolhida está em "
+					+ order.getC_Currency().getISO_Code() + ". Escolha uma Lista de Preços de compra em "
+					+ diLine.getC_Currency().getISO_Code() + ".");
+		
+		return diLine.getPriceActual();
+	}
+
+	/**
+	 * Tira os impostos da linha do pedido. Os tributos da importação são recolhidos pelo importador,
+	 * e estão na Nota Fiscal.
+	 */
+	private void removeTaxes(MOrderLine orderLine) {
+		MLBRDocLineDetailsTax details = MLBRDocLineDetailsTax.getOfPO(orderLine);
+		if (details == null)
+			return;
+		
+		details.deleteChildren();
+		details.createTaxTransaction(null);
+		details.saveEx();
+		orderLine.updateHeaderTax();
 	}
 
 	private MOrder createOrder() {
