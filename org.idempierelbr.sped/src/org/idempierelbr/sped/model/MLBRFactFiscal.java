@@ -94,6 +94,24 @@ public class MLBRFactFiscal extends X_LBR_FactFiscal
 		super(ctx, rs, trxName);
 	}	//	MLBRADI
 
+	/**
+	 * 	Número do documento de importação. A visão só conhece a declaração digitada na aba da nota:
+	 * 	na nota gerada da DUIMP, o número vem do item da declaração ligado à linha.
+	 */
+	@Override
+	public String getLBR_DI_No ()
+	{
+		String number = super.getLBR_DI_No();
+		// Sem Nota Fiscal, a visão traz na linha o ID da linha da fatura
+		if (number != null || getLBR_NotaFiscal_ID() <= 0)
+			return number;
+
+		return DB.getSQLValueStringEx(get_TrxName(), "SELECT di.LBR_DI_No FROM LBR_NotaFiscalLine nfl "
+				+ "INNER JOIN LBR_DI_Line dil ON (dil.LBR_DI_Line_ID=nfl.LBR_DI_Line_ID) "
+				+ "INNER JOIN LBR_DI di ON (di.LBR_DI_ID=dil.LBR_DI_ID) "
+				+ "WHERE nfl.LBR_NotaFiscalLine_ID=?", getLBR_NotaFiscalLine_ID());
+	}	//	getLBR_DI_No
+
 	public static MLBRFactFiscal[] get(Properties ctx, int LBR_NotaFiscal_ID, String trxName) throws Exception
 	{
 		return get (ctx, null, null, null, null, LBR_NotaFiscal_ID, trxName);

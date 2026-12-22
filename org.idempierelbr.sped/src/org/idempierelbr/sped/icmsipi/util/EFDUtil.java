@@ -119,6 +119,7 @@ public class EFDUtil {
 	private static final String COD_FIN = "0"; 		// Remessa do Arquivo Original
 	private static final String IND_PERFIL = "A"; 	// Perfil A
 	private static final String COD_DOC_IMP = "0"; 	// Declaração de Importacao
+	private static final String COD_DOC_IMP_DUIMP = "2"; 	// Declaração Única de Importação (DUIMP)
 	private static final String IND_APUR = "0"; 	// Mensal (IPI - RC170)
 
 	// Código da natureza da conta/grupo de contas
@@ -1008,6 +1009,20 @@ public class EFDUtil {
 		
 	} //createRC100
 	
+	/**
+	 * Código do documento de importação do registro C120. A DUIMP só tem código próprio a partir do
+	 * leiaute 021, de 01/01/2027 (NT EFD ICMS IPI 2026.001); até lá, vai como DI.
+	 * 
+	 * @param number número do documento de importação
+	 * @param date data de entrada ou, sem ela, de emissão da nota
+	 */
+	public static String getCOD_DOC_IMP(String number, Timestamp date)
+	{
+		boolean isDUIMP = number != null && number.matches("\\d{2}BR\\d{11}");
+		return isDUIMP && date != null && !date.before(Timestamp.valueOf("2027-01-01 00:00:00"))
+				? COD_DOC_IMP_DUIMP : COD_DOC_IMP;
+	}
+	
 	
 	/**
 	 * REGISTRO C120: OPERAÇÕES DE IMPORTAÇÃO (CÓDIGO 01)
@@ -1021,7 +1036,8 @@ public class EFDUtil {
 		
 		//
 		RC120 reg = new RC120();
-		reg.setCOD_DOC_IMP(COD_DOC_IMP);
+		reg.setCOD_DOC_IMP(getCOD_DOC_IMP(factFiscal.getLBR_DI_No(),
+				factFiscal.getDateDelivered() != null ? factFiscal.getDateDelivered() : factFiscal.getDateDoc()));
 		reg.setNUM_DOC_IMP(factFiscal.getLBR_DI_No());
 
 		// valore preenchidos ao adicionar itens no RC100
