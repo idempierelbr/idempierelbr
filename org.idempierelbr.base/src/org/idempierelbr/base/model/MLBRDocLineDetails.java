@@ -634,12 +634,7 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details implements IDocLin
 		setAD_Org_ID(po.getAD_Org_ID());
 		MProduct product = new MProduct(po.getCtx(), po.get_ValueAsInt("M_Product_ID"), po.get_TrxName());
 		
-		// use category name as product description
-		if (product.get_ID() > 0
-				&& MSysConfig.getBooleanValue("LBR_PRODUCT_FISCAL_NAME_SIMPLIFIED", false, po.getAD_Client_ID(), po.getAD_Org_ID()))
-			setProductData(product, product.getM_Product_Category().getName());
-		else
-			setProductData(product, product.getName());
+		setProductData(product, product.get_ID() > 0 ? getFiscalProductName(product, po) : null);
 		setProductClassification(product);
 		
 		// Common data from C_OrderLine and C_InvoiceLine
@@ -680,7 +675,12 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details implements IDocLin
 	private void populateFromNotaFiscalLine(PO po) {
 		setAD_Org_ID(po.getAD_Org_ID());
 		MProduct product = new MProduct(po.getCtx(), po.get_ValueAsInt("M_Product_ID"), po.get_TrxName());
-		setProductData(product, product.getName());
+		
+		// Na nota de terceiro, a descrição não é da organização
+		if (product.get_ID() > 0 && ((MLBRNotaFiscalLine) po).getParent().isLBR_IsDocIssuedByOrg())
+			setProductData(product, getFiscalProductName(product, po));
+		else
+			setProductData(product, product.getName());
 		setProductClassification(product);
 		
 		// Unidade tributável na mesma unidade da quantidade e do preço copiados da
@@ -836,6 +836,20 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details implements IDocLin
 		MLBRTax tax = new MLBRTax (getCtx(), getLBR_Tax_ID(), get_TrxName());
 		setIBSCBSParams(params);
 		tax.calculate (isTaxIncluded, dateDoc, params, transactionType);
+	}
+	
+	/**
+	 * 	Descrição do produto no documento fiscal: o nome do produto ou, com a SysConfig
+	 * 	LBR_PRODUCT_FISCAL_NAME_SIMPLIFIED, o da categoria dele.
+	 * 	@param product produto
+	 * 	@param po linha do documento
+	 * 	@return descrição
+	 */
+	protected static String getFiscalProductName(MProduct product, PO po) {
+		if (MSysConfig.getBooleanValue("LBR_PRODUCT_FISCAL_NAME_SIMPLIFIED", false, po.getAD_Client_ID(), po.getAD_Org_ID()))
+			return product.getM_Product_Category().getName();
+		
+		return product.getName();
 	}
 	
 	/**
