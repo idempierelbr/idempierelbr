@@ -63,7 +63,7 @@ public class RD100 extends RegSped implements Comparable<Object> {
 	@XMLFieldProperties(id = "NUM_DOC", maxSize = 9)
 	private String NUM_DOC;
 	
-	@XMLFieldProperties(id = "CHV_CTE", maxSize = 44, minSize = 44, isMandatory = false, isNumber = true)
+	@XMLFieldProperties(id = "CHV_CTE", maxSize = 44, isMandatory = false)
 	private String CHV_CTE;
 	
 	@XMLFieldProperties(id = "DT_DOC", maxSize = 8, minSize = 8, isNumber = true)
@@ -75,7 +75,7 @@ public class RD100 extends RegSped implements Comparable<Object> {
 	@XMLFieldProperties(id = "TP_CT_e", maxSize = 1, minSize = 1, isMandatory = false)
 	private String TP_CT_e;
 	
-	@XMLFieldProperties(id = "CHV_CTE_REF", maxSize = 44, minSize = 44, isNumber = true, isMandatory = false)
+	@XMLFieldProperties(id = "CHV_CTE_REF", maxSize = 44, isMandatory = false)
 	private String CHV_CTE_REF;
 	
 	@XMLFieldProperties(id = "VL_DOC")
@@ -104,6 +104,12 @@ public class RD100 extends RegSped implements Comparable<Object> {
 	
 	@XMLFieldProperties(id = "COD_CTA", isMandatory = false)
 	private String COD_CTA;
+
+	@XMLFieldProperties(id = "COD_MUN_ORIG", maxSize = 7, isMandatory = false, isNumber = true)
+	private String COD_MUN_ORIG;
+
+	@XMLFieldProperties(id = "COD_MUN_DEST", maxSize = 7, isMandatory = false, isNumber = true)
+	private String COD_MUN_DEST;
 
 	@XMLFieldProperties(needsValidation = true, id = "RD110", isSPEDField = false)
 	private List<RD110> rD110 = new ArrayList<RD110>();
@@ -543,6 +549,22 @@ public class RD100 extends RegSped implements Comparable<Object> {
 	 */
 	public int compareTo(Object o) {
 		return compare(this, o);
+	}
+
+	public String getCOD_MUN_ORIG() {
+		return COD_MUN_ORIG;
+	}
+
+	public void setCOD_MUN_ORIG(String cOD_MUN_ORIG) {
+		COD_MUN_ORIG = cOD_MUN_ORIG;
+	}
+
+	public String getCOD_MUN_DEST() {
+		return COD_MUN_DEST;
+	}
+
+	public void setCOD_MUN_DEST(String cOD_MUN_DEST) {
+		COD_MUN_DEST = cOD_MUN_DEST;
 	}
 
 } // RD100

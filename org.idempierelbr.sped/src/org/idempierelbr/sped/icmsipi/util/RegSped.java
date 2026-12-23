@@ -68,6 +68,19 @@ public abstract class RegSped implements Comparable<Object>
 	private String errorMsg;
 	
 	/**
+	 * 	Versão do leiaute do arquivo. Sem ela, saem todos os campos
+	 */
+	private int leiaute = Integer.MAX_VALUE;
+	
+	/**
+	 * 	@param leiaute versão do leiaute do arquivo (COD_VER do registro 0000)
+	 */
+	public void setLeiaute (int leiaute)
+	{
+		this.leiaute = leiaute;
+	}	//	setLeiaute
+	
+	/**
 	 * 	Verifica se as informações são válidas de acordo com as Annotations
 	 * 
 	 * 	@return true if is valid
@@ -186,6 +199,10 @@ public abstract class RegSped implements Comparable<Object>
 				
 				// verificar se é um SPED Field
 				if(!annotation.isSPEDField())
+					continue;
+				
+				// campo de leiaute posterior ao do arquivo
+				if(annotation.leiaute() > leiaute)
 					continue;
 	
 				// 

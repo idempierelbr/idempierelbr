@@ -41,7 +41,7 @@ public class R0150 extends RegSped {
 	@XMLFieldProperties(minSize = 5, maxSize = 5, id = "COD_PAIS", isNumber = true)
 	private String COD_PAIS;
 	
-	@XMLFieldProperties(isMandatory = false, maxSize = 14, id = "CNPJ", isNumber = true)
+	@XMLFieldProperties(isMandatory = false, maxSize = 14, id = "CNPJ")
 	private String CNPJ;
 	
 	@XMLFieldProperties(isMandatory = false, maxSize = 11, id = "CPF", isNumber = true)

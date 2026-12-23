@@ -109,13 +109,13 @@ public class RC170 extends RegSped {
 	@XMLFieldProperties(id = "VL_BC_PIS", isMandatory = false)
 	private BigDecimal VL_BC_PIS;
 
-	@XMLFieldProperties(id = "ALIQ_PIS", maxSize = 8, isMandatory = false)
+	@XMLFieldProperties(id = "ALIQ_PIS", maxSize = 8, scale = 4, isMandatory = false)
 	private BigDecimal ALIQ_PIS;
 
-	@XMLFieldProperties(id = "QUANT_BC_PIS", isMandatory = false)
+	@XMLFieldProperties(id = "QUANT_BC_PIS", scale = 3, isMandatory = false)
 	private BigDecimal QUANT_BC_PIS;
 
-	@XMLFieldProperties(id = "ALIQ_PIS_REAIS", isMandatory = false)
+	@XMLFieldProperties(id = "ALIQ_PIS_REAIS", scale = 4, isMandatory = false)
 	private BigDecimal ALIQ_PIS_REAIS;
 
 	@XMLFieldProperties(id = "VL_PIS", isMandatory = false)
@@ -127,13 +127,13 @@ public class RC170 extends RegSped {
 	@XMLFieldProperties(id = "VL_BC_COFINS", isMandatory = false)
 	private BigDecimal VL_BC_COFINS;
 
-	@XMLFieldProperties(id = "ALIQ_COFINS", maxSize = 8, isMandatory = false)
+	@XMLFieldProperties(id = "ALIQ_COFINS", maxSize = 8, scale = 4, isMandatory = false)
 	private BigDecimal ALIQ_COFINS;
 
-	@XMLFieldProperties(id = "QUANT_BC_COFINS", isMandatory = false)
+	@XMLFieldProperties(id = "QUANT_BC_COFINS", scale = 3, isMandatory = false)
 	private BigDecimal QUANT_BC_COFINS;
 
-	@XMLFieldProperties(id = "ALIQ_COFINS_REAIS", isMandatory = false)
+	@XMLFieldProperties(id = "ALIQ_COFINS_REAIS", scale = 4, isMandatory = false)
 	private BigDecimal ALIQ_COFINS_REAIS;
 
 	@XMLFieldProperties(id = "VL_COFINS", isMandatory = false)
@@ -141,6 +141,9 @@ public class RC170 extends RegSped {
 
 	@XMLFieldProperties(id = "COD_CTA", isMandatory = false)
 	private String COD_CTA;
+
+	@XMLFieldProperties(id = "VL_ABAT_NT", isMandatory = false)
+	private BigDecimal VL_ABAT_NT;
 
 	/*
 	 * Variável auxiliar usada para fazer os somatórios do Registro C190.
@@ -549,6 +552,14 @@ public class RC170 extends RegSped {
 	 */
 	public int compareTo(Object o) {
 		return compare(this, o);
+	}
+
+	public BigDecimal getVL_ABAT_NT() {
+		return VL_ABAT_NT;
+	}
+
+	public void setVL_ABAT_NT(BigDecimal vL_ABAT_NT) {
+		VL_ABAT_NT = vL_ABAT_NT;
 	}
 
 }// RC170

@@ -27,6 +27,7 @@ import org.compiere.model.MUser;
 import org.compiere.util.CLogger;
 import org.compiere.util.DB;
 import org.compiere.util.Env;
+import org.idempierelbr.base.model.MLBRCestNCMProd;
 import org.idempierelbr.base.model.MLBRNCM;
 import org.idempierelbr.base.util.AdempiereLBR;
 import org.idempierelbr.base.util.BPartnerUtil;
@@ -45,6 +46,7 @@ import org.idempierelbr.sped.icmsipi.bean.R0500;
 import org.idempierelbr.sped.icmsipi.bean.R1001;
 import org.idempierelbr.sped.icmsipi.bean.R1010;
 import org.idempierelbr.sped.icmsipi.bean.R1600;
+import org.idempierelbr.sped.icmsipi.bean.RB001;
 import org.idempierelbr.sped.icmsipi.bean.RC001;
 import org.idempierelbr.sped.icmsipi.bean.RC100;
 import org.idempierelbr.sped.icmsipi.bean.RC120;
@@ -75,6 +77,7 @@ import org.idempierelbr.sped.icmsipi.bean.RG001;
 import org.idempierelbr.sped.icmsipi.bean.RH001;
 import org.idempierelbr.sped.icmsipi.bean.RH005;
 import org.idempierelbr.sped.icmsipi.bean.RH010;
+import org.idempierelbr.sped.icmsipi.bean.RK001;
 import org.idempierelbr.sped.model.MLBRFactFiscal;
 import org.idempierelbr.sped.model.MLBRFiscalDoc;
 import org.idempierelbr.sped.model.MLBRSPEDOptions;
@@ -101,15 +104,14 @@ public class EFDUtil {
 	 */
 	private static CLogger log = CLogger.getCLogger(EFDUtil.class);
 
-	/**
-	 * TODO: ALTERAR E DEIXAR DINAMICO
-	 */
-	private static final String COD_VER = "009";	// A Partir de Jan/12
 	private static final String COD_FIN = "0"; 		// Remessa do Arquivo Original
 	private static final String IND_PERFIL = "A"; 	// Perfil A
 	private static final String COD_DOC_IMP = "0"; 	// Declaração de Importacao
 	private static final String COD_DOC_IMP_DUIMP = "2"; 	// Declaração Única de Importação (DUIMP)
 	private static final String IND_APUR = "0"; 	// Mensal (IPI - RC170)
+
+	// Modelos com a série em três posições no C100 e no D100
+	private static final List<String> MODELOS_SERIE_3 = Arrays.asList("55", "65", "57", "67");
 
 	// Código da natureza da conta/grupo de contas
 	public static final String CONTA_ATIVO        = "01";
@@ -125,6 +127,22 @@ public class EFDUtil {
 			"1661", "1662", "2410", "2411", "2414", "2415", "2660", "2661", "2662"));
 	
 
+	/**
+	 * Versão do leiaute do período, pela tabela 3.1.1 da NT EFD ICMS IPI 2026.001
+	 * 
+	 * @param dateFrom início do período
+	 * @return 020 em 2026 e 021 a partir de 01/01/2027
+	 */
+	public static String getCOD_VER(Timestamp dateFrom)
+	{
+		int year = dateFrom.toLocalDateTime().getYear();
+		if (year < 2026)
+			throw new AdempiereException("A EFD ICMS/IPI só é gerada para períodos a partir de 01/01/2026 (leiaute 020)");
+		
+		return year == 2026 ? "020" : "021";
+	}
+	
+	
 	/**
 	 * Verificar se é CFOP de devolução
 	 * 
@@ -394,10 +412,22 @@ public class EFDUtil {
 	 */
 	public static String getSER(MLBRFactFiscal factFiscal) throws Exception
 	{
-		if(factFiscal.getLBR_NFeSerie() != null)
-			return factFiscal.getLBR_NFeSerie();
-		else
-			return "";
+		return getSER(factFiscal.getLBR_NFeSerie(), getCOD_MOD(factFiscal));
+	}
+	
+	/**
+	 * Retornar a Série do documento
+	 * 
+	 * @param serie série do documento
+	 * @param COD_MOD modelo do documento
+	 * @return série; na NF-e, na NFC-e e no CT-e, com três posições, e 000 quando não há série
+	 */
+	public static String getSER(String serie, String COD_MOD)
+	{
+		if (MODELOS_SERIE_3.contains(COD_MOD))
+			return TextUtil.lPad(serie, 3);
+		
+		return serie != null ? serie : "";
 	}
 	
 	/**
@@ -528,7 +558,7 @@ public class EFDUtil {
 		
 		//
 		R0000 reg = new R0000();
-		reg.setCOD_VER(COD_VER);
+		reg.setCOD_VER(getCOD_VER(dateFrom));
 		reg.setCOD_FIN(COD_FIN);
 		reg.setDT_INI(dateFrom);
 		reg.setDT_FIN(dateTo);
@@ -559,14 +589,15 @@ public class EFDUtil {
 	/**
 	 * REGISTRO 0001: ABERTURA DO BLOCO 0
 	 * 
-	 * @param hasInfo tem informação ou não
+	 * O bloco 0 tem sempre dados: o Guia Prático só aceita IND_MOV igual a 0
+	 * 
 	 * @return
 	 * @throws Exception
 	 */
-	public static R0001 createR0001(boolean hasInfo) throws Exception
+	public static R0001 createR0001() throws Exception
 	{
 		R0001 reg = new R0001();
-		reg.setIND_MOV(hasInfo ? "0" : "1");
+		reg.setIND_MOV("0");
 		
 		return reg;
 	}
@@ -777,6 +808,8 @@ public class EFDUtil {
 		reg.setCOD_GEN(null); // TODO
 		reg.setCOD_LST(null); // TODO
 		reg.setALIQ_ICMS(null);// TODO
+		reg.setCEST(MLBRCestNCMProd.getValue(factFiscal.getCtx(), factFiscal.getM_Product_ID(), 
+				factFiscal.getLBR_NCM_ID(), factFiscal.get_TrxName()));
 		
 		return reg;
 				
@@ -814,6 +847,9 @@ public class EFDUtil {
 		else {
 			reg.setCOD_NCM(null);
 		}
+		
+		reg.setCEST(MLBRCestNCMProd.getValue(product.getCtx(), product.getM_Product_ID(), 
+				LBR_NCM_ID != null ? LBR_NCM_ID : 0, product.get_TrxName()));
 		
 		// 
 		reg.setEX_IPI(null); // TODO
@@ -894,6 +930,21 @@ public class EFDUtil {
 		
 	} //createR0500
 	
+	
+	
+	/**
+	 * REGISTRO B001: ABERTURA DO BLOCO B
+	 * 
+	 * @param hasInfo
+	 * @return
+	 */
+	public static RB001 createRB001(boolean hasInfo)
+	{
+		RB001 reg = new RB001();
+		reg.setIND_DAD(hasInfo ? "0" : "1");
+		
+		return reg;
+	}
 	
 	
 	/**
@@ -1561,14 +1612,15 @@ public class EFDUtil {
 	/**
 	 * REGISTRO E001: ABERTURA DO BLOCO E
 	 * 
-	 * @param hasInfo
+	 * O E100 e o E110 são obrigatórios: o Guia Prático só aceita IND_MOV igual a 0
+	 * 
 	 * @return
 	 * @throws Exception
 	 */
-	public static RE001 createRE001(boolean hasInfo) throws Exception
+	public static RE001 createRE001() throws Exception
 	{
 		RE001 reg = new RE001();
-		reg.setIND_MOV(hasInfo ? "0" : "1");
+		reg.setIND_MOV("0");
 		
 		return reg;
 	}
@@ -1695,67 +1747,40 @@ public class EFDUtil {
 	
 	
 	/**
-	 * REGISTRO E111: AJUSTE/BENEFÍCIO/INCENTIVO DA APURAÇÃO DO ICMS.
+	 * REGISTRO E111: AJUSTE/BENEFÍCIO/INCENTIVO DA APURAÇÃO DO ICMS.
 	 * 
-	 * TODO: Origem dos Dados?
+	 * O código de ajuste (tabela 5.1.1) vem completo da linha da apuração, com 8 posições:
 	 * 
-	 * COD_AJ_APUR
+	 * 1. Os dois primeiros caracteres (UF) referem-se à unidade da federação do estabelecimento;
 	 * 
-	 * 1. Os dois primeiros caracteres (UF) referem-se à unidade da federação do estabelecimento;
-	 * 
-	 * 2. O caracter seguinte refere-se à apuração própria ou da substituição tributária, onde:
+	 * 2. O caracter seguinte refere-se à apuração própria ou da substituição tributária, onde:
 	 * 	0 – ICMS e
 	 * 	1 – ICMS ST.
 	 * 
-	 * 3. O quarto caracter refere-se à UTILIZAÇÃO e identificará o campo a ser ajustado:
-	 * 	0 – Outros débitos;
-	 * 	1 – Estorno de créditos;
-	 * 	2 – Outros créditos;
-	 * 	3 – Estorno de débitos;
-	 * 	4 – Deduções do imposto apurado.
+	 * 3. O quarto caracter refere-se à UTILIZAÇÃO e identificará o campo a ser ajustado:
+	 * 	0 – Outros débitos;
+	 * 	1 – Estorno de créditos;
+	 * 	2 – Outros créditos;
+	 * 	3 – Estorno de débitos;
+	 * 	4 – Deduções do imposto apurado.
 	 * 
-	 * 4.Os quatro caracteres seguintes, SEQÜÊNCIA, iniciando-se por 0001 deverá ser referente a identificação do tipo de ajuste deixando sempre um código genérico para a possibilidade de outras ocorrências não previstas.
+	 * 4. Os quatro caracteres seguintes são a sequência do ajuste na tabela da UF.
 	 * 
-	 * 	0 – Outros Débitos 			0001 						
-	 * 	1 – Estorno de crédito   	0001
-	 * 	2 – Outros créditos			0001 (motivo a)
-	 * 	2 – Outros créditos			0001 (motivo a)
-	 * 	2 – Outros créditos			0002 (motivo b)apuração da Substituição Tributária
-	 * 	3 – Estorno de débito 		0001 (motivo c)
-	 * 	4 – Deduções				0001
-	 * 
+	 * @param line linha da apuração
+	 * @param COD_VER versão do leiaute do arquivo
 	 * @return
 	 * @throws Exception
 	 */
-	public static RE111 createRE111(String UF, boolean isICSM, X_LBR_TaxAssessmentLine line) throws Exception
+	public static RE111 createRE111(X_LBR_TaxAssessmentLine line, String COD_VER) throws Exception
 	{
-		
 		RE111 reg = new RE111();
-		
-		// UF + ICMS/ICMSST 
-		String COD_AJ_APUR = UF.concat(isICSM ? "0" : "1");
-		
-		// Type
-		if ( line.getType().equals(X_LBR_TaxAssessmentLine.TYPE_OtherDebits))
-			COD_AJ_APUR += "0";
-		else if ( line.getType().equals(X_LBR_TaxAssessmentLine.TYPE_CreditReversal))
-			COD_AJ_APUR += "1";
-		else if ( line.getType().equals(X_LBR_TaxAssessmentLine.TYPE_OtherCredits))
-			COD_AJ_APUR += "2";
-		else if ( line.getType().equals(X_LBR_TaxAssessmentLine.TYPE_OtherDebits))
-			COD_AJ_APUR += "3";
-		
-		// Type 2
-		COD_AJ_APUR += line.getLBR_Cod_Aj_Apur();
-		
-		// 
+		reg.setLeiaute(Integer.parseInt(COD_VER));
 		reg.setCOD_AJ_APUR(line.getLBR_Cod_Aj_Apur());
-		
-		// 
 		reg.setDESCR_COMPL_AJ(line.getDescription());
-		
-		// 
 		reg.setVL_AJ_APUR(line.getAmt());
+		
+		// Não compõe o cálculo da repercussão econômica dos benefícios onerosos (LC 214/2025, art. 385)
+		reg.setIND_BENEFICIO("0");
 		
 		return reg;
 	}
@@ -2067,6 +2092,20 @@ public class EFDUtil {
 	
 	
 	/**
+	 * REGISTRO K001: ABERTURA DO BLOCO K
+	 * 
+	 * @param hasInfo
+	 * @return
+	 */
+	public static RK001 createRK001(boolean hasInfo)
+	{
+		RK001 reg = new RK001();
+		reg.setIND_MOV(hasInfo ? "0" : "1");
+		
+		return reg;
+	}
+	
+	/**
 	 * REGISTRO 1001: ABERTURA DO BLOCO 1
 	 * 
 	 * @param hasInfo
@@ -2103,6 +2142,10 @@ public class EFDUtil {
 		reg.setIND_CART("N");
 		reg.setIND_FORM("N");
 		reg.setIND_AER("N");
+		reg.setIND_GIAF1("N");
+		reg.setIND_GIAF3("N");
+		reg.setIND_GIAF4("N");
+		reg.setIND_REST_RESSARC_COMPL_ICMS("N");
 		
 		return reg;
 	}

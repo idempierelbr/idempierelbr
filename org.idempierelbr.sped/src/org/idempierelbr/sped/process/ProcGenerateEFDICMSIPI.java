@@ -486,7 +486,7 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 					
 					// linhas de ajustes da apuração
 					for (X_LBR_TaxAssessmentLine line : m_taxAssessment.getLines())
-						blocoE.getrE100().addrE111(EFDUtil.createRE111(bloco0.getR0000().getUF(), true, line));
+						blocoE.getrE100().addrE111(EFDUtil.createRE111(line, bloco0.getR0000().getCOD_VER()));
 				}
 				
 			}
@@ -690,12 +690,12 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 			/*
 			 * Inicialização dos Blocos 
 			 */
-			bloco0.setR0001(EFDUtil.createR0001(bloco0.getR0150().size() > 0)); // init bloco 0
-			blocoC.setrC001(EFDUtil.createRC001(blocoC.getrC100().size() > 0)); // init bloco C
+			bloco0.setR0001(EFDUtil.createR0001()); // init bloco 0
+			blocoC.setrC001(EFDUtil.createRC001(blocoC.getrC100().size() > 0 || blocoC.getrC500().size() > 0)); // init bloco C
 			blocoD.setrD001(EFDUtil.createRD001(blocoD.getrD100().size() > 0 || blocoD.getrD500().size() > 0)); // init bloco D
 			blocoH.setrH001(EFDUtil.createRH001(blocoH.getrH005() != null 		// init bloco H
 					&& blocoH.getrH005().getrH010().size() > 0));
-			blocoE.setrE001(EFDUtil.createRE001(false));						    // init bloco E
+			blocoE.setrE001(EFDUtil.createRE001());						    // init bloco E
 			blocoG.setrG001(EFDUtil.createRG001(false));						// init bloco G
 			bloco1.setR1001(EFDUtil.createR1001(true));						// init bloco 1
 			bloco1.setR1010(EFDUtil.createR1010());
@@ -703,11 +703,13 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 			// Montar o arquivo, com os encerramentos dos blocos e o bloco 9
 			ArquivoEFD arquivo = new ArquivoEFD();
 			arquivo.addBloco("0", bloco0.toString());
+			arquivo.addBloco("B", EFDUtil.createRB001(false).toString());
 			arquivo.addBloco("C", blocoC.toString());
 			arquivo.addBloco("D", blocoD.toString());
 			arquivo.addBloco("E", blocoE.toString());
 			arquivo.addBloco("G", blocoG.toString());
 			arquivo.addBloco("H", blocoH.toString());
+			arquivo.addBloco("K", EFDUtil.createRK001(false).toString());
 			arquivo.addBloco("1", bloco1.toString());
 			return arquivo.close();
 			

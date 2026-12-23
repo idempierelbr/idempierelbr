@@ -59,7 +59,7 @@ public class RC100 extends RegSped {
 	@XMLFieldProperties(id = "NUM_DOC", maxSize = 9)
 	private String NUM_DOC;
 
-	@XMLFieldProperties(id = "CHV_NFE", maxSize = 44, isNumber = true)
+	@XMLFieldProperties(id = "CHV_NFE", maxSize = 44)
 	private String CHV_NFE;
 
 	@XMLFieldProperties(id = "DT_DOC", minSize = 6, maxSize = 6)
