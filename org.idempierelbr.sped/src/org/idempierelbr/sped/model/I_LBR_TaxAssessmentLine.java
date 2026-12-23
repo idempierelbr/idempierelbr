@@ -23,7 +23,7 @@ import org.compiere.util.KeyNamePair;
 
 /** Generated Interface for LBR_TaxAssessmentLine
  *  @author iDempiere (generated) 
- *  @version Release 2.1
+ *  @version Release 13
  */
 @SuppressWarnings("all")
 public interface I_LBR_TaxAssessmentLine 
@@ -32,8 +32,8 @@ public interface I_LBR_TaxAssessmentLine
     /** TableName=LBR_TaxAssessmentLine */
     public static final String Table_Name = "LBR_TaxAssessmentLine";
 
-    /** AD_Table_ID=1000066 */
-    public static final int Table_ID = MTable.getTable_ID(Table_Name);
+    /** AD_Table_ID=800027 */
+    public static final int Table_ID = 800027;
 
     KeyNamePair Model = new KeyNamePair(Table_ID, Table_Name);
 
@@ -46,8 +46,8 @@ public interface I_LBR_TaxAssessmentLine
     /** Column name AD_Client_ID */
     public static final String COLUMNNAME_AD_Client_ID = "AD_Client_ID";
 
-	/** Get Client.
-	  * Client/Tenant for this installation.
+	/** Get Tenant.
+	  * Tenant for this installation.
 	  */
 	public int getAD_Client_ID();
 
@@ -55,12 +55,12 @@ public interface I_LBR_TaxAssessmentLine
     public static final String COLUMNNAME_AD_Org_ID = "AD_Org_ID";
 
 	/** Set Organization.
-	  * Organizational entity within client
+	  * Organizational entity within tenant
 	  */
 	public void setAD_Org_ID (int AD_Org_ID);
 
 	/** Get Organization.
-	  * Organizational entity within client
+	  * Organizational entity within tenant
 	  */
 	public int getAD_Org_ID();
 
@@ -128,16 +128,18 @@ public interface I_LBR_TaxAssessmentLine
 	/** Get Código do Ajuste	  */
 	public String getLBR_Cod_Aj_Apur();
 
-    /** Column name LBR_TaxAssessment_ID */
-    public static final String COLUMNNAME_LBR_TaxAssessment_ID = "LBR_TaxAssessment_ID";
+    /** Column name LBR_SPED_BenefitIndicator */
+    public static final String COLUMNNAME_LBR_SPED_BenefitIndicator = "LBR_SPED_BenefitIndicator";
 
-	/** Set Tax Assessment	  */
-	public void setLBR_TaxAssessment_ID (int LBR_TaxAssessment_ID);
+	/** Set Indicador do Benefício Oneroso.
+	  * Indica se o ajuste compõe o cálculo da repercussão econômica dos benefícios onerosos de ICMS (LC 214/2025, arts. 384 a 405)
+	  */
+	public void setLBR_SPED_BenefitIndicator (String LBR_SPED_BenefitIndicator);
 
-	/** Get Tax Assessment	  */
-	public int getLBR_TaxAssessment_ID();
-
-	public I_LBR_TaxAssessment getLBR_TaxAssessment() throws RuntimeException;
+	/** Get Indicador do Benefício Oneroso.
+	  * Indica se o ajuste compõe o cálculo da repercussão econômica dos benefícios onerosos de ICMS (LC 214/2025, arts. 384 a 405)
+	  */
+	public String getLBR_SPED_BenefitIndicator();
 
     /** Column name LBR_TaxAssessmentLine_ID */
     public static final String COLUMNNAME_LBR_TaxAssessmentLine_ID = "LBR_TaxAssessmentLine_ID";
@@ -147,6 +149,18 @@ public interface I_LBR_TaxAssessmentLine
 
 	/** Get Tax Assessment Line	  */
 	public int getLBR_TaxAssessmentLine_ID();
+
+    /** Column name LBR_TaxAssessment_ID */
+    public static final String COLUMNNAME_LBR_TaxAssessment_ID = "LBR_TaxAssessment_ID";
+
+	/** Set Tax Assessment	  */
+	public void setLBR_TaxAssessment_ID (int LBR_TaxAssessment_ID);
+
+	/** Get Tax Assessment	  */
+	public int getLBR_TaxAssessment_ID();
+
+	@Deprecated(since="13") // use better methods with cache
+	public I_LBR_TaxAssessment getLBR_TaxAssessment() throws RuntimeException;
 
     /** Column name Type */
     public static final String COLUMNNAME_Type = "Type";

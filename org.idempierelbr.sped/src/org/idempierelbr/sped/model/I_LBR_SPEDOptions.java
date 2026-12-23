@@ -23,7 +23,7 @@ import org.compiere.util.KeyNamePair;
 
 /** Generated Interface for LBR_SPEDOptions
  *  @author iDempiere (generated) 
- *  @version Release 2.1
+ *  @version Release 13
  */
 @SuppressWarnings("all")
 public interface I_LBR_SPEDOptions 
@@ -32,8 +32,8 @@ public interface I_LBR_SPEDOptions
     /** TableName=LBR_SPEDOptions */
     public static final String Table_Name = "LBR_SPEDOptions";
 
-    /** AD_Table_ID=1000067 */
-    public static final int Table_ID = MTable.getTable_ID(Table_Name);
+    /** AD_Table_ID=800028 */
+    public static final int Table_ID = 800028;
 
     KeyNamePair Model = new KeyNamePair(Table_ID, Table_Name);
 
@@ -46,8 +46,8 @@ public interface I_LBR_SPEDOptions
     /** Column name AD_Client_ID */
     public static final String COLUMNNAME_AD_Client_ID = "AD_Client_ID";
 
-	/** Get Client.
-	  * Client/Tenant for this installation.
+	/** Get Tenant.
+	  * Tenant for this installation.
 	  */
 	public int getAD_Client_ID();
 
@@ -55,12 +55,12 @@ public interface I_LBR_SPEDOptions
     public static final String COLUMNNAME_AD_Org_ID = "AD_Org_ID";
 
 	/** Set Organization.
-	  * Organizational entity within client
+	  * Organizational entity within tenant
 	  */
 	public void setAD_Org_ID (int AD_Org_ID);
 
 	/** Get Organization.
-	  * Organizational entity within client
+	  * Organizational entity within tenant
 	  */
 	public int getAD_Org_ID();
 
@@ -119,6 +119,7 @@ public interface I_LBR_SPEDOptions
 	  */
 	public int getLBR_BP_Accountant_ID();
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_BPartner getLBR_BP_Accountant() throws RuntimeException;
 
     /** Column name LBR_CRC */
@@ -133,15 +134,6 @@ public interface I_LBR_SPEDOptions
 	  * Accountant inscription number on CRC
 	  */
 	public String getLBR_CRC();
-
-    /** Column name LBR_SPED_Activity */
-    public static final String COLUMNNAME_LBR_SPED_Activity = "LBR_SPED_Activity";
-
-	/** Set SPED Activity Indicator	  */
-	public void setLBR_SPED_Activity (String LBR_SPED_Activity);
-
-	/** Get SPED Activity Indicator	  */
-	public String getLBR_SPED_Activity();
 
     /** Column name LBR_SPEDOptions_ID */
     public static final String COLUMNNAME_LBR_SPEDOptions_ID = "LBR_SPEDOptions_ID";
@@ -160,6 +152,28 @@ public interface I_LBR_SPEDOptions
 
 	/** Get LBR_SPEDOptions_UU	  */
 	public String getLBR_SPEDOptions_UU();
+
+    /** Column name LBR_SPED_Activity */
+    public static final String COLUMNNAME_LBR_SPED_Activity = "LBR_SPED_Activity";
+
+	/** Set SPED Activity Indicator	  */
+	public void setLBR_SPED_Activity (String LBR_SPED_Activity);
+
+	/** Get SPED Activity Indicator	  */
+	public String getLBR_SPED_Activity();
+
+    /** Column name LBR_SPED_IndustrialClass */
+    public static final String COLUMNNAME_LBR_SPED_IndustrialClass = "LBR_SPED_IndustrialClass";
+
+	/** Set Classificação do Estabelecimento Industrial.
+	  * Classificação do estabelecimento industrial ou equiparado a industrial (tabela 4.5.5 da EFD ICMS/IPI)
+	  */
+	public void setLBR_SPED_IndustrialClass (String LBR_SPED_IndustrialClass);
+
+	/** Get Classificação do Estabelecimento Industrial.
+	  * Classificação do estabelecimento industrial ou equiparado a industrial (tabela 4.5.5 da EFD ICMS/IPI)
+	  */
+	public String getLBR_SPED_IndustrialClass();
 
     /** Column name LBR_SPED_Profile */
     public static final String COLUMNNAME_LBR_SPED_Profile = "LBR_SPED_Profile";
