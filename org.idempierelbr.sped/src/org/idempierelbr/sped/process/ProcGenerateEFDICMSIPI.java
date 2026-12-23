@@ -190,7 +190,7 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 	 */
 	private MLBRTaxAssessment getApuracao(String taxName, String name)
 	{
-		MLBRTaxAssessment assessment = MLBRTaxAssessment.get(getCtx(), p_AD_Org_ID, taxName, p_C_Period_ID, null);
+		MLBRTaxAssessment assessment = MLBRTaxAssessment.get(getCtx(), p_AD_Org_ID, taxName, p_C_Period_ID, get_TrxName());
 		if (assessment == null || assessment.get_ID() <= 0)
 			throw new AdempiereException("Não há apuração de " + name + " no período. Gere a apuração antes do arquivo");
 		
@@ -358,7 +358,7 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 	private String generateEFD(Timestamp dateFrom, Timestamp dateTo) throws Exception
 	{
 			// Fatos Fiscais
-			MLBRFactFiscal[] factFiscals = MLBRFactFiscal.get(getCtx(), dateFrom, dateTo, p_AD_Org_ID, null, null); 
+			MLBRFactFiscal[] factFiscals = MLBRFactFiscal.get(getCtx(), dateFrom, dateTo, p_AD_Org_ID, null, get_TrxName());
 
 //			// Vendas com cartão de crédito
 //			MLBRSalesCardTotal[] cards = MLBRSalesCardTotal.get(getCtx(), p_C_Period_ID, null);
@@ -374,17 +374,17 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 			
 			
 			// 0000 - dados da empresa
-			bloco0.setR0000(EFDUtil.createR0000(getCtx(), dateFrom, dateTo, p_AD_Org_ID, null));
+			bloco0.setR0000(EFDUtil.createR0000(getCtx(), dateFrom, dateTo, p_AD_Org_ID, get_TrxName()));
 			
 			// Apurações, obrigatórias no bloco E: o ICMS sempre e o IPI na indústria ou equiparado
 			MLBRTaxAssessment icmsAssessment = getApuracao("ICMSPROD", "ICMS");
 			MLBRTaxAssessment ipiAssessment = "0".equals(bloco0.getR0000().getIND_ATIV()) ? getApuracao("IPI", "IPI") : null;
 			
 			// 0005 - dados adicionais da org
-			bloco0.setR0005(EFDUtil.createR0005(getCtx(), p_AD_Org_ID, null));
+			bloco0.setR0005(EFDUtil.createR0005(getCtx(), p_AD_Org_ID, get_TrxName()));
 					 		
 			// 0100 - contator
-			bloco0.setR0100(EFDUtil.createR0100(getCtx(), p_AD_Org_ID, null));
+			bloco0.setR0100(EFDUtil.createR0100(getCtx(), p_AD_Org_ID, get_TrxName()));
 			
 			// Documentos fiscais - blocos C e D
 			addDocumentos(factFiscals, dateTo, bloco0, blocoC, blocoD);
@@ -538,7 +538,7 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 				try
 				{
 					// carregar informações do inventário
-					pstmt = DB.prepareStatement (EFDUtil.getSQLInv(), null);
+					pstmt = DB.prepareStatement (EFDUtil.getSQLInv(), get_TrxName());
 					// params
 					pstmt.setInt(1, p_C_Period_ID);
 					pstmt.setInt(2, Env.getAD_Client_ID(getCtx()));
@@ -554,7 +554,7 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 					while (rs.next())
 					{
 						// carregar produto
-						MProduct m_product = new MProduct(getCtx(), rs.getInt("M_Product_ID"), null);
+						MProduct m_product = new MProduct(getCtx(), rs.getInt("M_Product_ID"), get_TrxName());
 	
 						// criar R0190
 						R0190 r0190 = EFDUtil.createR0190(m_product);
@@ -566,10 +566,10 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 				
 						// conta contábil
 						String COD_CTA = "";
-						int C_ElementValue_ID = EFDUtil.getProductAsseAcct(m_product.getM_Product_ID(), null);
+						int C_ElementValue_ID = EFDUtil.getProductAsseAcct(m_product.getM_Product_ID(), get_TrxName());
 						if(C_ElementValue_ID > 0)
 						{
-							R0500 r0500 = EFDUtil.createR0500(new MElementValue(getCtx(), C_ElementValue_ID, null), dateTo);
+							R0500 r0500 = EFDUtil.createR0500(new MElementValue(getCtx(), C_ElementValue_ID, get_TrxName()), dateTo);
 							bloco0.addr0500(r0500);
 							COD_CTA = r0500.getCOD_CTA();
 						}

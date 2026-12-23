@@ -2228,32 +2228,21 @@ public class EFDUtil {
 	
 	
 	/**
-	 * Retornar a conta do produto
+	 * Retornar a conta de estoque do produto, no esquema contábil principal da empresa
 	 * 
-	 * @param C_ElementValue_ID ID do Elemento de Contas
+	 * @param M_Product_ID
+	 * @return C_ElementValue_ID ou 0, se não houver
 	 */
 	public static int getProductAsseAcct(int M_Product_ID, String trxName) throws Exception
 	{
-	
-		// sql
-		String sql = " SELECT C_ElementValue_ID 																" +
-					 "   FROM C_ElementValue 																	" +
-					 "  WHERE C_ElementValue_ID = (SELECT Account_ID 											" +
-					 "								 FROM C_ValidCombination									" +
-					 "								WHERE C_ValidCombination_ID = (SELECT P_Asset_Acct			" +
-					 "						  								         FROM M_Product_Acct 		" +
-					 "																WHERE M_Product_ID = ?))	" +
-					 "   AND IsActive = 'Y' 																	";
+		String sql = "SELECT ev.C_ElementValue_ID" +
+				" FROM M_Product_Acct pa" +
+				" INNER JOIN AD_ClientInfo ci ON ci.AD_Client_ID = pa.AD_Client_ID AND ci.C_AcctSchema1_ID = pa.C_AcctSchema_ID" +
+				" INNER JOIN C_ValidCombination vc ON vc.C_ValidCombination_ID = pa.P_Asset_Acct" +
+				" INNER JOIN C_ElementValue ev ON ev.C_ElementValue_ID = vc.Account_ID" +
+				" WHERE pa.M_Product_ID = ? AND ev.IsActive = 'Y'";
 		
-		// buscar valor
-		int ret =  DB.getSQLValue(trxName, sql, M_Product_ID);
-		
-		// 
-		if(ret == -1)
-			return 0;
-		
-		// 
-		return ret;
+		return Math.max(DB.getSQLValueEx(trxName, sql, M_Product_ID), 0);
 	}
 	
 	

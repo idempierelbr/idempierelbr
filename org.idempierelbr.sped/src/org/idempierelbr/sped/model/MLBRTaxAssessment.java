@@ -199,7 +199,7 @@ public class MLBRTaxAssessment extends X_LBR_TaxAssessment
 				     "  WHERE al.LBR_TaxAssessment_ID = ? 					" +
 				     "    AND al.Type = ?									";
 		
-		amt = DB.getSQLValueBD(null, sql, new Object[]{get_ID(),type});
+		amt = DB.getSQLValueBD(get_TrxName(), sql, new Object[]{get_ID(),type});
 		
 		if (amt == null)
 			amt =  Env.ZERO;
