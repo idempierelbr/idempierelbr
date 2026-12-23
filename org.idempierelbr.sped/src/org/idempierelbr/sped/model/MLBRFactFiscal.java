@@ -207,7 +207,6 @@ public class MLBRFactFiscal extends X_LBR_FactFiscal
 //		TODO: Verificar se a melhor forma é concatenar o NCM
 //				para casos q a compra/venda foi feite com NCM
 //				diferente do cadastro do produto.
-//			  Solução atual foi modificar o comparador SPEDComparator
 //		if (getlbr_NCMName() != null && !getlbr_NCMName().isEmpty())
 //			return TextUtil.retiraEspecial (super.getProductValue()) + "-" + TextUtil.retiraEspecial (getlbr_NCMName());
 		//

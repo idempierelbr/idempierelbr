@@ -599,9 +599,6 @@ public class RC100 extends RegSped {
 
 		// verificar se existe
 		if (rC190.contains(rc190)) {
-			// remover da contagem
-			rc190.subtractCounter();
-
 			// somar combinação de CST, ALIQ, CFOP
 			rC190.get(rC190.indexOf(rc190)).addValues(rc190);
 		}
@@ -663,31 +660,20 @@ public class RC100 extends RegSped {
 			
 			// *** REMOVER FILHOS ***
 			// RC120
-			if(getrC120() != null) {
-				getrC120().subtractCounter();
-				setrC120(null);
-			}
+			setrC120(null);
 			
 			// RC130
-			for(RC130 rc130 : this.rC130)
-				rc130.subtractCounter();
-			 this.rC130 = new ArrayList<RC130>();
+			this.rC130 = new ArrayList<RC130>();
 			
 			
 			// RC170
-			for(RC170 rc170 : this.rC170)
-				rc170.subtractCounter();
-			 this.rC170 = new ArrayList<RC170>();
+			this.rC170 = new ArrayList<RC170>();
 			
 			// RC190
-			for(RC190 rc190 : this.rC190)
-				rc190.subtractCounter();
-			 this.rC190 = new ArrayList<RC190>();
+			this.rC190 = new ArrayList<RC190>();
 			 
 			 
 			// RC195
-			for(RC195 rc195 : this.rC195)
-				rc195.subtractCounter();
 			this.rC195 = new ArrayList<RC195>();
 			
 		}
@@ -751,7 +737,6 @@ public class RC100 extends RegSped {
 				// criar um novo, só com o núm item, obrigatório de acordo com essa exceção
 				RC170 new_rc170 = new RC170();
 				new_rc170.setNUM_ITEM(rc170.getNUM_ITEM());
-				new_rc170.subtractCounter();
 				
 				// adicionar o novo, não pelo método addrC170() pois lá ele recalcula o RC190
 				getrC170().add(new_rc170);
@@ -759,20 +744,13 @@ public class RC100 extends RegSped {
 
 			// *** REMOVER FILHOS ***
 			// RC120
-			if(getrC120() != null) {
-				getrC120().subtractCounter();
-				setrC120(null);
-			}
+			setrC120(null);
 			
 			// RC130
-			for(RC130 rc130 : this.rC130)
-				rc130.subtractCounter();
-			 this.rC130 = new ArrayList<RC130>();
+			this.rC130 = new ArrayList<RC130>();
 			
 			 
 			// RC195
-			for(RC195 rc195 : this.rC195)
-				rc195.subtractCounter();
 			this.rC195 = new ArrayList<RC195>();
 			
 		}
@@ -794,26 +772,16 @@ public class RC100 extends RegSped {
 			// *** REMOVER FILHOS ***
 
 			// RC120 - importação - deve ser apresentado
-			//if(getrC120() != null) {
-			//	getrC120().subtractCounter();
-			//	setrC120(null);
-			//}
 			
 			// RC130
-			for(RC130 rc130 : this.rC130)
-				rc130.subtractCounter();
-			 this.rC130 = new ArrayList<RC130>();
+			this.rC130 = new ArrayList<RC130>();
 			
 			
 			// RC170
-			for(RC170 rc170 : this.rC170)
-				rc170.subtractCounter();
-			 this.rC170 = new ArrayList<RC170>();
+			this.rC170 = new ArrayList<RC170>();
 			 
 			 
 			// RC195
-			for(RC195 rc195 : this.rC195)
-				rc195.subtractCounter();
 			this.rC195 = new ArrayList<RC195>();
 	
 		}

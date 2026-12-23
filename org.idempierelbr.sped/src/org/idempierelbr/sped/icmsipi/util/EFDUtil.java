@@ -42,15 +42,9 @@ import org.idempierelbr.sped.icmsipi.bean.R0200;
 import org.idempierelbr.sped.icmsipi.bean.R0400;
 import org.idempierelbr.sped.icmsipi.bean.R0460;
 import org.idempierelbr.sped.icmsipi.bean.R0500;
-import org.idempierelbr.sped.icmsipi.bean.R0990;
 import org.idempierelbr.sped.icmsipi.bean.R1001;
 import org.idempierelbr.sped.icmsipi.bean.R1010;
 import org.idempierelbr.sped.icmsipi.bean.R1600;
-import org.idempierelbr.sped.icmsipi.bean.R1990;
-import org.idempierelbr.sped.icmsipi.bean.R9001;
-import org.idempierelbr.sped.icmsipi.bean.R9900;
-import org.idempierelbr.sped.icmsipi.bean.R9990;
-import org.idempierelbr.sped.icmsipi.bean.R9999;
 import org.idempierelbr.sped.icmsipi.bean.RC001;
 import org.idempierelbr.sped.icmsipi.bean.RC100;
 import org.idempierelbr.sped.icmsipi.bean.RC120;
@@ -59,14 +53,12 @@ import org.idempierelbr.sped.icmsipi.bean.RC190;
 import org.idempierelbr.sped.icmsipi.bean.RC195;
 import org.idempierelbr.sped.icmsipi.bean.RC500;
 import org.idempierelbr.sped.icmsipi.bean.RC590;
-import org.idempierelbr.sped.icmsipi.bean.RC990;
 import org.idempierelbr.sped.icmsipi.bean.RD001;
 import org.idempierelbr.sped.icmsipi.bean.RD100;
 import org.idempierelbr.sped.icmsipi.bean.RD110;
 import org.idempierelbr.sped.icmsipi.bean.RD190;
 import org.idempierelbr.sped.icmsipi.bean.RD500;
 import org.idempierelbr.sped.icmsipi.bean.RD590;
-import org.idempierelbr.sped.icmsipi.bean.RD990;
 import org.idempierelbr.sped.icmsipi.bean.RE001;
 import org.idempierelbr.sped.icmsipi.bean.RE100;
 import org.idempierelbr.sped.icmsipi.bean.RE110;
@@ -79,13 +71,10 @@ import org.idempierelbr.sped.icmsipi.bean.RE500;
 import org.idempierelbr.sped.icmsipi.bean.RE510;
 import org.idempierelbr.sped.icmsipi.bean.RE520;
 import org.idempierelbr.sped.icmsipi.bean.RE530;
-import org.idempierelbr.sped.icmsipi.bean.RE990;
 import org.idempierelbr.sped.icmsipi.bean.RG001;
-import org.idempierelbr.sped.icmsipi.bean.RG990;
 import org.idempierelbr.sped.icmsipi.bean.RH001;
 import org.idempierelbr.sped.icmsipi.bean.RH005;
 import org.idempierelbr.sped.icmsipi.bean.RH010;
-import org.idempierelbr.sped.icmsipi.bean.RH990;
 import org.idempierelbr.sped.model.MLBRFactFiscal;
 import org.idempierelbr.sped.model.MLBRFiscalDoc;
 import org.idempierelbr.sped.model.MLBRSPEDOptions;
@@ -906,20 +895,6 @@ public class EFDUtil {
 	} //createR0500
 	
 	
-	/**
-	 * REGISTRO 0990: ENCERRAMENTO DO BLOCO 0
-	 * 
-	 * @return
-	 * @throws Exception
-	 */
-	public static R0990 createR0990() throws Exception 
-	{
-		R0990 reg = new R0990();
-		reg.setQTD_LIN_0(String.valueOf(CounterSped.getBlockCounter(reg.getReg())));
-	
-		return reg;
-	}
-	
 	
 	/**
 	 * REGISTRO C001: ABERTURA DO BLOCO C
@@ -1197,20 +1172,6 @@ public class EFDUtil {
 		reg.setCOD_OBS(r0460.getCOD_OBS());
 		reg.setTXT("");
 		
-		return reg;
-	}
-	
-	/**
-	 * REGISTRO C990: ENCERRAMENTO DO BLOCO C
-	 * 
-	 * @return
-	 * @throws Exception
-	 */
-	public static RC990 createRC990() throws Exception 
-	{
-		RC990 reg = new RC990();
-		reg.setQTD_LIN_C(String.valueOf(CounterSped.getBlockCounter(reg.getReg())));
-	
 		return reg;
 	}
 	
@@ -1528,20 +1489,6 @@ public class EFDUtil {
 	}
 	
 	/**
-	 * REGISTRO D990: ENCERRAMENTO DO BLOCO D
-	 * 
-	 * @return
-	 * @throws Exception
-	 */
-	public static RD990 createRD990() throws Exception 
-	{
-		RD990 reg = new RD990();
-		reg.setQTD_LIN_D(String.valueOf(CounterSped.getBlockCounter(reg.getReg())));
-	
-		return reg;
-	}
-	
-	/**
 	 * REGISTRO H001: ABERTURA DO BLOCO H
 	 * 
 	 * @param hasInfo
@@ -1609,20 +1556,6 @@ public class EFDUtil {
 
 	
 	
-	
-	/**
-	 * REGISTRO H990: ENCERRAMENTO DO BLOCO H
-	 * 
-	 * @return
-	 * @throws Exception
-	 */
-	public static RH990 createRH990() throws Exception 
-	{
-		RH990 reg = new RH990();
-		reg.setQTD_LIN_H(String.valueOf(CounterSped.getBlockCounter(reg.getReg())));
-	
-		return reg;
-	}
 	
 	
 	/**
@@ -2108,20 +2041,6 @@ public class EFDUtil {
 	}
 
 
-	/**
-	 * REGISTRO E990: ENCERRAMENTO DO BLOCO E
-	 * 
-	 * @return
-	 * @throws Exception
-	 */
-	public static RE990 createRE990() throws Exception 
-	{
-		RE990 reg = new RE990();
-		reg.setQTD_LIN_E(String.valueOf(CounterSped.getBlockCounter(reg.getReg())));
-	
-		return reg;
-	}
-	
 	
 	/**
 	 * REGISTRO G001: ABERTURA DO BLOCO G
@@ -2138,126 +2057,14 @@ public class EFDUtil {
 		return reg;
 	}
 	
-	/**
-	 * REGISTRO G990: ENCERRAMENTO DO BLOCO G
-	 * 
-	 * @return
-	 * @throws Exception
-	 */
-	public static RG990 createRG990() throws Exception 
-	{
-		RG990 reg = new RG990();
-		reg.setQTD_LIN_G(String.valueOf(CounterSped.getBlockCounter(reg.getReg())));
-	
-		return reg;
-	}
 	
 	
 	
-	/**
-	 * REGISTRO 9001: ABERTURA DO BLOCO 9
-	 * 
-	 * @param hasInfo
-	 * @return
-	 * @throws Exception
-	 */
-	public static R9001 createR9001(boolean hasInfo) throws Exception
-	{
-		R9001 reg = new R9001();
-		reg.setIND_MOV(hasInfo ? "0" : "1");
-		
-		return reg;
-	}
 	
 	
 	
-	/**
-	 * REGISTRO 9900: REGISTROS DO ARQUIVO.
-	 * 
-	 * Obs.: Cria todos e retorna uma lista com estes
-	 * 
-	 * @return
-	 * @exception Exception
-	 */
-	public static List<R9900> createR9900() throws Exception
-	{
-
-
-		//
-		List<R9900> list = new ArrayList<R9900>();
-		
-		//
-		String[] regs = CounterSped.getRegsSped();
-
-		
-		// para todos os registros do sped
-		for(int i=0; i<regs.length; i++)
-		{
-			// criar totalizador
-			R9900 reg = new R9900();
-			reg.setREG_BLC(regs[i]);
-			reg.setQTD_REG_BLC(String.valueOf(CounterSped.getCounter(regs[i])));
-
-			// add a lista 
-			list.add(reg);
-		}
-		
-
-		
-		
-		// totalizador do R9900 o +1 é pq depoisa desse registro, será criado o totalizador do 9900
-		R9900 reg = new R9900();
-		reg.setREG_BLC("9900");
-		reg.setQTD_REG_BLC(String.valueOf(CounterSped.getCounter("9900") + 1));
-		
-		// add à lista também
-		list.add(reg);
-		
-		
-		// totalizador do R999
-		reg = new R9900();
-		reg.setREG_BLC("9999");
-		reg.setQTD_REG_BLC(String.valueOf("1"));
-		
-		// add à lista também
-		list.add(reg);
-		
-		//
-		return list;
-		
-		
-	} //createR9900
 	
 	
-	
-	/**
-	 * REGISTRO 9990: ENCERRAMENTO DO BLOCO 9
-	 * 
-	 * @return
-	 * @throws Exception
-	 */
-	public static R9990 createR9990() throws Exception 
-	{
-		R9990 reg = new R9990();
-		reg.setQTD_LIN_9(String.valueOf(CounterSped.getBlockCounter(reg.getReg())));
-	
-		return reg;
-	}
-	
-	
-	/**
-	 * REGISTRO 9999: ENCERRAMENTO DO ARQUIVO
-	 * 
-	 * @return
-	 * @throws Exception
-	 */
-	public static R9999 createR9999() throws Exception 
-	{
-		R9999 reg = new R9999();
-		reg.setQTD_LIN(String.valueOf(CounterSped.getTotalCounter()));
-	
-		return reg;
-	}
 	
 	/**
 	 * REGISTRO 1001: ABERTURA DO BLOCO 1
@@ -2315,20 +2122,6 @@ public class EFDUtil {
 //		reg.setTOT_DEBITO(card.getLBR_DebitCardAmt());
 //		return reg;
 //	}
-	
-	/**
-	 * REGISTRO 1990: ENCERRAMENTO DO BLOCO 1
-	 * 
-	 * @return
-	 * @throws Exception
-	 */
-	public static R1990 createR1990() throws Exception 
-	{
-		R1990 reg = new R1990();
-		reg.setQTD_LIN_1(String.valueOf(CounterSped.getBlockCounter(reg.getReg())));
-	
-		return reg;
-	}
 	
 
 	

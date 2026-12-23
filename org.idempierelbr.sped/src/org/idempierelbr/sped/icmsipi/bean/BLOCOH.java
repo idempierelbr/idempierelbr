@@ -34,9 +34,6 @@ public class BLOCOH {
 	@XMLFieldProperties(needsValidation = true, id = "RH005")
 	private RH005 rH005;
 
-	@XMLFieldProperties(needsValidation = true, id = "RH990")
-	private RH990 rH990;
-
 	public RH001 getrH001() {
 		return rH001;
 	}
@@ -51,14 +48,6 @@ public class BLOCOH {
 
 	public void setrH005(RH005 rH005) {
 		this.rH005 = rH005;
-	}
-
-	public RH990 getrH990() {
-		return rH990;
-	}
-
-	public void setrH990(RH990 rH990) {
-		this.rH990 = rH990;
 	}
 
 	
@@ -88,9 +77,6 @@ public class BLOCOH {
 				result.append(reg);
 			
 		}
-
-		// counter
-		result.append(rH990);
 
 		//
 		return result.toString();

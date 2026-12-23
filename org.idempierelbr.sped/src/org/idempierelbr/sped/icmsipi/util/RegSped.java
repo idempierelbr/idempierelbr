@@ -100,16 +100,6 @@ public abstract class RegSped implements Comparable<Object>
 	}
 	
 	/**
-	 * Constructor
-	 * 	Usar o novo contador dinâmico, conforme SPED Contribuições
-	 */
-	@Deprecated
-	public RegSped () 
-	{
-		addCounter ();
-	}	//	RegSped
-	
-	/**
 	 * 	Hash para evitar duplicidade nos Sets
 	 */
 	@Override
@@ -119,10 +109,9 @@ public abstract class RegSped implements Comparable<Object>
 	}	//	hashCode
 
 	/**
-	 * 	Usar o SPEDComparator
+	 * 	Registros iguais têm o mesmo nome. As subclasses comparam também a chave do registro.
 	 */
 	@Override
-	@Deprecated
 	public boolean equals(Object obj) 
 	{
 		if (this == obj)
@@ -148,24 +137,6 @@ public abstract class RegSped implements Comparable<Object>
 	{
 		return REG;
 	}	//	getReg
-	
-	/**
-	 * 	Método para adicionar registro ao contador
-	 */
-	@Deprecated
-	public void addCounter()
-	{
-		CounterSped.register(getReg());
-	}
-	
-	/**
-	 * Método para subtrair registro ao contador
-	 */
-	@Deprecated
-	public void subtractCounter()
-	{
-		CounterSped.unregister(getReg());
-	}
 	
 	/**
 	 * Método para pegar o className e retornar o registro

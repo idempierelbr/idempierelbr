@@ -28,7 +28,6 @@ import org.idempierelbr.base.util.TextUtil;
 import org.idempierelbr.base.wrapper.I_W_AD_OrgInfo;
 import org.idempierelbr.sped.icmsipi.bean.BLOCO0;
 import org.idempierelbr.sped.icmsipi.bean.BLOCO1;
-import org.idempierelbr.sped.icmsipi.bean.BLOCO9;
 import org.idempierelbr.sped.icmsipi.bean.BLOCOC;
 import org.idempierelbr.sped.icmsipi.bean.BLOCOD;
 import org.idempierelbr.sped.icmsipi.bean.BLOCOE;
@@ -46,7 +45,7 @@ import org.idempierelbr.sped.icmsipi.bean.RC500;
 import org.idempierelbr.sped.icmsipi.bean.RD100;
 import org.idempierelbr.sped.icmsipi.bean.RD500;
 import org.idempierelbr.sped.icmsipi.bean.RE200;
-import org.idempierelbr.sped.icmsipi.util.CounterSped;
+import org.idempierelbr.sped.icmsipi.util.ArquivoEFD;
 import org.idempierelbr.sped.icmsipi.util.EFDUtil;
 import org.idempierelbr.sped.model.MLBRFactFiscal;
 import org.idempierelbr.sped.model.MLBRTaxAssessment;
@@ -157,7 +156,7 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 		/*
 		 * Rodar Processo
 		 */
-		StringBuilder result = generateEFD(dateFrom,dateTo);
+		String result = generateEFD(dateFrom,dateTo);
 		
 		/*
 		 * Nome do arquivo
@@ -176,7 +175,7 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 		 * Gerar Arquivo no disco
 		 */
 		
-		File file = new File(TextUtil.generateFile(result.toString(), fileName));
+		File file = new File(TextUtil.generateFile(result, fileName));
 		
 		try
 		{
@@ -212,15 +211,11 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 	 * @return
 	 * @throws Exception
 	 */
-	private StringBuilder generateEFD(Timestamp dateFrom, Timestamp dateTo) throws Exception
+	private String generateEFD(Timestamp dateFrom, Timestamp dateTo) throws Exception
 	{
 		
 //		try
 //		{
-			
-			// Zerar Contadores (estaticos)
-			CounterSped.clear();
-
 			
 			// Fatos Fiscais
 			MLBRFactFiscal[] factFiscals = MLBRFactFiscal.get(getCtx(), dateFrom, dateTo, p_AD_Org_ID, null, null); 
@@ -236,7 +231,6 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 			BLOCOG blocoG = new BLOCOG();
 			BLOCOH blocoH = new BLOCOH();
 			BLOCO1 bloco1 = new BLOCO1();
-			BLOCO9 bloco9 = new BLOCO9();
 			
 			
 			// 0000 - dados da empresa
@@ -513,9 +507,7 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 					
 					
 					//
-					if(blocoE.getrE200().contains(re200))
-						re200.subtractCounter();
-					else 
+					if(!blocoE.getrE200().contains(re200))
 						blocoE.getrE200().add(re200);
 					
 					
@@ -707,47 +699,17 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 			blocoG.setrG001(EFDUtil.createRG001(false));						// init bloco G
 			bloco1.setR1001(EFDUtil.createR1001(true));						// init bloco 1
 			bloco1.setR1010(EFDUtil.createR1010());
-			bloco9.setR9001(EFDUtil.createR9001(true));							// init bloco 9 (sempre true)
 
-			/*
-			 * Registros Totalizadores dos Blocos
-			 */
-			bloco0.setR0990(EFDUtil.createR0990()); // fim do 0
-			blocoC.setrC990(EFDUtil.createRC990()); // fim do C
-			blocoD.setrD990(EFDUtil.createRD990()); // fim do D
-			blocoE.setrE990(EFDUtil.createRE990()); // fim do E
-			blocoG.setrG990(EFDUtil.createRG990()); // fim do G
-			blocoH.setrH990(EFDUtil.createRH990()); // fim do H
-			bloco1.setR1990(EFDUtil.createR1990()); // fim do 1
-			bloco9.setR9990(EFDUtil.createR9990()); // fim do 9
-			
-			
-			// REGISTROS DE FIM DE ARQUIVO - BLOCO 9
-			bloco9.setR9900(EFDUtil.createR9900());
-			
-			
-			// totalizador final do arquivo, criado depois que todos os outros registros já foram feitos
-			bloco9.setR9999(EFDUtil.createR9999()); // fim do arquivo
-			
-			
-			// atualizar totalizador dos R9990
-			bloco9.getR9990().setQTD_LIN_9(String.valueOf(CounterSped.getBlockCounter(bloco9.getR9990().getReg())));
-			
-			
-			// Montar resultado			 
-			StringBuilder result = new StringBuilder();
-			result.append(bloco0.toString());
-			result.append(blocoC.toString());
-			result.append(blocoD.toString());
-			result.append(blocoE.toString());
-			result.append(blocoG.toString());
-			result.append(blocoH.toString());
-			result.append(bloco1.toString());
-			result.append(bloco9.toString());
-			
-			
-			// 
-			return result;
+			// Montar o arquivo, com os encerramentos dos blocos e o bloco 9
+			ArquivoEFD arquivo = new ArquivoEFD();
+			arquivo.addBloco("0", bloco0.toString());
+			arquivo.addBloco("C", blocoC.toString());
+			arquivo.addBloco("D", blocoD.toString());
+			arquivo.addBloco("E", blocoE.toString());
+			arquivo.addBloco("G", blocoG.toString());
+			arquivo.addBloco("H", blocoH.toString());
+			arquivo.addBloco("1", bloco1.toString());
+			return arquivo.close();
 			
 //		}
 //		catch (Exception e) 

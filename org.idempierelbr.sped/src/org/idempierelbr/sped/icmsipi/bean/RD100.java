@@ -356,10 +356,6 @@ public class RD100 extends RegSped implements Comparable<Object> {
 		// verificar se existe
 		if (rD190.contains(reg)) 
 		{
-			
-			// remover da contagem
-			reg.subtractCounter();
-
 			// somar combinação de CST, ALIQ, CFOP
 			rD190.get(rD190.indexOf(reg)).addValues(reg);
 		}
@@ -406,14 +402,10 @@ public class RD100 extends RegSped implements Comparable<Object> {
 			setCOD_CTA(null);
 			
 			// remover filhos - RD110
-			for (RD110 reg : getrD110())
-				reg.subtractCounter();
 			setrD110(new ArrayList<RD110>());
 
 			
 			// remover filhos - RD190
-			for (RD190 reg : getrD190())
-				reg.subtractCounter();
 			setrD190(new ArrayList<RD190>());
 
 		}
@@ -448,8 +440,6 @@ public class RD100 extends RegSped implements Comparable<Object> {
 			*/
 			
 			// remover filhos - RD110
-			for (RD110 reg : getrD110())
-				reg.subtractCounter();
 			setrD110(new ArrayList<RD110>());
 		}
 		

@@ -41,9 +41,6 @@ public class BLOCOC {
 	@XMLFieldProperties(needsValidation = true, id = "RC500")
 	private List<RC500> rC500 = new ArrayList<RC500>();
 
-	@XMLFieldProperties(needsValidation = true, id = "RC990")
-	private RC990 rC990;
-
 	public RC001 getrC001() {
 		return rC001;
 	}
@@ -70,14 +67,6 @@ public class BLOCOC {
 	
 	public void addrC500(RC500 rC500) {
 		this.rC500.add(rC500);
-	}
-
-	public RC990 getrC990() {
-		return rC990;
-	}
-
-	public void setrC990(RC990 rC990) {
-		this.rC990 = rC990;
 	}
 
 	/**
@@ -151,9 +140,6 @@ public class BLOCOC {
 				result.append(c590);
 		}
 		
-		// counter
-		result.append(rC990.toString());
-
 		//
 		return result.toString();
 	}
