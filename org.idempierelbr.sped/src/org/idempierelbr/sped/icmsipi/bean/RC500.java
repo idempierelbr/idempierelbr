@@ -157,9 +157,22 @@ public class RC500 extends RegSped implements Comparable<Object> {
 	private List<RC590> rC590 = new ArrayList<RC590>();
 
 	
+	/**
+	 * Acrescentar o registro analítico: um por combinação de CST, CFOP e alíquota. Os totais de ICMS do
+	 * documento são a soma dos registros analíticos.
+	 */
 	public void addrC590(RC590 rC590) {
-		// add linha
-		this.rC590.add(rC590);
+		int index = this.rC590.indexOf(rC590);
+		if (index < 0)
+			this.rC590.add(rC590);
+		else
+			this.rC590.get(index).addValues(rC590);
+
+		setVL_BC_ICMS(getVL_BC_ICMS().add(rC590.getVL_BC_ICMS()));
+		setVL_ICMS(getVL_ICMS().add(rC590.getVL_ICMS()));
+		setVL_BC_ICMS_ST(getVL_BC_ICMS_ST().add(rC590.getVL_BC_ICMS_ST()));
+		setVL_ICMS_ST(getVL_ICMS_ST().add(rC590.getVL_ICMS_ST()));
+		setVL_SERV_NT(getVL_DOC().subtract(getVL_BC_ICMS()).max(BigDecimal.ZERO));
 	}
 
 	/**

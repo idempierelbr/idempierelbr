@@ -26,6 +26,9 @@ import org.compiere.model.Query;
 import org.compiere.util.CLogger;
 import org.compiere.util.DB;
 import org.compiere.util.Env;
+import org.idempierelbr.base.ibscbs.TotalIBSCBS;
+import org.idempierelbr.base.model.MLBRDocLineDetails;
+import org.idempierelbr.base.model.MLBRNotaFiscal;
 import org.idempierelbr.base.util.TextUtil;
 
 
@@ -179,8 +182,9 @@ public class MLBRFactFiscal extends X_LBR_FactFiscal
 		// 	Transação de venda só trazer nfe transmitida
 		whereClause += " AND ((lbr_nfe_operationtype = '1' AND lbr_nfeid IS NOT NULL) OR lbr_nfe_operationtype='0') ";
 		
-		// 	Order By (Date, LBR_NotaFiscal_ID, DocumentNo)
-		String orderBy = " (CASE WHEN lbr_nfe_operationtype='1' THEN DateDoc ELSE DateDelivered END), LBR_NotaFiscal_ID, Line, DocumentNo ";
+		// 	Order By (Date, LBR_NotaFiscal_ID, C_Invoice_ID, Line): as linhas de um documento ficam juntas,
+		// 	inclusive as das faturas sem Nota Fiscal
+		String orderBy = " (CASE WHEN lbr_nfe_operationtype='1' THEN DateDoc ELSE DateDelivered END), LBR_NotaFiscal_ID, C_Invoice_ID, Line ";
 		
 		// 	Query
 		MTable table = MTable.get(ctx, MLBRFactFiscal.Table_Name);
@@ -301,16 +305,61 @@ public class MLBRFactFiscal extends X_LBR_FactFiscal
 
 	}
 
+	/** Valores da linha, lidos dos detalhes na primeira consulta */
+	private TotalIBSCBS.Liquido lineAmounts = null;
+
+	/**
+	 * Valor dos produtos, desconto, frete, seguro e outras despesas da linha, como vão no XML da
+	 * NF-e: sem sinal e, a partir de 2027, sem o IBS, a CBS e o IS extraídos do preço, que a EFD
+	 * ICMS/IPI não escritura.
+	 * <p>
+	 * Vêm dos detalhes da linha. O frete da visão é o do cabeçalho da nota.
+	 */
+	public TotalIBSCBS.Liquido getLineAmounts() {
+		if (lineAmounts == null) {
+			// Sem Nota Fiscal, a visão traz na linha o ID da linha da fatura
+			String column = getLBR_NotaFiscal_ID() > 0 ? "LBR_NotaFiscalLine_ID" : "C_InvoiceLine_ID";
+			int LBR_DocLine_Details_ID = DB.getSQLValueEx(get_TrxName(), "SELECT LBR_DocLine_Details_ID"
+					+ " FROM LBR_DocLine_Details WHERE " + column + "=?", getLBR_NotaFiscalLine_ID());
+			MLBRDocLineDetails details = LBR_DocLine_Details_ID > 0
+					? new MLBRDocLineDetails(getCtx(), LBR_DocLine_Details_ID, get_TrxName()) : null;
+
+			if (details != null && details.getLBR_GrossAmt().signum() != 0)
+				lineAmounts = details.getNetAmounts();
+			else
+				// Linha sem o valor bruto: o valor da linha já tem o desconto deduzido
+				lineAmounts = TotalIBSCBS.liquido(getLineNetAmt().abs(), null,
+						details != null ? details.getFreightAmt().abs() : null, getInsuredAmount().abs(),
+						getSurcharges().abs(), null);
+		}
+		return lineAmounts;
+	}
+
+	/**
+	 * Valor total da nota (vNF), sem o IBS, a CBS e o IS que compõem o total a partir de 2027
+	 */
+	public BigDecimal getvNF() {
+		if (getLBR_NotaFiscal_ID() > 0)
+			return new MLBRNotaFiscal(getCtx(), getLBR_NotaFiscal_ID(), get_TrxName()).getvNF();
+		return getGrandTotal();
+	}
+
+	/**
+	 * Valor da operação na linha: mercadorias, frete, seguro, outras despesas, IPI e ICMS ST,
+	 * deduzido o desconto (VL_OPR dos registros analíticos)
+	 */
 	public BigDecimal getLineTotalAmt() {
-		BigDecimal lineTotalAmt = getLineNetAmt()	// valor das mercadorias
-				.add(getFreightAmt())				// frete
-				.add(getInsuredAmount())			// seguro
-				.add(getLBR_IPI_TaxAmt())			// IPI
-				.add(getLBR_ICMSST_TaxAmt())		// ICMSST
-				.add(getSurcharges());				// sobretaxas (outras despesas)
+		TotalIBSCBS.Liquido amounts = getLineAmounts();
+		BigDecimal lineTotalAmt = amounts.getvProd()
+				.subtract(amounts.getvDesc())
+				.add(amounts.getvFrete())
+				.add(amounts.getvSeg())
+				.add(amounts.getvOutro())
+				.add(getLBR_IPI_TaxAmt())
+				.add(getLBR_ICMSST_TaxAmt());
 				
 		// Para importação, incluir todos os impostos + siscomex
-		if ( getLBR_CFOP_Value().startsWith("3") ) {
+		if ( getLBR_CFOP_Value() != null && getLBR_CFOP_Value().startsWith("3") ) {
 			lineTotalAmt = lineTotalAmt.add(getLBR_PIS_TaxAmt())
 				.add(getLBR_COFINS_TaxAmt())
 				.add(getLBR_ICMS_TaxAmt())

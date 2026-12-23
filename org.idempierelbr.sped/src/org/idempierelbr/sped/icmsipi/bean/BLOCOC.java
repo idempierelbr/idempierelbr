@@ -131,6 +131,10 @@ public class BLOCOC {
 			for(RC190 aux_rc190 : aux_rc100.getrC190())
 				result.append(aux_rc190.toString());
 
+			// Observações do lançamento fiscal
+			for(RC195 aux_rc195 : aux_rc100.getrC195())
+				result.append(aux_rc195.toString());
+
 		}
 		
 		for (RC500 c500 : rC500)

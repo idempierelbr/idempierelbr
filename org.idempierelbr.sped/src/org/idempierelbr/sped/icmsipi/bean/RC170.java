@@ -13,8 +13,6 @@
 package org.idempierelbr.sped.icmsipi.bean;
 
 import java.math.BigDecimal;
-import java.math.MathContext;
-import java.math.RoundingMode;
 
 import org.compiere.util.Env;
 import org.idempierelbr.sped.annotation.XMLFieldProperties;
@@ -153,8 +151,17 @@ public class RC170 extends RegSped {
 	@XMLFieldProperties(needsValidation = false, id = "VL_OPER", isSPEDField = false)
 	private BigDecimal VL_OPER = Env.ZERO;
 
-	@XMLFieldProperties(needsValidation = false, id = "PERCENT_REDUCAO_BC", isSPEDField = false)
-	private BigDecimal PERCENT_REDUCAO_BC = Env.ZERO;
+	@XMLFieldProperties(needsValidation = false, id = "VL_RED_BC", isSPEDField = false)
+	private BigDecimal VL_RED_BC = Env.ZERO;
+
+	@XMLFieldProperties(needsValidation = false, id = "VL_FRT", isSPEDField = false)
+	private BigDecimal VL_FRT = Env.ZERO;
+
+	@XMLFieldProperties(needsValidation = false, id = "VL_SEG", isSPEDField = false)
+	private BigDecimal VL_SEG = Env.ZERO;
+
+	@XMLFieldProperties(needsValidation = false, id = "VL_OUT_DA", isSPEDField = false)
+	private BigDecimal VL_OUT_DA = Env.ZERO;
 
 	/**
 	 * Constructor
@@ -163,12 +170,36 @@ public class RC170 extends RegSped {
 		super();
 	}
 
-	public BigDecimal getPERCENT_REDUCAO_BC() {
-		return PERCENT_REDUCAO_BC;
+	public BigDecimal getVL_RED_BC() {
+		return VL_RED_BC;
 	}
 
-	public void setPERCENT_REDUCAO_BC(BigDecimal pERCENT_REDUCAO_BC) {
-		PERCENT_REDUCAO_BC = pERCENT_REDUCAO_BC;
+	public void setVL_RED_BC(BigDecimal vL_RED_BC) {
+		VL_RED_BC = vL_RED_BC;
+	}
+
+	public BigDecimal getVL_FRT() {
+		return VL_FRT;
+	}
+
+	public void setVL_FRT(BigDecimal vL_FRT) {
+		VL_FRT = vL_FRT;
+	}
+
+	public BigDecimal getVL_SEG() {
+		return VL_SEG;
+	}
+
+	public void setVL_SEG(BigDecimal vL_SEG) {
+		VL_SEG = vL_SEG;
+	}
+
+	public BigDecimal getVL_OUT_DA() {
+		return VL_OUT_DA;
+	}
+
+	public void setVL_OUT_DA(BigDecimal vL_OUT_DA) {
+		VL_OUT_DA = vL_OUT_DA;
 	}
 
 	public BigDecimal getVL_OPER() {
@@ -465,36 +496,6 @@ public class RC170 extends RegSped {
 
 	public void setCOD_CTA(String cOD_CTA) {
 		COD_CTA = cOD_CTA;
-	}
-
-	/**
-	 * Valor da redução da Base de Cálculo do ICMS
-	 * 
-	 * Valor da Linha - Valor da Base de Cálculo do ICMS
-	 * 
-	 * Obs.: Somente cálcular se houver redução no campo
-	 * 
-	 * @return
-	 */
-	public BigDecimal getVL_RED_BC_ICMS() {
-
-		// MathCtx
-		MathContext mc = new MathContext(12);
-
-		// valor da base
-		BigDecimal baseICMS = getVL_BC_ICMS();
-
-		// redução = 1-(PERC_BC_ICMS/100)
-		BigDecimal reduction = Env.ONE.subtract(getPERCENT_REDUCAO_BC().divide(
-				Env.ONEHUNDRED, mc), mc);
-
-		// se for negativa ou zero, usar 1
-		if (reduction.signum() != 1)
-			reduction = Env.ONE;
-
-		// BC/REDUCAO = VALOR DA BASE SEM REDUCAO
-		return ((baseICMS.divide(reduction, mc)).subtract(baseICMS, mc)).setScale(
-				2, RoundingMode.HALF_UP);
 	}
 
 	@Override

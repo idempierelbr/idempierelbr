@@ -27,6 +27,7 @@ import org.compiere.model.MUser;
 import org.compiere.util.CLogger;
 import org.compiere.util.DB;
 import org.compiere.util.Env;
+import org.idempierelbr.base.ibscbs.TotalIBSCBS;
 import org.idempierelbr.base.model.MLBRCestNCMProd;
 import org.idempierelbr.base.model.MLBRNCM;
 import org.idempierelbr.base.util.AdempiereLBR;
@@ -109,6 +110,10 @@ public class EFDUtil {
 	private static final String COD_DOC_IMP = "0"; 	// Declaração de Importacao
 	private static final String COD_DOC_IMP_DUIMP = "2"; 	// Declaração Única de Importação (DUIMP)
 	private static final String IND_APUR = "0"; 	// Mensal (IPI - RC170)
+	private static final String COD_OBS_SEM_CREDITO = "1"; 	// ICMS ST e IPI sem direito a crédito
+
+	// Situações de NF-e cancelada na SEFAZ
+	private static final List<String> NFE_STATUS_CANCELADA = Arrays.asList("101", "151", "155");
 
 	// Modelos com a série em três posições no C100 e no D100
 	private static final List<String> MODELOS_SERIE_3 = Arrays.asList("55", "65", "57", "67");
@@ -285,59 +290,44 @@ public class EFDUtil {
 	 */
 	public static String getCOD_SIT(MLBRFactFiscal factFiscal) throws Exception
 	{
-		int nfeStatus = 0;
+		return getCOD_SIT(factFiscal.getLBR_NFeStatus(), factFiscal.isNFeNotAuthorized(), factFiscal.getLBR_CFOP_Value());
+	}
+	
+	/**
+	 * Retornar Código da Situação do Documento
+	 * 
+	 * @param nfeStatus situação na SEFAZ. O documento de terceiro pode ter sido lançado sem ela
+	 * @param isNotAuthorized {@link MLBRFactFiscal#isNFeNotAuthorized()}, o mesmo critério da apuração
+	 * @param CFOP
+	 * @return código da tabela 4.1.2 ou null para não escriturar o documento
+	 */
+	public static String getCOD_SIT(String nfeStatus, boolean isNotAuthorized, String CFOP)
+	{
+		// cancelados
+		if (nfeStatus != null && NFE_STATUS_CANCELADA.contains(nfeStatus.trim()))
+			return "02";
 		
-		if (factFiscal.getLBR_NFeStatus() != null)
-			nfeStatus = Integer.parseInt(factFiscal.getLBR_NFeStatus());
-
-		String cod_sit = null;
-		
-		switch (nfeStatus) {
-			// autorizados:
-			case 100:
-			case 150:
-				cod_sit="00";
-				break;
-
-			// cancelados
-			case 101:
-			case 151:
-			case 155:
-				cod_sit="02";
-				break;
-
-			// denegados
-			case 110:
-			case 301:
-			case 302:
-			case 303:
-				cod_sit="04";
-				break;
-
-			// casos não determinados - não escriturar no SPED
-			default:
-				break;
-				
-		}
-		
-		if ( cod_sit == null )
+		// rejeitados, sem transmissão e denegados. O código 04 só valeu até 31/12/2022
+		if (isNotAuthorized)
 			return null;
 		
-		// FIXME (??) verificar situações específicas abaixo
-		
 		// regime especial ou norma especifica. CFOP 5/6.929
-
-		if ( cod_sit.equals("00") && factFiscal.getLBR_CFOP_Value() != null && (factFiscal.getLBR_CFOP_Value().equals("5.929")
-				|| factFiscal.getLBR_CFOP_Value().equals("6.929")))
-			cod_sit = "08";
+		if (isCFOPCupom(CFOP))
+			return "08";
 		
-		// regime especial ou norma específica: conhecimento de tranporte de terceiros
-		else if ( cod_sit.equals("00") &&  getBlocoNFModel(getCOD_MOD(factFiscal)).equals("D100")
-				&& !factFiscal.isLBR_IsDocIssuedByOrg())
-			cod_sit = "08";
-		
-		//
-		return cod_sit;
+		return "00";
+	}
+	
+	/**
+	 * Verificar se é CFOP de nota emitida em substituição ao cupom fiscal ou à NFC-e. O imposto já foi
+	 * debitado no cupom, e a nota não entra na apuração
+	 * 
+	 * @param CFOP
+	 */
+	public static boolean isCFOPCupom(String CFOP)
+	{
+		String value = TextUtil.toNumeric(CFOP);
+		return value.equals("5929") || value.equals("6929");
 	}
 	
 	
@@ -353,9 +343,6 @@ public class EFDUtil {
 	 * @param factFiscal
 	 * @return
 	 * @throws Exception
-	 * 
-	 * @deprecated Obter valor diretamente de factFiscal.getLBR_NFeModShipping()
-	 * 
 	 */
 	public static String getIND_FRT(MLBRFactFiscal factFiscal) throws Exception
 	{
@@ -523,11 +510,16 @@ public class EFDUtil {
 				
 			
 			/*
-			 * Se for em regime especial, criar só o Parceiro de Negócios
+			 * Só a nota fiscal de serviço de transporte (07) tem itens (D110). Nos demais
+			 * modelos, criar só o Parceiro de Negócios
 			 */
-			if(COD_SIT.equals("08") && !reg.equals(R0150.class))
+			if((COD_SIT.equals("08") || !getCOD_MOD(factFiscal).equals("07")) && !reg.equals(R0150.class))
 				return false;	
 		}
+		
+		// C500, D500: sem itens, criar só o Parceiro de Negócios
+		else if(!reg.equals(R0150.class))
+			return false;
 
 		// se não se enquadrar nas situações acima, criar registros
 		return true;
@@ -723,6 +715,14 @@ public class EFDUtil {
 	
 
 	/**
+	 * Unidade do item, a mesma no 0190, no 0200 e no C170
+	 */
+	private static String getUNID(MLBRFactFiscal factFiscal)
+	{
+		return factFiscal.getUOMSymbol() == null ? "un" : factFiscal.getUOMSymbol();
+	}
+	
+	/**
 	 * REGISTRO 0190: IDENTIFICAÇÃO DAS UNIDADES DE MEDIDA
 	 * 
 	 * @param factFiscal
@@ -737,7 +737,7 @@ public class EFDUtil {
 
 		R0190 reg = new R0190();
 
-		reg.setUNID(factFiscal.getUOMSymbol() == null ? "un" : factFiscal.getUOMSymbol());
+		reg.setUNID(getUNID(factFiscal));
 		reg.setDESCR(factFiscal.getLBR_UOM_Name() == null ? "un" : factFiscal.getLBR_UOM_Name());
 		
 		return reg;
@@ -786,7 +786,7 @@ public class EFDUtil {
 		reg.setDESCR_ITEM(factFiscal.getProductName());
 		reg.setCOD_BARRA(factFiscal.getUPC());
 		reg.setCOD_ANT_ITEM(null); // TODO
-		reg.setUNID_INV(factFiscal.getUOMSymbol() == null ? "un" : factFiscal.getUOMSymbol());
+		reg.setUNID_INV(getUNID(factFiscal));
 
 		/* * *
 		 * FIXME (??) desativado - sem sentido
@@ -872,37 +872,28 @@ public class EFDUtil {
 	 */
 	public static R0400 createR0400(MLBRFactFiscal factFiscal) throws Exception 
 	{
+		// a natureza da operação só é referenciada no C170 dos documentos de terceiros
+		if(factFiscal.isLBR_IsDocIssuedByOrg() || factFiscal.getLBR_CFOP_Description() == null 
+				|| !needCreateR0s(factFiscal, R0400.class))
+			return null;
+		
 		R0400 reg = new R0400();
 		reg.setDESCR_NAT(factFiscal.getLBR_CFOP_Description());
 		return reg;
 	}
 	
 	/**
-	 * REGISTRO 0460: TABELA DE OBSERVAÇÕES DO LANÇAMENTO FISCAL
+	 * REGISTRO 0460: TABELA DE OBSERVAÇÕES DO LANÇAMENTO FISCAL
 	 * 
-	 * @param rc100 Registro C100
-	 * @param COD_OBS código sequencial da observação
+	 * Observação genérica das entradas sem direito a crédito. Os valores de cada nota vão no C195.
+	 * 
 	 * @return
-	 * @throws Exception
 	 */
-	public static R0460 createR0460(RC100 rc100, int COD_OBS) throws Exception 
+	public static R0460 createR0460()
 	{
-		
-		//
-		String obs = "";
-		
-		//
-		if(rc100.getVL_ICMS_ST().signum() == 1)
-			obs += "VALOR DO ICMS ST: " + TextUtil.toNumeric(rc100.getVL_ICMS_ST()) + (rc100.getVL_IPI().signum() == 1 ? " / " : "");
-
-		//
-		if(rc100.getVL_IPI().signum() == 1)
-			obs += "VALOR DO IPI: " + TextUtil.toNumeric(rc100.getVL_IPI());
-		
-		// criar obs
 		R0460 reg = new R0460();
-		reg.setCOD_OBS(String.valueOf(COD_OBS));
-		reg.setTXT(obs);
+		reg.setCOD_OBS(COD_OBS_SEM_CREDITO);
+		reg.setTXT("ICMS ST E IPI SEM DIREITO A CREDITO INCLUIDOS NO VALOR DOS ITENS");
 		
 		return reg;
 	}
@@ -967,70 +958,72 @@ public class EFDUtil {
 	 * REGISTRO C100: NOTA FISCAL (CÓDIGO 01), NOTA FISCAL AVULSA (CÓDIGO1B), NOTA FISCAL DE PRODUTOR (CÓDIGO 04) E NF-e (CÓDIGO 55).
 	 * 
 	 * @param factFiscal
+	 * @param dateTo fim do período
 	 * @return
 	 * @throws Exception
 	 */
-	public static RC100 createRC100(MLBRFactFiscal factFiscal) throws Exception
+	public static RC100 createRC100(MLBRFactFiscal factFiscal, Timestamp dateTo) throws Exception
 	{
 		//
 		RC100 reg = new RC100();
-		if (factFiscal.getDocumentNo() !=null && !factFiscal.getDocumentNo().equals("") && getCOD_SIT(factFiscal) != null)
-		{
-			reg.setIND_OPER(factFiscal.getLBR_NFE_OperationType());
-			reg.setIND_EMIT(factFiscal.isLBR_IsDocIssuedByOrg() ? "0" : "1");
-			reg.setCOD_MOD(getCOD_MOD(factFiscal));
-			reg.setCOD_SIT(getCOD_SIT(factFiscal));
-			reg.setSER(getSER(factFiscal));
-			reg.setNUM_DOC(factFiscal.getDocumentNo());
-			reg.setCHV_NFE(factFiscal.getLBR_NFeID());
+		reg.setIND_OPER(factFiscal.getLBR_NFE_OperationType());
+		reg.setIND_EMIT(factFiscal.isLBR_IsDocIssuedByOrg() ? "0" : "1");
+		reg.setCOD_MOD(getCOD_MOD(factFiscal));
+		reg.setCOD_SIT(getCOD_SIT(factFiscal));
+		reg.setSER(getSER(factFiscal));
+		reg.setNUM_DOC(factFiscal.getDocumentNo());
+		reg.setCHV_NFE(factFiscal.getLBR_NFeID());
 	
-			reg.setCOD_PART(getCOD_PART(factFiscal));
-			reg.setDT_DOC(factFiscal.getDateDoc());
-			reg.setDT_E_S(factFiscal.getDateDelivered());
-			reg.setVL_DOC(factFiscal.getGrandTotal());
-			reg.setIND_PGTO(getIND_PGTO(factFiscal));
-			reg.setVL_DESC(Env.ZERO);
-			
-			// Abatimento da ZF - TODO
-			// reg.setVL_ABAT_NT(factFiscal.getDiscountAmt());
-			
-			// vlr mercadorias, frete e seguro
-			reg.setVL_MERC(factFiscal.getTotalLines());
-			reg.setIND_FRT(factFiscal.getLBR_NFeModShipping());
-			reg.setVL_FRT(factFiscal.getFreightAmt());
-			reg.setVL_SEG(factFiscal.getInsuredAmount());
-			
-			// outras despesas acessórias - TODO
-			reg.setVL_OUT_DA(Env.ZERO);
-			
-			// impostos - somatório das linha
-			reg.setVL_BC_ICMS(factFiscal.getLBR_ICMS_NFTaxBaseAmt());
-			reg.setVL_ICMS(factFiscal.getLBR_ICMS_NFTaxAmt());
-			reg.setVL_BC_ICMS_ST(factFiscal.getLBR_ICMSST_NFTaxBaseAmt());
-			reg.setVL_ICMS_ST(factFiscal.getLBR_ICMSST_NFTaxAmt());
-			reg.setVL_IPI(factFiscal.getLBR_IPI_NFTaxAmt());
-			reg.setVL_PIS(factFiscal.getLBR_PIS_NFTaxAmt());
-			reg.setVL_COFINS(factFiscal.getLBR_COFINS_NFTaxAmt());
-			reg.setVL_PIS_ST(Env.ZERO);
-			reg.setVL_COFINS_ST(Env.ZERO);
-			
-			/*
-			 * Preencher a variável IND_ATIV para 
-			 * posterior verificação e definição se deve-se
-			 * ou não apurar alguns impostos bem como 
-			 * IPI e ST
-			 * 
-			 * UF - Usado na apuração da ST
-			 */
-			
-			String ia = factFiscal.getLBR_SPED_Activity();
-			
-			reg.setIND_ATIV(ia.equals(MLBRFactFiscal.LBR_SPED_ACTIVITY_IndustryOrEquivalent) ? "0" : "1");
-			reg.setUF(factFiscal.getLBR_Region_Name());
-			
-			//
-		}
-			return reg;
+		reg.setCOD_PART(getCOD_PART(factFiscal));
+		reg.setDT_DOC(factFiscal.getDateDoc());
+		reg.setDT_E_S(factFiscal.getDateDelivered());
+		
+		// saída posterior ao período: a nota é declarada pela emissão, sem a data de saída
+		if ("1".equals(reg.getIND_OPER()) && reg.getDT_E_S() != null 
+				&& reg.getDT_E_S().toLocalDateTime().toLocalDate().isAfter(dateTo.toLocalDateTime().toLocalDate()))
+			reg.setDT_E_S(null);
+		
+		reg.setVL_DOC(factFiscal.getvNF());
+		reg.setIND_PGTO(getIND_PGTO(factFiscal));
+		reg.setVL_DESC(Env.ZERO);
+		
+		// Abatimento da ZF - TODO
+		// reg.setVL_ABAT_NT(factFiscal.getDiscountAmt());
+		
+		reg.setIND_FRT(getIND_FRT(factFiscal));
+		
+		// totais somados a cada item (RC100.addrC170)
+		reg.setVL_MERC(Env.ZERO);
+		reg.setVL_FRT(Env.ZERO);
+		reg.setVL_SEG(Env.ZERO);
+		reg.setVL_OUT_DA(Env.ZERO);
+		reg.setVL_BC_ICMS(Env.ZERO);
+		reg.setVL_ICMS(Env.ZERO);
+		reg.setVL_BC_ICMS_ST(Env.ZERO);
+		reg.setVL_ICMS_ST(Env.ZERO);
+		reg.setVL_IPI(Env.ZERO);
+		
+		reg.setVL_PIS(factFiscal.getLBR_PIS_NFTaxAmt());
+		reg.setVL_COFINS(factFiscal.getLBR_COFINS_NFTaxAmt());
+		reg.setVL_PIS_ST(Env.ZERO);
+		reg.setVL_COFINS_ST(Env.ZERO);
+		
+		/*
+		 * Preencher a variável IND_ATIV para 
+		 * posterior verificação e definição se deve-se
+		 * ou não apurar alguns impostos bem como 
+		 * IPI e ST
+		 * 
+		 * UF - Usado na apuração da ST
+		 */
+		
+		String ia = factFiscal.getLBR_SPED_Activity();
+		
+		reg.setIND_ATIV(ia.equals(MLBRFactFiscal.LBR_SPED_ACTIVITY_IndustryOrEquivalent) ? "0" : "1");
+		reg.setUF(factFiscal.getLBR_Region_Name());
+		
+		//
+		return reg;
 		
 	} //createRC100
 	
@@ -1095,20 +1088,24 @@ public class EFDUtil {
 		reg.setDESCR_COMPL("");
 		
 		reg.setQTD(factFiscal.getQty());
-		reg.setUNID(factFiscal.getUOMSymbol());
-		reg.setVL_ITEM(factFiscal.getLineNetAmt());
+		reg.setUNID(getUNID(factFiscal));
 		
-		reg.setVL_DESC(factFiscal.getDiscountAmt());
+		TotalIBSCBS.Liquido amounts = factFiscal.getLineAmounts();
+		reg.setVL_ITEM(amounts.getvProd());
+		reg.setVL_DESC(amounts.getvDesc());
+		reg.setVL_FRT(amounts.getvFrete());
+		reg.setVL_SEG(amounts.getvSeg());
+		reg.setVL_OUT_DA(amounts.getvOutro());
 		
-		// TODO - se for serviço não movimenta, senão movimenta
-		reg.setIND_MOV(factFiscal.isService() ? "0" : "1");
+		// 0 - movimenta o estoque; 1 - não movimenta
+		reg.setIND_MOV(factFiscal.isService() ? "1" : "0");
 		
 		//
 		reg.setCFOP(factFiscal.getLBR_CFOP_Value());
 		
 		// icms
 		reg.setCST_ICMS(factFiscal.getLBR_ICMS_TaxStatus());
-		if ( factFiscal.getLBR_ICMS_TaxRate().compareTo(Env.ZERO) != 0 ) {
+		if ( factFiscal.getLBR_ICMS_TaxRate().compareTo(Env.ZERO) != 0 && !isCFOPCupom(factFiscal.getLBR_CFOP_Value()) ) {
 			// apenas se alíquota <> 0
 			reg.setVL_BC_ICMS(factFiscal.getLBR_ICMS_TaxBaseAmt());
 			reg.setALIQ_ICMS(factFiscal.getLBR_ICMS_TaxRate());
@@ -1201,29 +1198,76 @@ public class EFDUtil {
 		 */
 		
 		reg.setVL_OPR(factFiscal.getLineTotalAmt());
+		reg.setVL_RED_BC(getVL_RED_BC(factFiscal));
 	
 		//
 		return reg;
 	}
 	
 	/**
-	 * REGISTRO C195: OBSERVAÇOES DO LANÇAMENTO FISCAL (CÓDIGO 01, 1B E 55)
+	 * Valor não tributado em função da redução da base de cálculo do ICMS
 	 * 
-	 * @param r0460
+	 * @param factFiscal
 	 * @return
-	 * @throws Exception
 	 */
-	public static RC195 createRC195(R0460 r0460) throws Exception
+	private static BigDecimal getVL_RED_BC(MLBRFactFiscal factFiscal)
 	{
-		// se não tiver OBS nos registros zero, então não criar nos registros C195
-		if(r0460 == null)
+		return getVL_RED_BC(factFiscal.getLBR_ICMS_TaxStatus(), factFiscal.getLineTotalAmt(), 
+				factFiscal.getLBR_ICMS_TaxBaseAmt(), factFiscal.getLBR_ICMS_TaxBase());
+	}
+	
+	/**
+	 * Valor não tributado em função da redução da base de cálculo do ICMS (VL_RED_BC do C190, C590, 
+	 * D190 e D590)
+	 * 
+	 * @param CST_ICMS origem e CST. Só o 20 e o 70 têm redução
+	 * @param VL_OPR valor da operação
+	 * @param VL_BC_ICMS base de cálculo já reduzida
+	 * @param percent percentual da redução
+	 * @return
+	 */
+	public static BigDecimal getVL_RED_BC(String CST_ICMS, BigDecimal VL_OPR, BigDecimal VL_BC_ICMS, BigDecimal percent)
+	{
+		if (CST_ICMS == null || !CST_ICMS.matches("\\d(20|70).*"))
+			return Env.ZERO;
+		
+		// sem o percentual, é a diferença para o valor da operação
+		if (percent == null || percent.signum() <= 0 || percent.compareTo(Env.ONEHUNDRED) >= 0)
+			return VL_OPR.subtract(VL_BC_ICMS).max(Env.ZERO);
+		
+		return VL_BC_ICMS.multiply(percent).divide(Env.ONEHUNDRED.subtract(percent), 2, RoundingMode.HALF_UP);
+	}
+	
+	/**
+	 * REGISTRO C195: OBSERVAÇOES DO LANÇAMENTO FISCAL (CÓDIGO 01, 1B E 55)
+	 * 
+	 * @param rc100 nota com os itens já adicionados
+	 * @return observação com o ICMS ST e o IPI sem direito a crédito ou null quando a nota não os tem
+	 */
+	public static RC195 createRC195(RC100 rc100)
+	{
+		// NF-e de emissão própria só tem C195 com ajuste previsto na tabela 5.3 (C100, exceção 2)
+		if (!"1".equals(rc100.getIND_EMIT()) || !"00".equals(rc100.getCOD_SIT()))
+			return null;
+		
+		List<String> obs = new ArrayList<String>();
+		if (rc100.getVL_ICMS_ST_SEM_CREDITO().signum() == 1)
+			obs.add("ICMS ST: " + toDecimal(rc100.getVL_ICMS_ST_SEM_CREDITO()));
+		if (rc100.getVL_IPI_SEM_CREDITO().signum() == 1)
+			obs.add("IPI: " + toDecimal(rc100.getVL_IPI_SEM_CREDITO()));
+		if (obs.isEmpty())
 			return null;
 		
 		RC195 reg = new RC195();
-		reg.setCOD_OBS(r0460.getCOD_OBS());
-		reg.setTXT("");
+		reg.setCOD_OBS(COD_OBS_SEM_CREDITO);
+		reg.setTXT_COMPL(String.join(" / ", obs));
 		
 		return reg;
+	}
+	
+	private static String toDecimal(BigDecimal value)
+	{
+		return value.setScale(2, RoundingMode.HALF_UP).toPlainString().replace('.', ',');
 	}
 	
 	
@@ -1245,6 +1289,23 @@ public class EFDUtil {
 	
 	
 	/**
+	 * Dados complementares do documento fiscal
+	 * 
+	 * @param factFiscal
+	 * @return documento fiscal da fatura ou um vazio, quando o documento foi lançado como Nota Fiscal
+	 * @throws Exception
+	 */
+	private static MLBRFiscalDoc getFiscalDoc(MLBRFactFiscal factFiscal) throws Exception
+	{
+		MLBRFiscalDoc fiscalDoc = null;
+		if (factFiscal.getC_Invoice_ID() > 0)
+			fiscalDoc = MLBRFiscalDoc.get(factFiscal.getCtx(), factFiscal.getC_Invoice_ID(), factFiscal.get_TrxName());
+		
+		return fiscalDoc != null ? fiscalDoc : new MLBRFiscalDoc(factFiscal.getCtx(), 0, factFiscal.get_TrxName());
+	}
+	
+	
+	/**
 	 * REGISTRO D100: NOTA FISCAL DE SERVIÇO DE TRANSPORTE (CÓDIGO 07) E 
 	 * CONHECIMENTOS DE TRANSPORTE RODOVIÁRIO DE CARGAS (CÓDIGO 08), 
 	 * CONHECIMENTOS DE TRANSPORTE DE CARGAS AVULSO (CÓDIGO 8B), 
@@ -1260,7 +1321,7 @@ public class EFDUtil {
 	public static RD100 createRD100(MLBRFactFiscal factFiscal) throws Exception
 	{
 		
-		MLBRFiscalDoc fiscalDoc = MLBRFiscalDoc.get(factFiscal.getCtx(), factFiscal.getC_Invoice_ID(), factFiscal.get_TrxName());
+		MLBRFiscalDoc fiscalDoc = getFiscalDoc(factFiscal);
 		
 		//
 		RD100 reg = new RD100();
@@ -1273,29 +1334,28 @@ public class EFDUtil {
 		
 		reg.setSUB(fiscalDoc.getLBR_NFeSubSerie());
 		
-		reg.setNUM_DOC(fiscalDoc.getLBR_NFNo());
+		reg.setNUM_DOC(fiscalDoc.getLBR_NFNo() != null ? fiscalDoc.getLBR_NFNo() : factFiscal.getDocumentNo());
 
 		// dados do conhecimento
-		reg.setCHV_CTE(fiscalDoc.getLBR_ChvCTe());
+		reg.setCHV_CTE(fiscalDoc.getLBR_ChvCTe() != null ? fiscalDoc.getLBR_ChvCTe() : factFiscal.getLBR_NFeID());
 		reg.setTP_CT_e(fiscalDoc.getLBR_TpCTe());
 		reg.setCHV_CTE_REF(fiscalDoc.getLBR_ChvCTeRef());
-		reg.setIND_FRT(fiscalDoc.getLBR_IndFrt());
+		reg.setIND_FRT(fiscalDoc.getLBR_IndFrt() != null ? fiscalDoc.getLBR_IndFrt() : getIND_FRT(factFiscal));
 
 
 		reg.setDT_DOC(factFiscal.getDateDoc());
 		reg.setDT_A_P(factFiscal.getDateDelivered());
 		
 		//
-		reg.setVL_DOC(factFiscal.getGrandTotal());
-		reg.setVL_DESC(factFiscal.getDiscountAmt());
+		reg.setVL_DOC(factFiscal.getvNF());
+		reg.setVL_DESC(Env.ZERO);	// somado a cada item
 		
 		// Total dos Itens + Total dos Serviços - ??
 		reg.setVL_SERV(factFiscal.getTotalLines());
 		
-		//
-		reg.setVL_BC_ICMS(factFiscal.getLBR_ICMS_NFTaxAmt());
-		reg.setVL_ICMS(factFiscal.getLBR_ICMS_NFTaxAmt());
-		reg.setVL_NT(reg.getVL_SERV().subtract(reg.getVL_BC_ICMS()));
+		// somados a cada registro analítico (RD100.addrD190)
+		reg.setVL_BC_ICMS(Env.ZERO);
+		reg.setVL_ICMS(Env.ZERO);
 		
 		// 
 		reg.setCOD_INF(null);
@@ -1331,7 +1391,7 @@ public class EFDUtil {
 		return reg;
 	}
 	
-	public static RD190 createRD190(MLBRFactFiscal factFiscal, int NUM_ITEM) throws Exception
+	public static RD190 createRD190(MLBRFactFiscal factFiscal) throws Exception
 	{
 		//
 		RD190 reg = new RD190();
@@ -1344,7 +1404,7 @@ public class EFDUtil {
 		reg.setCFOP(factFiscal.getLBR_CFOP_Value());
 		reg.setALIQ_ICMS(factFiscal.getLBR_ICMS_TaxRate());
 		reg.setVL_BC_ICMS(factFiscal.getLBR_ICMS_TaxBaseAmt());
-		reg.setVL_RED_BC(factFiscal.getLBR_ICMS_TaxBase());
+		reg.setVL_RED_BC(getVL_RED_BC(factFiscal));
 		reg.setVL_ICMS(factFiscal.getLBR_ICMS_TaxAmt());
 		reg.setVL_OPR(factFiscal.getLineTotalAmt());
 		
@@ -1362,7 +1422,7 @@ public class EFDUtil {
 	public static RC500 createRC500(MLBRFactFiscal factFiscal) throws Exception
 	{
 
-		MLBRFiscalDoc fiscalDoc = MLBRFiscalDoc.get(factFiscal.getCtx(), factFiscal.getC_Invoice_ID(), factFiscal.get_TrxName());
+		MLBRFiscalDoc fiscalDoc = getFiscalDoc(factFiscal);
 
 		//
 		RC500 reg = new RC500();
@@ -1380,25 +1440,21 @@ public class EFDUtil {
 		reg.setTP_LIGACAO(fiscalDoc.getLBR_TpLigacao());
 		reg.setCOD_GRUPO_TENSAO(fiscalDoc.getLBR_CodGrupoTensao());
 		
-		reg.setNUM_DOC(fiscalDoc.getLBR_NFNo());
+		reg.setNUM_DOC(fiscalDoc.getLBR_NFNo() != null ? fiscalDoc.getLBR_NFNo() : factFiscal.getDocumentNo());
 
 		reg.setDT_DOC(factFiscal.getDateDoc());
 		reg.setDT_E_S(factFiscal.getDateDelivered());
 		
 		//
-		reg.setVL_DOC(factFiscal.getGrandTotal());
-		reg.setVL_DESC(factFiscal.getDiscountAmt());
-		reg.setVL_FORN(factFiscal.getGrandTotal());
+		reg.setVL_DOC(factFiscal.getvNF());
+		reg.setVL_DESC(Env.ZERO);	// somado a cada item
+		reg.setVL_FORN(reg.getVL_DOC());
 
-		//
-		reg.setVL_BC_ICMS(factFiscal.getLBR_ICMS_NFTaxAmt());
-		reg.setVL_ICMS(factFiscal.getLBR_ICMS_NFTaxAmt());
-		
-		// Total dos Itens + Total dos Serviços que não são tributados pelo ICMS
-		if (reg.getVL_DOC() != null && reg.getVL_BC_ICMS() != null)
-			reg.setVL_SERV_NT(reg.getVL_DOC().subtract(reg.getVL_BC_ICMS()));
-		else
-			reg.setVL_SERV_NT(Env.ZERO);
+		// somados a cada registro analítico (RC500.addrC590)
+		reg.setVL_BC_ICMS(Env.ZERO);
+		reg.setVL_ICMS(Env.ZERO);
+		reg.setVL_BC_ICMS_ST(Env.ZERO);
+		reg.setVL_ICMS_ST(Env.ZERO);
 		
 		// Valores cobrados em nome de terceiros
 		reg.setVL_TERC(fiscalDoc.getLBR_VlTerc());
@@ -1407,22 +1463,18 @@ public class EFDUtil {
 		reg.setVL_DA(Env.ZERO);
 		
 		//
-		reg.setVL_BC_ICMS_ST(factFiscal.getLBR_ICMSST_NFTaxAmt());
-		reg.setVL_ICMS_ST(factFiscal.getLBR_ICMSST_NFTaxAmt());
-		
-		//
 		reg.setCOD_INF(null);
 		
 		//
-		reg.setVL_PIS(factFiscal.getLBR_PIS_TaxAmt());
-		reg.setVL_COFINS(factFiscal.getLBR_COFINS_TaxAmt());
+		reg.setVL_PIS(factFiscal.getLBR_PIS_NFTaxAmt());
+		reg.setVL_COFINS(factFiscal.getLBR_COFINS_NFTaxAmt());
 
 		
 		//
 		return reg;
 	}
 	
-	public static RC590 createRC590(MLBRFactFiscal factFiscal, int NUM_ITEM) throws Exception
+	public static RC590 createRC590(MLBRFactFiscal factFiscal) throws Exception
 	{
 		//
 		RC590 reg = new RC590();
@@ -1439,7 +1491,7 @@ public class EFDUtil {
 		reg.setVL_ICMS(factFiscal.getLBR_ICMS_TaxAmt());
 		reg.setVL_BC_ICMS_ST(factFiscal.getLBR_ICMSST_TaxBaseAmt());
 		reg.setVL_ICMS_ST(factFiscal.getLBR_ICMSST_TaxAmt());
-		reg.setVL_RED_BC(factFiscal.getLBR_ICMS_TaxBase());
+		reg.setVL_RED_BC(getVL_RED_BC(factFiscal));
 		reg.setCOD_OBS("");
 
 		//
@@ -1456,7 +1508,7 @@ public class EFDUtil {
 	public static RD500 createRD500(MLBRFactFiscal factFiscal) throws Exception
 	{
 		
-		MLBRFiscalDoc fiscalDoc = MLBRFiscalDoc.get(factFiscal.getCtx(), factFiscal.getC_Invoice_ID(), factFiscal.get_TrxName());
+		MLBRFiscalDoc fiscalDoc = getFiscalDoc(factFiscal);
 		
 		//
 		RD500 reg = new RD500();
@@ -1475,23 +1527,16 @@ public class EFDUtil {
 
 		
 		//
-		reg.setVL_DOC(factFiscal.getGrandTotal());
-		reg.setVL_DESC(factFiscal.getDiscountAmt());
+		reg.setVL_DOC(factFiscal.getvNF());
+		reg.setVL_DESC(Env.ZERO);	// somado a cada item
 
 		
 		// Total dos Itens + Total dos Serviços - ??
 		reg.setVL_SERV(factFiscal.getTotalLines());
 		
-		// Valores do ICMS
-		reg.setVL_BC_ICMS(factFiscal.getLBR_ICMS_NFTaxBaseAmt());
-		reg.setVL_ICMS(factFiscal.getLBR_ICMS_NFTaxAmt());
-		
-		
-		// Total dos Itens + Total dos Serviços que não são tributados pelo ICMS
-		if (reg.getVL_SERV() != null && reg.getVL_BC_ICMS() != null)
-			reg.setVL_SERV_NT(reg.getVL_SERV().subtract(reg.getVL_BC_ICMS()));
-		else
-			reg.setVL_SERV_NT(Env.ZERO);
+		// Valores do ICMS, somados a cada registro analítico (RD500.addrD590)
+		reg.setVL_BC_ICMS(Env.ZERO);
+		reg.setVL_ICMS(Env.ZERO);
 		
 		// Valores cobrados em nome de terceiros
 		reg.setVL_TERC( fiscalDoc.getLBR_VlTerc() );
@@ -1503,8 +1548,8 @@ public class EFDUtil {
 		reg.setCOD_INF(null);
 		
 		//
-		reg.setVL_PIS(factFiscal.getLBR_PIS_TaxAmt());
-		reg.setVL_COFINS(factFiscal.getLBR_COFINS_TaxAmt());
+		reg.setVL_PIS(factFiscal.getLBR_PIS_NFTaxAmt());
+		reg.setVL_COFINS(factFiscal.getLBR_COFINS_NFTaxAmt());
 		
 		// 
 		reg.setCOD_CTA(null);
@@ -1515,7 +1560,7 @@ public class EFDUtil {
 		return reg;
 	}
 	
-	public static RD590 createRD590(MLBRFactFiscal factFiscal, int NUM_ITEM) throws Exception
+	public static RD590 createRD590(MLBRFactFiscal factFiscal) throws Exception
 	{
 		//
 		RD590 reg = new RD590();
@@ -1530,9 +1575,11 @@ public class EFDUtil {
 		reg.setVL_OPR(factFiscal.getLineTotalAmt());
 		reg.setVL_BC_ICMS(factFiscal.getLBR_ICMS_TaxBaseAmt());
 		reg.setVL_ICMS(factFiscal.getLBR_ICMS_TaxAmt());
-		reg.setVL_BC_ICMS_UF(factFiscal.getLBR_ICMS_TaxBaseAmt());
-		reg.setVL_ICMS_UF(factFiscal.getLBR_ICMS_TaxAmt());
-		reg.setVL_RED_BC(factFiscal.getLBR_ICMS_TaxBase());
+		
+		// parcela do ICMS de outras UFs, que não há na nota recebida
+		reg.setVL_BC_ICMS_UF(Env.ZERO);
+		reg.setVL_ICMS_UF(Env.ZERO);
+		reg.setVL_RED_BC(getVL_RED_BC(factFiscal));
 		reg.setCOD_OBS("");
 
 		//

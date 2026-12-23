@@ -17,6 +17,7 @@ import java.lang.reflect.Method;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 import org.adempiere.exceptions.AdempiereException;
@@ -143,6 +144,17 @@ public abstract class RegSped implements Comparable<Object>
 	}
 
 	/**
+	 * 	Compara um campo da chave de dois registros. Os valores são comparados sem a escala:
+	 * 	0 e 0,00 são a mesma alíquota.
+	 */
+	protected static boolean isSameKey (Object a, Object b)
+	{
+		if (a instanceof BigDecimal && b instanceof BigDecimal)
+			return ((BigDecimal) a).compareTo((BigDecimal) b) == 0;
+		return Objects.equals(a, b);
+	}	//	isSameKey
+
+	/**
 	 * 	Método para retornar o nome do registro
 	 * 	@return Registro Atual
 	 */
@@ -247,6 +259,9 @@ public abstract class RegSped implements Comparable<Object>
 					// remover especiais e não permitir espaços em branco, antes e depois do conteúdo
 					if (annotation.id() != null && annotation.id().toUpperCase().equals("EMAIL"))
 						contentSTR = (String) content;
+					// texto livre: manter a pontuação dos valores
+					else if (annotation.id() != null && annotation.id().equals("TXT_COMPL"))
+						contentSTR = TextUtil.removeEOL((String) content).replace(PIPE, " ").trim();
 					else
 						contentSTR = TextUtil.retiraEspecial((String) content).trim();
 					

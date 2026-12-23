@@ -8,7 +8,9 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.Calendar;
 import java.util.GregorianCalendar;
+import java.util.Map;
 import java.util.Properties;
+import java.util.TreeMap;
 import java.util.logging.Level;
 
 import org.adempiere.model.POWrapper;
@@ -36,11 +38,11 @@ import org.idempierelbr.sped.icmsipi.bean.BLOCOH;
 import org.idempierelbr.sped.icmsipi.bean.R0190;
 import org.idempierelbr.sped.icmsipi.bean.R0200;
 import org.idempierelbr.sped.icmsipi.bean.R0400;
-import org.idempierelbr.sped.icmsipi.bean.R0460;
 import org.idempierelbr.sped.icmsipi.bean.R0500;
 import org.idempierelbr.sped.icmsipi.bean.RC100;
 import org.idempierelbr.sped.icmsipi.bean.RC170;
 import org.idempierelbr.sped.icmsipi.bean.RC190;
+import org.idempierelbr.sped.icmsipi.bean.RC195;
 import org.idempierelbr.sped.icmsipi.bean.RC500;
 import org.idempierelbr.sped.icmsipi.bean.RD100;
 import org.idempierelbr.sped.icmsipi.bean.RD500;
@@ -207,6 +209,157 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 	
 	
 	/**
+	 * Escriturar os documentos fiscais nos blocos C e D e os cadastros deles no bloco 0
+	 * 
+	 * Obs.: Os fatos fiscais repetem de acordo com o numero de linhas da NF. 
+	 * 	Ex.: Uma NF com 6 linhas, terá 6 fatos fiscais.
+	 */
+	private void addDocumentos(MLBRFactFiscal[] factFiscals, Timestamp dateTo, BLOCO0 bloco0, BLOCOC blocoC, 
+			BLOCOD blocoD) throws Exception
+	{
+		int last_LBR_NotaFiscal_ID = 0;
+		int last_C_Invoice_ID = 0;
+		
+		RC100 rc100 = null;
+		RC500 rc500 = null;
+		RD100 rd100 = null;
+		RD500 rd500 = null;
+		
+		// documentos não escriturados, por motivo
+		Map<String, Integer> ignorados = new TreeMap<String, Integer>();
+		
+		for(MLBRFactFiscal factFiscal : factFiscals)
+		{
+			// a visão também traz os parceiros, sem documento
+			if (factFiscal.getDocumentNo() == null)
+				continue;
+			
+			/*
+			 * Detecta necessidade de gerar nova entrada (linha referente a outro documento)
+			 */
+			int thisNF_ID = factFiscal.getLBR_NotaFiscal_ID();
+			boolean isNewDocument = thisNF_ID > 0 ? last_LBR_NotaFiscal_ID != thisNF_ID 
+					: last_C_Invoice_ID != factFiscal.getC_Invoice_ID();
+			last_LBR_NotaFiscal_ID = thisNF_ID;
+			last_C_Invoice_ID = factFiscal.getC_Invoice_ID();
+			
+			String COD_MOD = EFDUtil.getCOD_MOD(factFiscal);
+			String REG = EFDUtil.getBlocoNFModel(COD_MOD);
+			String motivo = null;
+			
+			if (!REG.equals("C100") && !REG.equals("C500") && !REG.equals("D100") && !REG.equals("D500"))
+				motivo = "modelo " + COD_MOD + ", que o gerador não trata";
+			else if (EFDUtil.getCOD_SIT(factFiscal) == null)
+				motivo = "sem autorização na SEFAZ";
+			
+			if (motivo != null)
+			{
+				if (isNewDocument)
+					ignorados.merge(motivo, 1, Integer::sum);
+				continue;
+			}
+			
+			/*
+			 * Cadastros. Cada um só é criado se o documento o referencia
+			 */
+			bloco0.addr0150(EFDUtil.createR0150(factFiscal));
+			bloco0.addr0190(EFDUtil.createR0190(factFiscal));
+			bloco0.addr0200(EFDUtil.createR0200(factFiscal));
+			
+			switch (REG)
+			{
+				/*
+				 * C100 - NFs
+				 */
+				case "C100":
+					if (isNewDocument)
+					{
+						rc100 = EFDUtil.createRC100(factFiscal, dateTo);
+						blocoC.addrC100(rc100);
+						
+						// C120 - DI
+						if (factFiscal.getLBR_DI_No() != null)
+							rc100.setrC120(EFDUtil.createRC120(factFiscal));
+					}
+					
+					RC170 rc170 = EFDUtil.createRC170(factFiscal, rc100.getrC170().size() + 1);
+					
+					// 0400 - natureza da operação dos documentos de terceiros, que têm C170
+					R0400 r0400 = EFDUtil.createR0400(factFiscal);
+					if (r0400 != null)
+					{
+						bloco0.addr0400(r0400);
+						rc170.setCOD_NAT(r0400.getCOD_NAT());
+					}
+					
+					rc100.addrC170(rc170);
+					break;
+				
+				/*
+				 * C500 - Nota Fiscal de Energia
+				 */
+				case "C500":
+					if (isNewDocument)
+					{
+						rc500 = EFDUtil.createRC500(factFiscal);
+						blocoC.addrC500(rc500);
+					}
+					
+					rc500.setVL_DESC(rc500.getVL_DESC().add(factFiscal.getLineAmounts().getvDesc()));
+					rc500.addrC590(EFDUtil.createRC590(factFiscal));
+					break;
+				
+				/*
+				 * D100 - Conhecimentos de Transportes
+				 */
+				case "D100":
+					if (isNewDocument)
+					{
+						rd100 = EFDUtil.createRD100(factFiscal);
+						blocoD.addrD100(rd100);
+					}
+					
+					rd100.setVL_DESC(rd100.getVL_DESC().add(factFiscal.getLineAmounts().getvDesc()));
+					if (COD_MOD.equals("07"))
+						rd100.addrD110(EFDUtil.createRD110(factFiscal, rd100.getrD110().size() + 1));
+					rd100.addrD190(EFDUtil.createRD190(factFiscal));
+					break;
+				
+				/*
+				 * D500 - Nota Fiscal de Telefonia
+				 */
+				case "D500":
+					if (isNewDocument)
+					{
+						rd500 = EFDUtil.createRD500(factFiscal);
+						blocoD.addrD500(rd500);
+					}
+					
+					rd500.setVL_DESC(rd500.getVL_DESC().add(factFiscal.getLineAmounts().getvDesc()));
+					rd500.addrD590(EFDUtil.createRD590(factFiscal));
+					break;
+			}
+		}
+		
+		for (Map.Entry<String, Integer> ignorado : ignorados.entrySet())
+			addLog("Documentos não escriturados: " + ignorado.getValue() + " (" + ignorado.getKey() + ")");
+		
+		blocoC.checkException();
+		blocoD.checkException();
+		
+		// C195 e 0460 - ICMS ST e IPI das entradas sem direito a crédito
+		for (RC100 reg : blocoC.getrC100())
+		{
+			RC195 rc195 = EFDUtil.createRC195(reg);
+			if (rc195 == null)
+				continue;
+			
+			reg.addrC195(rc195);
+			bloco0.addr0460(EFDUtil.createR0460());
+		}
+	}
+	
+	/**
 	 * @param ctx
 	 * @return
 	 * @throws Exception
@@ -242,224 +395,8 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 			// 0100 - contator
 			bloco0.setR0100(EFDUtil.createR0100(getCtx(), p_AD_Org_ID, null));
 			
-			// ultima nota fiscal do loop de fatos fiscais (somente auxiliar)
-			int last_LBR_NotaFiscal_ID = 0;
-			int last_C_Invoice_ID = 0;
-			
-			// Headers
-			RC100 rc100 = null;
-			RC500 rc500 = null;
-			RD100 rd100 = null;
-			RD500 rd500 = null;
-			
-//			for(MLBRSalesCardTotal card : cards)
-//			{
-//				bloco1.addR1600(EFDUtil.createR1600(card));
-//			}
-			
-			/**
-			 * Loop de Fatos Fiscais. 
-			 * 
-			 * 	Obs.: Os fatos fiscais repetem de acordo com o numero de linhas da NF. 
-			 * 		Ex.: Uma NF com 6 linhas, terá 6 fatos fiscais.
-			 * 
-			 * 	Devido a observação acima, deve-se tomar cuidado para tratar os registros agrupados, 
-			 * 	como dados do corpo da NF 
-			 */
-			for(MLBRFactFiscal factFiscal : factFiscals)
-			{
-	
-				//
-				String REG = EFDUtil.getBlocoNFModel(EFDUtil.getCOD_MOD(factFiscal)); 
-				
-				if (factFiscal.getDocumentNo()==null)
-					REG="C999"; //para não criar os blocos, apagar depois!
-				
-				/*
-				 * Gerar somente dos blocos C(produtos) e D(servicos).
-				 */
-				if(!(REG.startsWith("C") || REG.startsWith("D")))
-					continue;
-
-				/*
-				 * Gerar apenas se for COD_SIT válido
-				 */
-				if(EFDUtil.getCOD_SIT(factFiscal)==null)
-					continue;
-				
-				/*
-				 * R0150 - Parceiros de Negócios
-				 */
-				bloco0.addr0150(EFDUtil.createR0150(factFiscal));
-				
-				/*
-				 * Detecta necessidade de gerar nova entrada (linha referente a outro documento)
-				 */
-				int thisNF_ID = factFiscal.getLBR_NotaFiscal_ID();
-				if( ( thisNF_ID > 0 && last_LBR_NotaFiscal_ID != thisNF_ID ) 
-						|| ( thisNF_ID == 0 && last_C_Invoice_ID != factFiscal.getC_Invoice_ID() ) ) 
-				{
-					
-					// 
-					rc100 = null;
-					rd100 = null;
-
-					/*
-					 * C100 - NFs
-					 */
-					if(REG.startsWith("C100"))
-					{
-						// C100 - NF
-						rc100 = EFDUtil.createRC100(factFiscal);
-						if (rc100.getNUM_DOC() != null)
-						{
-							blocoC.addrC100(rc100);
-
-							// C120 - DI
-							if( factFiscal.getLBR_DI_No() != null )
-								rc100.setrC120(EFDUtil.createRC120(factFiscal));
-							
-							/*
-							 *  0460 - Obs do Lançamento Fiscal
-							 *  
-							 *  Se não for industria e for entrada, gerar a Obs do Lançamento Fiscal 
-							 *  de acordo com a descrição no método addrC170
-							 */
-							if(rc100.getIND_ATIV().equals("1") && rc100.getIND_OPER().equals("0"))
-							{						
-								//
-								R0460 r0460 = EFDUtil.createR0460(rc100, bloco0.getR0460().size());
-								bloco0.addr0460(r0460);
-							
-								// C195 - Associar a Obs do Lançamento Fiscal à NF
-								rc100.addrC195(EFDUtil.createRC195(r0460));
-							}
-						}
-					}
-					
-					/*
-					 * D100 - Conhecimentos de Transportes
-					 */
-					else if(REG.startsWith("D100"))
-					{
-						// D100
-						rd100 = EFDUtil.createRD100(factFiscal);
-						blocoD.addrD100(rd100);
-					}
-					
-					/*
-					 * D500 - Nota Fiscal de Telefonia
-					 */
-					else if(REG.startsWith("D500"))
-					{
-						// D500
-						rd500 = EFDUtil.createRD500(factFiscal);
-						blocoD.addrD500(rd500);
-					}
-					
-					/*
-					 * C500 - Nota Fiscal de Energia
-					 */
-					else if(REG.startsWith("C500"))
-					{
-						// C500
-						rc500 = EFDUtil.createRC500(factFiscal);
-						blocoC.addrC500(rc500);
-					}
-							
-				}
-				
-				/*
-				 * Unidades
-				 */
-				if(REG.startsWith("C100"))
-				bloco0.addr0190(EFDUtil.createR0190(factFiscal));
-				
-				/*
-				 * Produtos
-				 */;
-				 if(REG.startsWith("C100") || REG.startsWith("D100"))
-					bloco0.addr0200(EFDUtil.createR0200(factFiscal));
-				
-				/*
-				 * Add C170 ao C100
-				 */
-				if(REG.startsWith("C100"))
-				{
-
-					/*
-					 * Create C170
-					 */
-					RC170 rc170 = EFDUtil.createRC170(factFiscal, blocoC.getrC100().
-							get(blocoC.getrC100().indexOf(rc100)).getrC170().size() + 1);
-
-					/*
-					 * Add 0400 for documents not issued by us
-					 */
-					if ( !factFiscal.isLBR_IsDocIssuedByOrg() )
-					{
-						R0400 r0400 = EFDUtil.createR0400(factFiscal);
-						bloco0.addr0400( r0400 );
-						rc170.setCOD_NAT(r0400.getCOD_NAT());
-					}
-
-					/*
-					 * Add to C100
-					 */
-					blocoC.getrC100().get(blocoC.getrC100().indexOf(rc100)).
-						addrC170( rc170 );
-
-				}
-
-				/*
-				 * Add C590 ao C500
-				 */
-				if(REG.startsWith("C500"))
-					blocoC.getrC500().get(blocoC.getrC500().indexOf(rc500))
-						.addrC590(EFDUtil.createRC590(factFiscal, blocoC.getrC500().
-								get(blocoC.getrC500().indexOf(rc500)).getrC590().size() + 1));
-
-				/*
-				 * Add D110 ao D100
-				 */
-				if(REG.startsWith("D100") && factFiscal.getLBR_NFeModel().equals("07"))
-					blocoD.getrD100().get(blocoD.getrD100().indexOf(rd100))
-						.addrD110(EFDUtil.createRD110(factFiscal, blocoD.getrD100().
-								get(blocoD.getrD100().indexOf(rd100)).getrD110().size() + 1));
-				
-				/*
-				 * Add D590 ao D500
-				 */
-				if(REG.startsWith("D500"))
-					blocoD.getrD500().get(blocoD.getrD500().indexOf(rd500))
-						.addrD590(EFDUtil.createRD590(factFiscal, blocoD.getrD500().
-								get(blocoD.getrD500().indexOf(rd500)).getrD590().size() + 1));
-				
-				/*
-				 * Add D190 ao D100
-				 */
-				if(REG.startsWith("D100"))
-					blocoD.getrD100().get(blocoD.getrD100().indexOf(rd100))
-						.addrD190(EFDUtil.createRD190(factFiscal, blocoD.getrD100().
-								get(blocoD.getrD100().indexOf(rd100)).getrD110().size() + 1));
-				
-				
-				/*
-				 * Preencher com o ID da NF do fato fiscal
-				 * para no próximo loop verificar se o próximo 
-				 * fato pertence a esta mesma nota
-				 */
-				last_LBR_NotaFiscal_ID = factFiscal.getLBR_NotaFiscal_ID();
-				last_C_Invoice_ID = factFiscal.getC_Invoice_ID();
-				
-			} // loop fatos fiscais
-			
-			
-			/**
-			 * VERIFICAR EXCEÇÕES
-			 */
-			blocoC.checkException();
-			blocoD.checkException();
+			// Documentos fiscais - blocos C e D
+			addDocumentos(factFiscals, dateTo, bloco0, blocoC, blocoD);
 			
 			
 			

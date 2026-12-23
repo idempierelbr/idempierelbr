@@ -154,25 +154,9 @@ public class RD190 extends RegSped implements Comparable<Object> {
 			return true;
 		if (!super.equals(obj))
 			return false;
-		if (getClass() != obj.getClass())
-			return false;
 		RD190 other = (RD190) obj;
-		if (ALIQ_ICMS == null) {
-			if (other.ALIQ_ICMS != null)
-				return false;
-		} else if (!ALIQ_ICMS.equals(other.ALIQ_ICMS))
-			return false;
-		if (CFOP == null) {
-			if (other.CFOP != null)
-				return false;
-		} else if (!CFOP.equals(other.CFOP))
-			return false;
-		if (CST_ICMS == null) {
-			if (other.CST_ICMS != null)
-				return false;
-		} else if (!CST_ICMS.equals(other.CST_ICMS))
-			return false;
-		return true;
+		return isSameKey(CST_ICMS, other.CST_ICMS) && isSameKey(CFOP, other.CFOP) 
+				&& isSameKey(ALIQ_ICMS, other.ALIQ_ICMS);
 	}
 
 	/**

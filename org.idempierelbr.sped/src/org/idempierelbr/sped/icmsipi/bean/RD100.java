@@ -332,45 +332,22 @@ public class RD100 extends RegSped implements Comparable<Object> {
 		this.rD110.add(rd110);
 	}
 	
-	public void addrD190(RD190 rd190) {
-		// add linha
-		this.rD190.add(rd190);
-	}
-
 	/**
-	 * Atualizar registro D190 baseado nas linhas
-	 * 
-	 * 
+	 * Acrescentar o registro analítico: um por combinação de CST, CFOP e alíquota. Os totais de ICMS do
+	 * documento são a soma dos registros analíticos.
 	 */
-	public void updateD190(RD110 rd110) {
+	public void addrD190(RD190 rD190) {
+		int index = this.rD190.indexOf(rD190);
+		if (index < 0)
+			this.rD190.add(rD190);
+		else
+			this.rD190.get(index).addValues(rD190);
 
-		// criar registo
-		RD190 reg = new RD190();
-		reg.setCST_ICMS(rd110.getCST_ICMS());
-		reg.setCFOP(rd110.getCFOP());
-		reg.setALIQ_ICMS(rd110.getALIQ_ICMS());
-		reg.setVL_OPR(rd110.getVL_OPR());
-		reg.setVL_BC_ICMS(rd110.getVL_BC_ICMS());
-		reg.setVL_ICMS(rd110.getVL_ICMS());
-
-		// valor cálculado na d110
-		reg.setVL_RED_BC(rd110.getVL_RED_BC_ICMS());
-
-		// TODO: ??
-		reg.setCOD_OBS("");
-
-		// verificar se existe
-		if (rD190.contains(reg)) 
-		{
-			// somar combinação de CST, ALIQ, CFOP
-			rD190.get(rD190.indexOf(reg)).addValues(reg);
-		}
-
-		// se não existir, simplismente add o totalizador
-		else {
-			rD190.add(reg);
-		}
+		setVL_BC_ICMS(getVL_BC_ICMS().add(rD190.getVL_BC_ICMS()));
+		setVL_ICMS(getVL_ICMS().add(rD190.getVL_ICMS()));
+		setVL_NT(getVL_SERV().subtract(getVL_BC_ICMS()).max(BigDecimal.ZERO));
 	}
+
 
 	public void checkExceptions()
 	{
