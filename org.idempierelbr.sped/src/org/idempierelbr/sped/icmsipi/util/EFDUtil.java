@@ -617,7 +617,6 @@ public class EFDUtil {
 
 	/**
 	 * REGISTRO 0100: DADOS DO CONTABILISTA
-	 * @deprecated see {@link SPEDUtil#fillR0100(org.adempierelbr.sped.bean.I_R0100, Properties, int, String)}
 	 * 
 	 * @param factFiscal
 	 * @return

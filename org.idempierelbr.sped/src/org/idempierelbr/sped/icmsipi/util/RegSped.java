@@ -17,7 +17,6 @@ import java.lang.reflect.Method;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 import org.adempiere.exceptions.AdempiereException;
@@ -25,7 +24,6 @@ import org.compiere.util.CLogger;
 import org.idempierelbr.base.util.TextUtil;
 import org.idempierelbr.sped.annotation.Validate;
 import org.idempierelbr.sped.annotation.XMLFieldProperties;
-import org.idempierelbr.sped.utils.SPEDUtil;
 
 
 /**
@@ -68,24 +66,6 @@ public abstract class RegSped implements Comparable<Object>
 	protected String REG = getClassName();
 		
 	private String errorMsg;
-	
-	/**
-	 * 		Contador do Bloco Atual
-	 * 	@return Contador do bloco
-	 */
-	public int getCount ()
-	{
-		return getCount (null);
-	}	//	getCount
-	
-	/**
-	 * 		Contador do Bloco Atual
-	 * 	@return Contador do bloco
-	 */
-	public int getCount (Map<String, Integer> map)
-	{
-		return SPEDUtil.count (this, map);
-	}	//	getCount
 	
 	/**
 	 * 	Verifica se as informações são válidas de acordo com as Annotations
@@ -303,8 +283,8 @@ public abstract class RegSped implements Comparable<Object>
 				{
 					for (Object item : (List<?>) content)
 					{
-						if (!result.toString().endsWith(SPEDUtil.EOL))
-							result.append (SPEDUtil.EOL);
+						if (!result.toString().endsWith(EOL))
+							result.append (EOL);
 						result.append (item.toString());
 					}
 					//
@@ -316,8 +296,8 @@ public abstract class RegSped implements Comparable<Object>
 				{
 					for (Object item : (Set<?>) content)
 					{
-						if (!result.toString().endsWith(SPEDUtil.EOL))
-							result.append (SPEDUtil.EOL);
+						if (!result.toString().endsWith(EOL))
+							result.append (EOL);
 						result.append (item.toString());
 					}
 					//
@@ -327,8 +307,8 @@ public abstract class RegSped implements Comparable<Object>
 				//	RegSped
 				else if (content instanceof RegSped)
 				{
-					if (!result.toString().endsWith(SPEDUtil.EOL))
-						result.append (SPEDUtil.EOL);
+					if (!result.toString().endsWith(EOL))
+						result.append (EOL);
 					result.append (content.toString());
 					//
 					continue;
@@ -343,7 +323,7 @@ public abstract class RegSped implements Comparable<Object>
 			}
 			
 			// adicionar o fim de linha correto
-			if (!result.toString().endsWith(SPEDUtil.EOL))
+			if (!result.toString().endsWith(EOL))
 				result.append(EOL);
 			
 			// retornar linha formatada
