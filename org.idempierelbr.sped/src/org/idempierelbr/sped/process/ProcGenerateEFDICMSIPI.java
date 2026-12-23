@@ -1,7 +1,7 @@
 package org.idempierelbr.sped.process;
 
-import java.io.File;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -14,12 +14,10 @@ import java.util.TreeMap;
 import java.util.logging.Level;
 
 import org.adempiere.exceptions.AdempiereException;
-import org.adempiere.model.POWrapper;
 import org.compiere.model.MAttachment;
 import org.compiere.model.MBPartner;
 import org.compiere.model.MElementValue;
 import org.compiere.model.MOrg;
-import org.compiere.model.MOrgInfo;
 import org.compiere.model.MPeriod;
 import org.compiere.model.MProduct;
 import org.compiere.process.ProcessInfoParameter;
@@ -28,7 +26,6 @@ import org.compiere.util.DB;
 import org.compiere.util.Env;
 import org.idempierelbr.base.util.AdempiereLBR;
 import org.idempierelbr.base.util.TextUtil;
-import org.idempierelbr.base.wrapper.I_W_AD_OrgInfo;
 import org.idempierelbr.sped.icmsipi.bean.BLOCO0;
 import org.idempierelbr.sped.icmsipi.bean.BLOCO1;
 import org.idempierelbr.sped.icmsipi.bean.BLOCOC;
@@ -70,11 +67,6 @@ import org.idempierelbr.sped.model.X_LBR_TaxAssessmentLine;
  */
 public class ProcGenerateEFDICMSIPI extends SvrProcess
 {
-	/** 
-	 * Arquivo   
-	 */
-	private String p_FilePath = null;
-	
 	/** 
 	 * Período   
 	 */
@@ -152,12 +144,6 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 		String fileName = "";
 
 		/*
-		 * WTF? 
-		 *
-		DB.executeUpdate("DROP TABLE LBR_FactFiscal", null);
-		DB.executeUpdate("CREATE TABLE LBR_FactFiscal AS SELECT * FROM LBR_FactFiscalBase", null);
-		
-		/*
 		 * Rodar Processo
 		 */
 		String result = generateEFD(dateFrom,dateTo);
@@ -176,22 +162,11 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 		fileName = "EFD_" + TextUtil.removeCNPJMask(bpLinked2Org.get_ValueAsString("LBR_CNPJ")) + "_" + TextUtil.timeToString(dateFrom, "MMyyyy") + ".txt";
 		
 		/*
-		 * Gerar Arquivo no disco
+		 * Anexar o arquivo, em ISO 8859-1 como pede o Guia Prático
 		 */
-		
-		File file = new File(TextUtil.generateFile(result, fileName));
-		
-		try
-		{
-			//	Anexa o XML na NF
-			MAttachment attachNFe = SPED.createAttachment();
-			attachNFe.addEntry(file);
-			attachNFe.save(null);
-		} 
-		catch (Exception e)
-		{
-			log.log (Level.SEVERE, "Error saving SPED", e);
-		}
+		MAttachment attachment = SPED.createAttachment();
+		attachment.addEntry(fileName, result.getBytes(StandardCharsets.ISO_8859_1));
+		attachment.saveEx(get_TrxName());
 
 		/*
 		 * Tempo Final
@@ -382,10 +357,6 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 	 */
 	private String generateEFD(Timestamp dateFrom, Timestamp dateTo) throws Exception
 	{
-		
-//		try
-//		{
-			
 			// Fatos Fiscais
 			MLBRFactFiscal[] factFiscals = MLBRFactFiscal.get(getCtx(), dateFrom, dateTo, p_AD_Org_ID, null, null); 
 
@@ -609,14 +580,19 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 						//		rs.getString("lbr_WarehouseType").equals("3WN") ? "1" : "0"; 					
 						 
 						String IND_PROP = "0";
+						
+						// produto sem custo no período
+						BigDecimal cost = rs.getBigDecimal("CurrentCostPrice");
+						if (cost == null)
+							cost = Env.ZERO;
 								
 						// criar registro RH010 e adicionar ao RH005
 						blocoH.getrH005().addrH010(EFDUtil.createRH010(
 								r0200.getCOD_ITEM(), 
 								r0190.getUNID(), 
 								rs.getBigDecimal("QtyOnHand"),
-								rs.getBigDecimal("CurrentCostPrice"), 
-								rs.getBigDecimal("CurrentCostPrice").multiply(rs.getBigDecimal("QtyOnHand")), 
+								cost, 
+								cost.multiply(rs.getBigDecimal("QtyOnHand")), 
 								IND_PROP, 
 								COD_CTA));
 						
@@ -624,8 +600,7 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 				} // fim Bloco H
 				catch (SQLException e)
 				{
-					log.log(Level.SEVERE, EFDUtil.getSQLInv(), e);
-					return null;
+					throw new AdempiereException("Falha ao ler o inventário do bloco H", e);
 				}
 				finally{
 				       DB.close(rs, pstmt);
@@ -659,49 +634,6 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 			arquivo.addBloco("K", EFDUtil.createRK001(false).toString());
 			arquivo.addBloco("1", bloco1.toString());
 			return arquivo.close();
-			
-//		}
-//		catch (Exception e) 
-//		{
-			
-			// mapear ultimo erro para facilitar o reconhecimento
-//			String className = e.getStackTrace()[0].getClassName();
-//			String methodName = e.getStackTrace()[0].getMethodName();
-//			int lineNumber = e.getStackTrace()[0].getLineNumber();
-//			String errorMsg = e.getLocalizedMessage();
-//			String error = "[" + className + "." + methodName + " Linha:" + lineNumber + " Erro: " + errorMsg + " ]";
-//			
-//			// mapear penultimo erro para facilitar o reconhecimento
-//			className = e.getStackTrace()[1].getClassName();
-//			methodName = e.getStackTrace()[1].getMethodName();
-//			lineNumber = e.getStackTrace()[1].getLineNumber();
-//			
-//			// 
-//			error = className + "." + methodName + " Linha:" + lineNumber + " Erro: " + errorMsg + " <BR> " + error;
-//			
-//			e.printStackTrace();
-//			
-//			// lançar exception para retornar ao usuário
-//			throw new Exception("Falha ao gerar o EFD! " + error);
-//		}
-		
-		// return bloco0;
 	}
 	
-	
-	
-	
-	public static void main(String args[])
-	{
-		GregorianCalendar calendar = new GregorianCalendar();
-		calendar.setTime(new Timestamp(System.currentTimeMillis()));
-		calendar.set(Calendar.DAY_OF_MONTH, 31);
-		calendar.set(Calendar.MONTH, 11);
-		calendar.add(Calendar.YEAR, -1);
-		
-		System.out.println(new Timestamp(calendar.getTimeInMillis()));
-		
-		
-	}
-	
-}	//	ProcGenerateEF
+}	//	ProcGenerateEFDICMSIPI

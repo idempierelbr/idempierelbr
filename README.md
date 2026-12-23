@@ -290,7 +290,8 @@ schemas do pacote de liberação **PL_010h v1.03** do Portal da NF-e:
 
 - **Gerador SPED EFD** — geração do arquivo, com **Configuração do SPED** por
   organização.
-- **EFD ICMS/IPI** — blocos 0, C, D, E, G, H, 1 e 9.
+- **EFD ICMS/IPI** — blocos 0, B, C, D, E, G, H, K, 1 e 9, nos leiautes 020
+  (2026) e 021 (2027). Os blocos B, G e K saem sem movimento.
 - **Apuração de ICMS e IPI** — janela e processo de apuração, que alimenta o
   bloco E.
 - Os documentos fiscais que alimentam o SPED são lidos dos registros do próprio
