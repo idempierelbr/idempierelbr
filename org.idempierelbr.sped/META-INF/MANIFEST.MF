@@ -20,6 +20,10 @@ Import-Package: org.adempiere.base,
  org.idempierelbr.base.wrapper,
  org.osgi.framework;version="1.6.0",
  org.osgi.util.tracker;version="1.5.0"
+Export-Package: org.idempierelbr.sped.annotation,
+ org.idempierelbr.sped.icmsipi.bean,
+ org.idempierelbr.sped.icmsipi.util,
+ org.idempierelbr.sped.model
 Require-Bundle: org.idempierelbr.base
 Service-Component: OSGI-INF/ProcessFactory.xml,
  OSGI-INF/ModelFactory.xml
