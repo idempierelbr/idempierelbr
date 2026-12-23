@@ -17,7 +17,7 @@ import java.lang.reflect.Method;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.util.List;
-import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 import org.adempiere.exceptions.AdempiereException;
@@ -25,7 +25,6 @@ import org.compiere.util.CLogger;
 import org.idempierelbr.base.util.TextUtil;
 import org.idempierelbr.sped.annotation.Validate;
 import org.idempierelbr.sped.annotation.XMLFieldProperties;
-import org.idempierelbr.sped.utils.SPEDUtil;
 
 
 /**
@@ -70,22 +69,17 @@ public abstract class RegSped implements Comparable<Object>
 	private String errorMsg;
 	
 	/**
-	 * 		Contador do Bloco Atual
-	 * 	@return Contador do bloco
+	 * 	Versão do leiaute do arquivo. Sem ela, saem todos os campos
 	 */
-	public int getCount ()
-	{
-		return getCount (null);
-	}	//	getCount
+	private int leiaute = Integer.MAX_VALUE;
 	
 	/**
-	 * 		Contador do Bloco Atual
-	 * 	@return Contador do bloco
+	 * 	@param leiaute versão do leiaute do arquivo (COD_VER do registro 0000)
 	 */
-	public int getCount (Map<String, Integer> map)
+	public void setLeiaute (int leiaute)
 	{
-		return SPEDUtil.count (this, map);
-	}	//	getCount
+		this.leiaute = leiaute;
+	}	//	setLeiaute
 	
 	/**
 	 * 	Verifica se as informações são válidas de acordo com as Annotations
@@ -120,16 +114,6 @@ public abstract class RegSped implements Comparable<Object>
 	}
 	
 	/**
-	 * Constructor
-	 * 	Usar o novo contador dinâmico, conforme SPED Contribuições
-	 */
-	@Deprecated
-	public RegSped () 
-	{
-		addCounter ();
-	}	//	RegSped
-	
-	/**
 	 * 	Hash para evitar duplicidade nos Sets
 	 */
 	@Override
@@ -139,10 +123,9 @@ public abstract class RegSped implements Comparable<Object>
 	}	//	hashCode
 
 	/**
-	 * 	Usar o SPEDComparator
+	 * 	Registros iguais têm o mesmo nome. As subclasses comparam também a chave do registro.
 	 */
 	@Override
-	@Deprecated
 	public boolean equals(Object obj) 
 	{
 		if (this == obj)
@@ -161,6 +144,17 @@ public abstract class RegSped implements Comparable<Object>
 	}
 
 	/**
+	 * 	Compara um campo da chave de dois registros. Os valores são comparados sem a escala:
+	 * 	0 e 0,00 são a mesma alíquota.
+	 */
+	protected static boolean isSameKey (Object a, Object b)
+	{
+		if (a instanceof BigDecimal && b instanceof BigDecimal)
+			return ((BigDecimal) a).compareTo((BigDecimal) b) == 0;
+		return Objects.equals(a, b);
+	}	//	isSameKey
+
+	/**
 	 * 	Método para retornar o nome do registro
 	 * 	@return Registro Atual
 	 */
@@ -168,24 +162,6 @@ public abstract class RegSped implements Comparable<Object>
 	{
 		return REG;
 	}	//	getReg
-	
-	/**
-	 * 	Método para adicionar registro ao contador
-	 */
-	@Deprecated
-	public void addCounter()
-	{
-		CounterSped.register(getReg());
-	}
-	
-	/**
-	 * Método para subtrair registro ao contador
-	 */
-	@Deprecated
-	public void subtractCounter()
-	{
-		CounterSped.unregister(getReg());
-	}
 	
 	/**
 	 * Método para pegar o className e retornar o registro
@@ -236,6 +212,10 @@ public abstract class RegSped implements Comparable<Object>
 				// verificar se é um SPED Field
 				if(!annotation.isSPEDField())
 					continue;
+				
+				// campo de leiaute posterior ao do arquivo
+				if(annotation.leiaute() > leiaute)
+					continue;
 	
 				// 
 				String fieldName = field.getName().substring(0, 1).toUpperCase() + field.getName().substring(1);;
@@ -279,6 +259,9 @@ public abstract class RegSped implements Comparable<Object>
 					// remover especiais e não permitir espaços em branco, antes e depois do conteúdo
 					if (annotation.id() != null && annotation.id().toUpperCase().equals("EMAIL"))
 						contentSTR = (String) content;
+					// texto livre: manter a pontuação dos valores
+					else if (annotation.id() != null && annotation.id().equals("TXT_COMPL"))
+						contentSTR = TextUtil.removeEOL((String) content).replace(PIPE, " ").trim();
 					else
 						contentSTR = TextUtil.retiraEspecial((String) content).trim();
 					
@@ -303,8 +286,8 @@ public abstract class RegSped implements Comparable<Object>
 				{
 					for (Object item : (List<?>) content)
 					{
-						if (!result.toString().endsWith(SPEDUtil.EOL))
-							result.append (SPEDUtil.EOL);
+						if (!result.toString().endsWith(EOL))
+							result.append (EOL);
 						result.append (item.toString());
 					}
 					//
@@ -316,8 +299,8 @@ public abstract class RegSped implements Comparable<Object>
 				{
 					for (Object item : (Set<?>) content)
 					{
-						if (!result.toString().endsWith(SPEDUtil.EOL))
-							result.append (SPEDUtil.EOL);
+						if (!result.toString().endsWith(EOL))
+							result.append (EOL);
 						result.append (item.toString());
 					}
 					//
@@ -327,8 +310,8 @@ public abstract class RegSped implements Comparable<Object>
 				//	RegSped
 				else if (content instanceof RegSped)
 				{
-					if (!result.toString().endsWith(SPEDUtil.EOL))
-						result.append (SPEDUtil.EOL);
+					if (!result.toString().endsWith(EOL))
+						result.append (EOL);
 					result.append (content.toString());
 					//
 					continue;
@@ -343,7 +326,7 @@ public abstract class RegSped implements Comparable<Object>
 			}
 			
 			// adicionar o fim de linha correto
-			if (!result.toString().endsWith(SPEDUtil.EOL))
+			if (!result.toString().endsWith(EOL))
 				result.append(EOL);
 			
 			// retornar linha formatada

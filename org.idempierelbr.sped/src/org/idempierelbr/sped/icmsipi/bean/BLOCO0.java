@@ -12,9 +12,7 @@
  *****************************************************************************/
 package org.idempierelbr.sped.icmsipi.bean;
 
-import java.sql.Timestamp;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
 
 import org.idempierelbr.sped.annotation.XMLFieldProperties;
@@ -40,6 +38,9 @@ public class BLOCO0 {
 	@XMLFieldProperties(id = "R0001")
 	private R0001 r0001;
 
+	@XMLFieldProperties(id = "R0002")
+	private R0002 r0002;
+
 	@XMLFieldProperties(id = "R0005")
 	private R0005 r0005;
 
@@ -64,9 +65,6 @@ public class BLOCO0 {
 	@XMLFieldProperties(id = "R0500")
 	private List<R0500> r0500 = new ArrayList<R0500>();
 	
-	@XMLFieldProperties(id = "R0990")
-	private R0990 r0990;
-
 	public R0100 getR0100() {
 		return r0100;
 	}
@@ -99,6 +97,14 @@ public class BLOCO0 {
 		this.r0001 = r0001;
 	}
 
+	public R0002 getR0002() {
+		return r0002;
+	}
+
+	public void setR0002(R0002 r0002) {
+		this.r0002 = r0002;
+	}
+
 	public List<R0150> getR0150() {
 		return r0150;
 	}
@@ -121,14 +127,6 @@ public class BLOCO0 {
 
 	public void setR0200(ArrayList<R0200> r0200) {
 		this.r0200 = r0200;
-	}
-
-	public R0990 getR0990() {
-		return r0990;
-	}
-
-	public void setR0990(R0990 r0990) {
-		this.r0990 = r0990;
 	}
 
 	public List<R0460> getR0460() {
@@ -162,8 +160,7 @@ public class BLOCO0 {
 	/**
 	 * Adicionar a lista de registros
 	 * 
-	 * Obs.: Se o registro já existir, fazer um subtract counter para adicionar
-	 * aos totalizadores de registros
+	 * Obs.: Se o registro já existir, não é acrescentado de novo
 	 * 
 	 * @param r0150
 	 */
@@ -176,15 +173,12 @@ public class BLOCO0 {
 		//
 		if (!this.r0150.contains(r0150))
 			this.r0150.add(r0150);
-		else
-			r0150.subtractCounter();
 	}
 
 	/**
 	 * Adicionar a lista de registros
 	 * 
-	 * Obs.: Se o registro já existir, fazer um subtract counter para adicionar
-	 * aos totalizadores de registros
+	 * Obs.: Se o registro já existir, não é acrescentado de novo
 	 * 
 	 * @param r0190
 	 */
@@ -197,15 +191,12 @@ public class BLOCO0 {
 		//
 		if (!this.r0190.contains(r0190))
 			this.r0190.add(r0190);
-		else
-			r0190.subtractCounter();
 	}
 
 	/**
 	 * Adicionar a lista de registros
 	 * 
-	 * Obs.: Se o registro já existir, fazer um subtract counter para adicionar
-	 * aos totalizadores de registros
+	 * Obs.: Se o registro já existir, não é acrescentado de novo
 	 * 
 	 * @param r0200
 	 */
@@ -218,15 +209,12 @@ public class BLOCO0 {
 		//
 		if (!this.r0200.contains(r0200))
 			this.r0200.add(r0200);
-		else
-			r0200.subtractCounter();
 	}
 
 	/**
 	 * Adicionar registro de Natureza da Operação
 	 * 
-	 * Obs.: Se o registro já existir, fazer um subtract counter para adicionar
-	 * aos totalizadores de registros
+	 * Obs.: Se o registro já existir, não é acrescentado de novo
 	 * 
 	 * @param r0400
 	 */
@@ -239,15 +227,12 @@ public class BLOCO0 {
 		//
 		if (!this.r0400.contains(r0400))
 			this.r0400.add(r0400);
-		else
-			r0400.subtractCounter();
 	}
 
 	/**
 	 * Adicionar a lista de registros
 	 * 
-	 * Obs.: Se o registro já existir, fazer um subtract counter para adicionar
-	 * aos totalizadores de registros
+	 * Obs.: Se o registro já existir, não é acrescentado de novo
 	 * 
 	 * @param r0460
 	 */
@@ -260,15 +245,12 @@ public class BLOCO0 {
 		//
 		if (!this.r0460.contains(r0460))
 			this.r0460.add(r0460);
-		else
-			r0460.subtractCounter();
 	}
 
 	/**
 	 * Adicionar a lista de registros
 	 * 
-	 * Obs.: Se o registro já existir, fazer um subtract counter para adicionar
-	 * aos totalizadores de registros
+	 * Obs.: Se o registro já existir, não é acrescentado de novo
 	 * 
 	 * @param r0460
 	 */
@@ -280,8 +262,6 @@ public class BLOCO0 {
 		
 		if (!this.r0500.contains(r0500))
 			this.r0500.add(r0500);
-		else
-			r0500.subtractCounter();
 	}
 	
 	
@@ -295,6 +275,8 @@ public class BLOCO0 {
 		//
 		result.append(r0000);
 		result.append(r0001);
+		if (r0002 != null)
+			result.append(r0002);
 		result.append(r0005);
 		result.append(r0100);
 
@@ -322,31 +304,9 @@ public class BLOCO0 {
 		for (R0500 aux_r0500 : r0500)
 			result.append(aux_r0500);
 		
-		// counter
-		result.append(r0990);
-
 		//
 		return result.toString();	
 	}
 
-	
-	/**
-	 * 	Test
-	 */
-	public static void main (String[] args)
-	{
 		
-		BLOCO0 blc = new BLOCO0();
-		
-		blc.r0000 = new R0000();
-		blc.r0000.setCNPJ("000-00");
-		blc.r0000.setCOD_VER("1");
-		blc.r0000.setDT_INI(new Timestamp(new Date().getTime()));
-		blc.r0000.setCOD_MUN("1234");
-		
-		
-		//
-		System.out.println (blc.r0000.toString());
-	}
-	
 } // R0000

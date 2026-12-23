@@ -150,6 +150,18 @@ public class RC590 extends RegSped {
 		COD_OBS = cOD_OBS;
 	}
 
+	/**
+	 * Somar os valores de outra linha com a mesma combinação de CST, CFOP e alíquota
+	 */
+	public void addValues(RC590 other) {
+		this.VL_OPR        = getVL_OPR().add(other.getVL_OPR());
+		this.VL_BC_ICMS    = getVL_BC_ICMS().add(other.getVL_BC_ICMS());
+		this.VL_ICMS       = getVL_ICMS().add(other.getVL_ICMS());
+		this.VL_BC_ICMS_ST = getVL_BC_ICMS_ST().add(other.getVL_BC_ICMS_ST());
+		this.VL_ICMS_ST    = getVL_ICMS_ST().add(other.getVL_ICMS_ST());
+		this.VL_RED_BC     = getVL_RED_BC().add(other.getVL_RED_BC());
+	}
+
 	@Override
 	public int hashCode() {
 		final int prime = 31;
@@ -168,25 +180,9 @@ public class RC590 extends RegSped {
 			return true;
 		if (!super.equals(obj))
 			return false;
-		if (getClass() != obj.getClass())
-			return false;
 		RC590 other = (RC590) obj;
-		if (ALIQ_ICMS == null) {
-			if (other.ALIQ_ICMS != null)
-				return false;
-		} else if (!ALIQ_ICMS.equals(other.ALIQ_ICMS))
-			return false;
-		if (CFOP == null) {
-			if (other.CFOP != null)
-				return false;
-		} else if (!CFOP.equals(other.CFOP))
-			return false;
-		if (CST_ICMS == null) {
-			if (other.CST_ICMS != null)
-				return false;
-		} else if (!CST_ICMS.equals(other.CST_ICMS))
-			return false;
-		return true;
+		return isSameKey(CST_ICMS, other.CST_ICMS) && isSameKey(CFOP, other.CFOP) 
+				&& isSameKey(ALIQ_ICMS, other.ALIQ_ICMS);
 	}
 
 	/**

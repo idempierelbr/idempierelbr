@@ -24,15 +24,16 @@ import org.compiere.model.*;
 import org.compiere.util.Env;
 
 /** Generated Model for LBR_FiscalDoc
- *  @author iDempiere (generated) 
- *  @version Release 2.1 - $Id$ */
-public class X_LBR_FiscalDoc extends PO implements I_LBR_FiscalDoc, I_Persistent 
+ *  @author iDempiere (generated)
+ *  @version Release 13 - $Id$ */
+@org.adempiere.base.Model(table="LBR_FiscalDoc")
+public class X_LBR_FiscalDoc extends PO implements I_LBR_FiscalDoc, I_Persistent
 {
 
 	/**
 	 *
 	 */
-	private static final long serialVersionUID = 20150731L;
+	private static final long serialVersionUID = 20261223L;
 
     /** Standard Constructor */
     public X_LBR_FiscalDoc (Properties ctx, int LBR_FiscalDoc_ID, String trxName)
@@ -42,8 +43,47 @@ public class X_LBR_FiscalDoc extends PO implements I_LBR_FiscalDoc, I_Persistent
         {
 			setC_Invoice_ID (0);
 			setLBR_FiscalDoc_ID (0);
-			setLBR_NFeModel (null);
 			setLBR_NFNo (null);
+			setLBR_NFeModel (null);
+        } */
+    }
+
+    /** Standard Constructor */
+    public X_LBR_FiscalDoc (Properties ctx, int LBR_FiscalDoc_ID, String trxName, String ... virtualColumns)
+    {
+      super (ctx, LBR_FiscalDoc_ID, trxName, virtualColumns);
+      /** if (LBR_FiscalDoc_ID == 0)
+        {
+			setC_Invoice_ID (0);
+			setLBR_FiscalDoc_ID (0);
+			setLBR_NFNo (null);
+			setLBR_NFeModel (null);
+        } */
+    }
+
+    /** Standard Constructor */
+    public X_LBR_FiscalDoc (Properties ctx, String LBR_FiscalDoc_UU, String trxName)
+    {
+      super (ctx, LBR_FiscalDoc_UU, trxName);
+      /** if (LBR_FiscalDoc_UU == null)
+        {
+			setC_Invoice_ID (0);
+			setLBR_FiscalDoc_ID (0);
+			setLBR_NFNo (null);
+			setLBR_NFeModel (null);
+        } */
+    }
+
+    /** Standard Constructor */
+    public X_LBR_FiscalDoc (Properties ctx, String LBR_FiscalDoc_UU, String trxName, String ... virtualColumns)
+    {
+      super (ctx, LBR_FiscalDoc_UU, trxName, virtualColumns);
+      /** if (LBR_FiscalDoc_UU == null)
+        {
+			setC_Invoice_ID (0);
+			setLBR_FiscalDoc_ID (0);
+			setLBR_NFNo (null);
+			setLBR_NFeModel (null);
         } */
     }
 
@@ -54,7 +94,7 @@ public class X_LBR_FiscalDoc extends PO implements I_LBR_FiscalDoc, I_Persistent
     }
 
     /** AccessLevel
-      * @return 3 - Client - Org 
+      * @return 3 - Client - Org
       */
     protected int get_AccessLevel()
     {
@@ -70,32 +110,33 @@ public class X_LBR_FiscalDoc extends PO implements I_LBR_FiscalDoc, I_Persistent
 
     public String toString()
     {
-      StringBuffer sb = new StringBuffer ("X_LBR_FiscalDoc[")
+      StringBuilder sb = new StringBuilder ("X_LBR_FiscalDoc[")
         .append(get_ID()).append("]");
       return sb.toString();
     }
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_Invoice getC_Invoice() throws RuntimeException
-    {
-		return (org.compiere.model.I_C_Invoice)MTable.get(getCtx(), org.compiere.model.I_C_Invoice.Table_Name)
-			.getPO(getC_Invoice_ID(), get_TrxName());	}
+	{
+		return (org.compiere.model.I_C_Invoice)MTable.get(getCtx(), org.compiere.model.I_C_Invoice.Table_ID)
+			.getPO(getC_Invoice_ID(), get_TrxName());
+	}
 
 	/** Set Invoice.
-		@param C_Invoice_ID 
-		Invoice Identifier
-	  */
+		@param C_Invoice_ID Invoice Identifier
+	*/
 	public void setC_Invoice_ID (int C_Invoice_ID)
 	{
-		if (C_Invoice_ID < 1) 
+		if (C_Invoice_ID < 1)
 			set_ValueNoCheck (COLUMNNAME_C_Invoice_ID, null);
-		else 
+		else
 			set_ValueNoCheck (COLUMNNAME_C_Invoice_ID, Integer.valueOf(C_Invoice_ID));
 	}
 
 	/** Get Invoice.
 		@return Invoice Identifier
 	  */
-	public int getC_Invoice_ID () 
+	public int getC_Invoice_ID()
 	{
 		Integer ii = (Integer)get_Value(COLUMNNAME_C_Invoice_ID);
 		if (ii == null)
@@ -104,7 +145,8 @@ public class X_LBR_FiscalDoc extends PO implements I_LBR_FiscalDoc, I_Persistent
 	}
 
 	/** Set Chave CT-e.
-		@param LBR_ChvCTe Chave CT-e	  */
+		@param LBR_ChvCTe Chave CT-e
+	*/
 	public void setLBR_ChvCTe (String LBR_ChvCTe)
 	{
 		set_Value (COLUMNNAME_LBR_ChvCTe, LBR_ChvCTe);
@@ -112,13 +154,14 @@ public class X_LBR_FiscalDoc extends PO implements I_LBR_FiscalDoc, I_Persistent
 
 	/** Get Chave CT-e.
 		@return Chave CT-e	  */
-	public String getLBR_ChvCTe () 
+	public String getLBR_ChvCTe()
 	{
 		return (String)get_Value(COLUMNNAME_LBR_ChvCTe);
 	}
 
 	/** Set Chave CT-e referenciada.
-		@param LBR_ChvCTeRef Chave CT-e referenciada	  */
+		@param LBR_ChvCTeRef Chave CT-e referenciada
+	*/
 	public void setLBR_ChvCTeRef (String LBR_ChvCTeRef)
 	{
 		set_Value (COLUMNNAME_LBR_ChvCTeRef, LBR_ChvCTeRef);
@@ -126,11 +169,13 @@ public class X_LBR_FiscalDoc extends PO implements I_LBR_FiscalDoc, I_Persistent
 
 	/** Get Chave CT-e referenciada.
 		@return Chave CT-e referenciada	  */
-	public String getLBR_ChvCTeRef () 
+	public String getLBR_ChvCTeRef()
 	{
 		return (String)get_Value(COLUMNNAME_LBR_ChvCTeRef);
 	}
 
+	/** LBR_CodCons AD_Reference_ID=800020 */
+	public static final int LBR_CODCONS_AD_Reference_ID=800020;
 	/** 01 - Comercial = 01 */
 	public static final String LBR_CODCONS_01_Comercial = "01";
 	/** 02 - Consumo Próprio = 02 */
@@ -146,7 +191,8 @@ public class X_LBR_FiscalDoc extends PO implements I_LBR_FiscalDoc, I_Persistent
 	/** 07 - Rural = 07 */
 	public static final String LBR_CODCONS_07_Rural = "07";
 	/** Set Classe de Consumo.
-		@param LBR_CodCons Classe de Consumo	  */
+		@param LBR_CodCons Classe de Consumo
+	*/
 	public void setLBR_CodCons (String LBR_CodCons)
 	{
 
@@ -155,11 +201,13 @@ public class X_LBR_FiscalDoc extends PO implements I_LBR_FiscalDoc, I_Persistent
 
 	/** Get Classe de Consumo.
 		@return Classe de Consumo	  */
-	public String getLBR_CodCons () 
+	public String getLBR_CodCons()
 	{
 		return (String)get_Value(COLUMNNAME_LBR_CodCons);
 	}
 
+	/** LBR_CodGrupoTensao AD_Reference_ID=800022 */
+	public static final int LBR_CODGRUPOTENSAO_AD_Reference_ID=800022;
 	/** A1 - Alta Tensão (230kV ou mais) = 01 */
 	public static final String LBR_CODGRUPOTENSAO_A1_AltaTensão230kVOuMais = "01";
 	/** A2 - Alta Tensão (88 a 138kV) = 02 */
@@ -189,7 +237,8 @@ public class X_LBR_FiscalDoc extends PO implements I_LBR_FiscalDoc, I_Persistent
 	/** B4b - Iluminação pública - bulbo de lâmpada = 14 */
 	public static final String LBR_CODGRUPOTENSAO_B4b_IluminaçãoPública_BulboDeLâmpada = "14";
 	/** Set Grupo de Tensão.
-		@param LBR_CodGrupoTensao Grupo de Tensão	  */
+		@param LBR_CodGrupoTensao Grupo de Tensão
+	*/
 	public void setLBR_CodGrupoTensao (String LBR_CodGrupoTensao)
 	{
 
@@ -198,24 +247,25 @@ public class X_LBR_FiscalDoc extends PO implements I_LBR_FiscalDoc, I_Persistent
 
 	/** Get Grupo de Tensão.
 		@return Grupo de Tensão	  */
-	public String getLBR_CodGrupoTensao () 
+	public String getLBR_CodGrupoTensao()
 	{
 		return (String)get_Value(COLUMNNAME_LBR_CodGrupoTensao);
 	}
 
 	/** Set Fiscal Details.
-		@param LBR_FiscalDoc_ID Fiscal Details	  */
+		@param LBR_FiscalDoc_ID Fiscal Details
+	*/
 	public void setLBR_FiscalDoc_ID (int LBR_FiscalDoc_ID)
 	{
-		if (LBR_FiscalDoc_ID < 1) 
+		if (LBR_FiscalDoc_ID < 1)
 			set_ValueNoCheck (COLUMNNAME_LBR_FiscalDoc_ID, null);
-		else 
+		else
 			set_ValueNoCheck (COLUMNNAME_LBR_FiscalDoc_ID, Integer.valueOf(LBR_FiscalDoc_ID));
 	}
 
 	/** Get Fiscal Details.
 		@return Fiscal Details	  */
-	public int getLBR_FiscalDoc_ID () 
+	public int getLBR_FiscalDoc_ID()
 	{
 		Integer ii = (Integer)get_Value(COLUMNNAME_LBR_FiscalDoc_ID);
 		if (ii == null)
@@ -224,7 +274,8 @@ public class X_LBR_FiscalDoc extends PO implements I_LBR_FiscalDoc, I_Persistent
 	}
 
 	/** Set LBR_FiscalDoc_UU.
-		@param LBR_FiscalDoc_UU LBR_FiscalDoc_UU	  */
+		@param LBR_FiscalDoc_UU LBR_FiscalDoc_UU
+	*/
 	public void setLBR_FiscalDoc_UU (String LBR_FiscalDoc_UU)
 	{
 		set_ValueNoCheck (COLUMNNAME_LBR_FiscalDoc_UU, LBR_FiscalDoc_UU);
@@ -232,11 +283,42 @@ public class X_LBR_FiscalDoc extends PO implements I_LBR_FiscalDoc, I_Persistent
 
 	/** Get LBR_FiscalDoc_UU.
 		@return LBR_FiscalDoc_UU	  */
-	public String getLBR_FiscalDoc_UU () 
+	public String getLBR_FiscalDoc_UU()
 	{
 		return (String)get_Value(COLUMNNAME_LBR_FiscalDoc_UU);
 	}
 
+	@Deprecated(since="13") // use better methods with cache
+	public org.compiere.model.I_C_City getLBR_From_City() throws RuntimeException
+	{
+		return (org.compiere.model.I_C_City)MTable.get(getCtx(), org.compiere.model.I_C_City.Table_ID)
+			.getPO(getLBR_From_City_ID(), get_TrxName());
+	}
+
+	/** Set Cidade (Origem).
+		@param LBR_From_City_ID Cidade de início da prestação do serviço de transporte
+	*/
+	public void setLBR_From_City_ID (int LBR_From_City_ID)
+	{
+		if (LBR_From_City_ID < 1)
+			set_Value (COLUMNNAME_LBR_From_City_ID, null);
+		else
+			set_Value (COLUMNNAME_LBR_From_City_ID, Integer.valueOf(LBR_From_City_ID));
+	}
+
+	/** Get Cidade (Origem).
+		@return Cidade de início da prestação do serviço de transporte
+	  */
+	public int getLBR_From_City_ID()
+	{
+		Integer ii = (Integer)get_Value(COLUMNNAME_LBR_From_City_ID);
+		if (ii == null)
+			 return 0;
+		return ii.intValue();
+	}
+
+	/** LBR_IndFrt AD_Reference_ID=800024 */
+	public static final int LBR_INDFRT_AD_Reference_ID=800024;
 	/** 0 - por conta do emitente = 0 */
 	public static final String LBR_INDFRT_0_PorContaDoEmitente = "0";
 	/** 1 - por conta do destinatário/remetente = 1 */
@@ -246,7 +328,8 @@ public class X_LBR_FiscalDoc extends PO implements I_LBR_FiscalDoc, I_Persistent
 	/** 9 - sem cobrança de frete = 9 */
 	public static final String LBR_INDFRT_9_SemCobrançaDeFrete = "9";
 	/** Set Tipo de Frete.
-		@param LBR_IndFrt Tipo de Frete	  */
+		@param LBR_IndFrt Tipo de Frete
+	*/
 	public void setLBR_IndFrt (String LBR_IndFrt)
 	{
 
@@ -255,16 +338,31 @@ public class X_LBR_FiscalDoc extends PO implements I_LBR_FiscalDoc, I_Persistent
 
 	/** Get Tipo de Frete.
 		@return Tipo de Frete	  */
-	public String getLBR_IndFrt () 
+	public String getLBR_IndFrt()
 	{
 		return (String)get_Value(COLUMNNAME_LBR_IndFrt);
 	}
 
+	/** Set Fiscal Document Number.
+		@param LBR_NFNo Fiscal Document Number
+	*/
+	public void setLBR_NFNo (String LBR_NFNo)
+	{
+		set_Value (COLUMNNAME_LBR_NFNo, LBR_NFNo);
+	}
+
+	/** Get Fiscal Document Number.
+		@return Fiscal Document Number	  */
+	public String getLBR_NFNo()
+	{
+		return (String)get_Value(COLUMNNAME_LBR_NFNo);
+	}
+
+	/** LBR_NFeModel AD_Reference_ID=800019 */
+	public static final int LBR_NFEMODEL_AD_Reference_ID=800019;
 	/** 01 - Fiscal document models 1 and 1A = 01 */
 	public static final String LBR_NFEMODEL_01_FiscalDocumentModels1And1A = "01";
-	/** 1B - Single fiscal document = 1B */
-	public static final String LBR_NFEMODEL_1B_SingleFiscalDocument = "1B";
-	/** 04 - Farmers' fiscal document = 04 */
+	/** 04 - Farmers&#039; fiscal document = 04 */
 	public static final String LBR_NFEMODEL_04_FarmersFiscalDocument = "04";
 	/** 06 - Electricity fiscal document = 06 */
 	public static final String LBR_NFEMODEL_06_ElectricityFiscalDocument = "06";
@@ -272,14 +370,14 @@ public class X_LBR_FiscalDoc extends PO implements I_LBR_FiscalDoc, I_Persistent
 	public static final String LBR_NFEMODEL_07_TransportationFiscalDocument = "07";
 	/** 08 - Bill of Road Transport = 08 */
 	public static final String LBR_NFEMODEL_08_BillOfRoadTransport = "08";
-	/** 8B - Single Bill of Road Transport = 8B */
-	public static final String LBR_NFEMODEL_8B_SingleBillOfRoadTransport = "8B";
 	/** 09 - Bill of Waterway transport = 09 */
 	public static final String LBR_NFEMODEL_09_BillOfWaterwayTransport = "09";
 	/** 10 - Bill of aerial transport = 10 */
 	public static final String LBR_NFEMODEL_10_BillOfAerialTransport = "10";
 	/** 11- Bill of railway transport = 11 */
 	public static final String LBR_NFEMODEL_11_BillOfRailwayTransport = "11";
+	/** 1B - Single fiscal document = 1B */
+	public static final String LBR_NFEMODEL_1B_SingleFiscalDocument = "1B";
 	/** 21 - Comunications fiscal document = 21 */
 	public static final String LBR_NFEMODEL_21_ComunicationsFiscalDocument = "21";
 	/** 22 - Telecomunications fiscal document = 22 */
@@ -294,8 +392,11 @@ public class X_LBR_FiscalDoc extends PO implements I_LBR_FiscalDoc, I_Persistent
 	public static final String LBR_NFEMODEL_29_PipedWaterFiscalDocument = "29";
 	/** 57 - Electronic bill of transport = 57 */
 	public static final String LBR_NFEMODEL_57_ElectronicBillOfTransport = "57";
+	/** 8B - Single Bill of Road Transport = 8B */
+	public static final String LBR_NFEMODEL_8B_SingleBillOfRoadTransport = "8B";
 	/** Set NF Model.
-		@param LBR_NFeModel NF Model	  */
+		@param LBR_NFeModel NF Model
+	*/
 	public void setLBR_NFeModel (String LBR_NFeModel)
 	{
 
@@ -304,13 +405,14 @@ public class X_LBR_FiscalDoc extends PO implements I_LBR_FiscalDoc, I_Persistent
 
 	/** Get NF Model.
 		@return NF Model	  */
-	public String getLBR_NFeModel () 
+	public String getLBR_NFeModel()
 	{
 		return (String)get_Value(COLUMNNAME_LBR_NFeModel);
 	}
 
 	/** Set NF Serie.
-		@param LBR_NFeSerie NF Serie	  */
+		@param LBR_NFeSerie NF Serie
+	*/
 	public void setLBR_NFeSerie (String LBR_NFeSerie)
 	{
 		set_Value (COLUMNNAME_LBR_NFeSerie, LBR_NFeSerie);
@@ -318,13 +420,14 @@ public class X_LBR_FiscalDoc extends PO implements I_LBR_FiscalDoc, I_Persistent
 
 	/** Get NF Serie.
 		@return NF Serie	  */
-	public String getLBR_NFeSerie () 
+	public String getLBR_NFeSerie()
 	{
 		return (String)get_Value(COLUMNNAME_LBR_NFeSerie);
 	}
 
 	/** Set Sub série.
-		@param LBR_NFeSubSerie Sub série	  */
+		@param LBR_NFeSubSerie Sub série
+	*/
 	public void setLBR_NFeSubSerie (String LBR_NFeSubSerie)
 	{
 		set_Value (COLUMNNAME_LBR_NFeSubSerie, LBR_NFeSubSerie);
@@ -332,25 +435,42 @@ public class X_LBR_FiscalDoc extends PO implements I_LBR_FiscalDoc, I_Persistent
 
 	/** Get Sub série.
 		@return Sub série	  */
-	public String getLBR_NFeSubSerie () 
+	public String getLBR_NFeSubSerie()
 	{
 		return (String)get_Value(COLUMNNAME_LBR_NFeSubSerie);
 	}
 
-	/** Set Fiscal Document Number.
-		@param LBR_NFNo Fiscal Document Number	  */
-	public void setLBR_NFNo (String LBR_NFNo)
+	@Deprecated(since="13") // use better methods with cache
+	public org.compiere.model.I_C_City getLBR_To_City() throws RuntimeException
 	{
-		set_Value (COLUMNNAME_LBR_NFNo, LBR_NFNo);
+		return (org.compiere.model.I_C_City)MTable.get(getCtx(), org.compiere.model.I_C_City.Table_ID)
+			.getPO(getLBR_To_City_ID(), get_TrxName());
 	}
 
-	/** Get Fiscal Document Number.
-		@return Fiscal Document Number	  */
-	public String getLBR_NFNo () 
+	/** Set City (To).
+		@param LBR_To_City_ID Receiving City
+	*/
+	public void setLBR_To_City_ID (int LBR_To_City_ID)
 	{
-		return (String)get_Value(COLUMNNAME_LBR_NFNo);
+		if (LBR_To_City_ID < 1)
+			set_Value (COLUMNNAME_LBR_To_City_ID, null);
+		else
+			set_Value (COLUMNNAME_LBR_To_City_ID, Integer.valueOf(LBR_To_City_ID));
 	}
 
+	/** Get City (To).
+		@return Receiving City
+	  */
+	public int getLBR_To_City_ID()
+	{
+		Integer ii = (Integer)get_Value(COLUMNNAME_LBR_To_City_ID);
+		if (ii == null)
+			 return 0;
+		return ii.intValue();
+	}
+
+	/** LBR_TpAssinante AD_Reference_ID=800025 */
+	public static final int LBR_TPASSINANTE_AD_Reference_ID=800025;
 	/** 1 - Comercial/Industrial = 1 */
 	public static final String LBR_TPASSINANTE_1_ComercialIndustrial = "1";
 	/** 2 - Poder Público = 2 */
@@ -364,7 +484,8 @@ public class X_LBR_FiscalDoc extends PO implements I_LBR_FiscalDoc, I_Persistent
 	/** 6 - Outros = 6 */
 	public static final String LBR_TPASSINANTE_6_Outros = "6";
 	/** Set Tipo de Assinante.
-		@param LBR_TpAssinante Tipo de Assinante	  */
+		@param LBR_TpAssinante Tipo de Assinante
+	*/
 	public void setLBR_TpAssinante (String LBR_TpAssinante)
 	{
 
@@ -373,11 +494,13 @@ public class X_LBR_FiscalDoc extends PO implements I_LBR_FiscalDoc, I_Persistent
 
 	/** Get Tipo de Assinante.
 		@return Tipo de Assinante	  */
-	public String getLBR_TpAssinante () 
+	public String getLBR_TpAssinante()
 	{
 		return (String)get_Value(COLUMNNAME_LBR_TpAssinante);
 	}
 
+	/** LBR_TpCTe AD_Reference_ID=800023 */
+	public static final int LBR_TPCTE_AD_Reference_ID=800023;
 	/** 0 - CT-e Normal = 0 */
 	public static final String LBR_TPCTE_0_CT_ENormal = "0";
 	/** 1 - CT-e de complemento de valores = 1 */
@@ -387,7 +510,8 @@ public class X_LBR_FiscalDoc extends PO implements I_LBR_FiscalDoc, I_Persistent
 	/** 3 - CT-e substituto = 3 */
 	public static final String LBR_TPCTE_3_CT_ESubstituto = "3";
 	/** Set Tipo de Conhecimento Eletrônico.
-		@param LBR_TpCTe Tipo de Conhecimento Eletrônico	  */
+		@param LBR_TpCTe Tipo de Conhecimento Eletrônico
+	*/
 	public void setLBR_TpCTe (String LBR_TpCTe)
 	{
 
@@ -396,11 +520,13 @@ public class X_LBR_FiscalDoc extends PO implements I_LBR_FiscalDoc, I_Persistent
 
 	/** Get Tipo de Conhecimento Eletrônico.
 		@return Tipo de Conhecimento Eletrônico	  */
-	public String getLBR_TpCTe () 
+	public String getLBR_TpCTe()
 	{
 		return (String)get_Value(COLUMNNAME_LBR_TpCTe);
 	}
 
+	/** LBR_TpLigacao AD_Reference_ID=800021 */
+	public static final int LBR_TPLIGACAO_AD_Reference_ID=800021;
 	/** 1 - Monofásico = 1 */
 	public static final String LBR_TPLIGACAO_1_Monofásico = "1";
 	/** 2 - Bifásico = 2 */
@@ -408,7 +534,8 @@ public class X_LBR_FiscalDoc extends PO implements I_LBR_FiscalDoc, I_Persistent
 	/** 3 - Trifásico = 3 */
 	public static final String LBR_TPLIGACAO_3_Trifásico = "3";
 	/** Set Tipo de Ligação.
-		@param LBR_TpLigacao Tipo de Ligação	  */
+		@param LBR_TpLigacao Tipo de Ligação
+	*/
 	public void setLBR_TpLigacao (String LBR_TpLigacao)
 	{
 
@@ -417,13 +544,14 @@ public class X_LBR_FiscalDoc extends PO implements I_LBR_FiscalDoc, I_Persistent
 
 	/** Get Tipo de Ligação.
 		@return Tipo de Ligação	  */
-	public String getLBR_TpLigacao () 
+	public String getLBR_TpLigacao()
 	{
 		return (String)get_Value(COLUMNNAME_LBR_TpLigacao);
 	}
 
 	/** Set Valor de Terceiros.
-		@param LBR_VlTerc Valor de Terceiros	  */
+		@param LBR_VlTerc Valor de Terceiros
+	*/
 	public void setLBR_VlTerc (BigDecimal LBR_VlTerc)
 	{
 		set_Value (COLUMNNAME_LBR_VlTerc, LBR_VlTerc);
@@ -431,7 +559,7 @@ public class X_LBR_FiscalDoc extends PO implements I_LBR_FiscalDoc, I_Persistent
 
 	/** Get Valor de Terceiros.
 		@return Valor de Terceiros	  */
-	public BigDecimal getLBR_VlTerc () 
+	public BigDecimal getLBR_VlTerc()
 	{
 		BigDecimal bd = (BigDecimal)get_Value(COLUMNNAME_LBR_VlTerc);
 		if (bd == null)

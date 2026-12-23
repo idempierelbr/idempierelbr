@@ -52,6 +52,18 @@ public class R1010 extends RegSped
 	@XMLFieldProperties(id = "IND_AER", maxSize = 1, minSize = 1)
 	private String IND_AER;
 
+	@XMLFieldProperties(id = "IND_GIAF1", maxSize = 1, minSize = 1)
+	private String IND_GIAF1;
+
+	@XMLFieldProperties(id = "IND_GIAF3", maxSize = 1, minSize = 1)
+	private String IND_GIAF3;
+
+	@XMLFieldProperties(id = "IND_GIAF4", maxSize = 1, minSize = 1)
+	private String IND_GIAF4;
+
+	@XMLFieldProperties(id = "IND_REST_RESSARC_COMPL_ICMS", maxSize = 1, minSize = 1)
+	private String IND_REST_RESSARC_COMPL_ICMS;
+
 	/**
 	 * Constructor
 	 */
@@ -144,6 +156,38 @@ public class R1010 extends RegSped
 	public int compareTo(Object arg0) {
 		// TODO Auto-generated method stub
 		return 0;
+	}
+
+	public String getIND_GIAF1() {
+		return IND_GIAF1;
+	}
+
+	public void setIND_GIAF1(String iND_GIAF1) {
+		IND_GIAF1 = iND_GIAF1;
+	}
+
+	public String getIND_GIAF3() {
+		return IND_GIAF3;
+	}
+
+	public void setIND_GIAF3(String iND_GIAF3) {
+		IND_GIAF3 = iND_GIAF3;
+	}
+
+	public String getIND_GIAF4() {
+		return IND_GIAF4;
+	}
+
+	public void setIND_GIAF4(String iND_GIAF4) {
+		IND_GIAF4 = iND_GIAF4;
+	}
+
+	public String getIND_REST_RESSARC_COMPL_ICMS() {
+		return IND_REST_RESSARC_COMPL_ICMS;
+	}
+
+	public void setIND_REST_RESSARC_COMPL_ICMS(String iND_REST_RESSARC_COMPL_ICMS) {
+		IND_REST_RESSARC_COMPL_ICMS = iND_REST_RESSARC_COMPL_ICMS;
 	}
 
 } // R1001

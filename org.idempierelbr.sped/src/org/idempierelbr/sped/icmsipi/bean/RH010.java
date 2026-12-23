@@ -38,10 +38,10 @@ public class RH010 extends RegSped
 	@XMLFieldProperties( maxSize = 6, id = "UNID")
 	private String UNID;
 	
-	@XMLFieldProperties( id = "QTD")
+	@XMLFieldProperties(id = "QTD", scale = 3)
 	private BigDecimal QTD;
 	
-	@XMLFieldProperties(id = "VL_UNIT")
+	@XMLFieldProperties(id = "VL_UNIT", scale = 6)
 	private BigDecimal VL_UNIT;
 	
 	@XMLFieldProperties(id = "VL_ITEM")

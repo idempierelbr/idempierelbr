@@ -59,7 +59,7 @@ public class RC100 extends RegSped {
 	@XMLFieldProperties(id = "NUM_DOC", maxSize = 9)
 	private String NUM_DOC;
 
-	@XMLFieldProperties(id = "CHV_NFE", maxSize = 44, isNumber = true)
+	@XMLFieldProperties(id = "CHV_NFE", maxSize = 44)
 	private String CHV_NFE;
 
 	@XMLFieldProperties(id = "DT_DOC", minSize = 6, maxSize = 6)
@@ -145,6 +145,10 @@ public class RC100 extends RegSped {
 
 	@XMLFieldProperties(id = "UF", isSPEDField = false)
 	private String UF;
+
+	/** IPI e ICMS ST sem direito a crédito, somados ao valor das mercadorias */
+	private BigDecimal VL_IPI_SEM_CREDITO = Env.ZERO;
+	private BigDecimal VL_ICMS_ST_SEM_CREDITO = Env.ZERO;
 	
 	/**
 	 * Constructor
@@ -449,6 +453,12 @@ public class RC100 extends RegSped {
 		UF = uF;
 	}
 
+	public BigDecimal getVL_IPI_SEM_CREDITO() {
+		return VL_IPI_SEM_CREDITO;
+	}
+	public BigDecimal getVL_ICMS_ST_SEM_CREDITO() {
+		return VL_ICMS_ST_SEM_CREDITO;
+	}
 	public void addrC195(RC195 rc195) {
 		this.rC195.add(rc195);
 	}
@@ -472,11 +482,12 @@ public class RC100 extends RegSped {
 		 * 17%): R$ 170,00; Diferença de ICMSST - ICMS = R$ 68,00; Valor final
 		 * do produto: R$ 1068,00
 		 * 
-		 * Como fica para no SPED: Valor do Produto: R$ 1000,00; Valor, Base,
+		 * Como fica para no SPED: Valor do Produto: R$ 1068,00; Valor, Base,
 		 * Aliq do ICMSST: 0; Valor, Base, Aliq do ICMS: 0;
 		 * 
-		 * *** Criar registro de Observação R0460 pada colocar os valores de IPI
-		 * e ST para justificar a diferença nos totais da NF.
+		 * *** O IPI e o ICMS ST sem direito a crédito são somados ao valor da
+		 * mercadoria (Guia Prático, C100, informação adicional 3), e os valores
+		 * vão na observação do lançamento (0460 e C195).
 		 * 
 		 * *** Explicação da regra acima: Os valores do ICMSST e ICMS devem ser
 		 * zerados pois não se apura ST e o ICMS é substituido, ou seja, já pago
@@ -490,54 +501,37 @@ public class RC100 extends RegSped {
 		 * 
 		 * - IPI
 		 * 
-		 * *** Para o IPI, simplesmente zera-se os valores da BC, Valor, Aliq e
-		 * coloca-se no registro R0460 uma descrição para justificar a diferença
-		 * no tatal da NF.
+		 * *** Para o IPI, simplesmente zera-se os valores da BC, Valor, Aliq.
 		 * 
 		 * As regras acima, aplicam-se só para as entradas, pois as saídas de
 		 * empresas que não apuram IPI e ST, não podem tributar esses impostos
 		 * nesse tipo de transação. As impresas que apurarm, tributam
 		 * normalmente, sendo assim apurados, sem manipulação nenhuma.
 		 */
-		if (getIND_ATIV().equals("1") && getIND_OPER().equals("0"))
+		if ("1".equals(getIND_ATIV()) && "0".equals(getIND_OPER()))
 		{
+			BigDecimal semCredito = rc170.getVL_IPI();
+			VL_IPI_SEM_CREDITO = VL_IPI_SEM_CREDITO.add(rc170.getVL_IPI());
 
-			// se a NF tiver substituição tributaria, trabalhar os valores
-			if (getVL_ICMS_ST().signum() == 1) {
-
-				// zerar o valor do ICMS e ICMSST da NF para abaixo adicionar só
-				// o icms que não é substituido
-				setVL_BC_ICMS(Env.ZERO);
-				setVL_ICMS(Env.ZERO);
-				setVL_BC_ICMS(Env.ZERO);
-				setVL_ICMS(Env.ZERO);
-
-				// se o ICMS da linha não for substituido, então soma ao total
-				// da NF, pois esse será creditado
-				if (rc170.getVL_ICMS_ST().signum() == 0) 
-				{
-					// somar ICMS no totalizador da NF
-					setVL_BC_ICMS(getVL_BC_ICMS().add(rc170.getVL_BC_ICMS()));
-					setVL_ICMS(getVL_ICMS().add(rc170.getVL_ICMS()));
-				}
+			// item com substituição tributária: o ICMS já foi pago e não dá direito a crédito
+			if (rc170.getVL_ICMS_ST().signum() == 1) 
+			{
+				semCredito = semCredito.add(rc170.getVL_ICMS_ST());
+				VL_ICMS_ST_SEM_CREDITO = VL_ICMS_ST_SEM_CREDITO.add(rc170.getVL_ICMS_ST());
 				
-				// senão, zerar na linha também
-				else 
-				{
-					// zerar icms
-					rc170.setVL_BC_ICMS(Env.ZERO);
-					rc170.setVL_ICMS(Env.ZERO);
-					rc170.setALIQ_ICMS(Env.ZERO);
+				// zerar icms
+				rc170.setVL_BC_ICMS(Env.ZERO);
+				rc170.setVL_ICMS(Env.ZERO);
+				rc170.setALIQ_ICMS(Env.ZERO);
 
-					// zerar st
-					rc170.setVL_BC_ICMS_ST(Env.ZERO);
-					rc170.setVL_ICMS_ST(Env.ZERO);
-					rc170.setALIQ_ST(Env.ZERO);
-				}
+				// zerar st
+				rc170.setVL_BC_ICMS_ST(Env.ZERO);
+				rc170.setVL_ICMS_ST(Env.ZERO);
+				rc170.setALIQ_ST(Env.ZERO);
 			}
 
-			// zerar ipi na nf
-			setVL_IPI(Env.ZERO);
+			// o que não dá direito a crédito compõe o custo da mercadoria
+			rc170.setVL_ITEM(rc170.getVL_ITEM().add(semCredito));
 
 			// zerar ipi na linha
 			rc170.setCST_IPI(null);
@@ -558,14 +552,20 @@ public class RC100 extends RegSped {
 
 	}
 
+	/**
+	 * Somar o item aos totais da NF: o PVA confere cada total com a soma do C170 ou do C190
+	 */
 	private void addValues(RC170 rc170) {
-
-		BigDecimal c100desc = getVL_DESC();
-		BigDecimal c170desc = rc170.getVL_DESC();
-		
-		// totalizador de descontos
-		setVL_DESC( getVL_DESC().add(rc170.getVL_DESC()));
-		
+		setVL_MERC(getVL_MERC().add(rc170.getVL_ITEM()));
+		setVL_DESC(getVL_DESC().add(rc170.getVL_DESC()));
+		setVL_FRT(getVL_FRT().add(rc170.getVL_FRT()));
+		setVL_SEG(getVL_SEG().add(rc170.getVL_SEG()));
+		setVL_OUT_DA(getVL_OUT_DA().add(rc170.getVL_OUT_DA()));
+		setVL_BC_ICMS(getVL_BC_ICMS().add(rc170.getVL_BC_ICMS()));
+		setVL_ICMS(getVL_ICMS().add(rc170.getVL_ICMS()));
+		setVL_BC_ICMS_ST(getVL_BC_ICMS_ST().add(rc170.getVL_BC_ICMS_ST()));
+		setVL_ICMS_ST(getVL_ICMS_ST().add(rc170.getVL_ICMS_ST()));
+		setVL_IPI(getVL_IPI().add(rc170.getVL_IPI()));
 	}
 
 	/**
@@ -586,12 +586,7 @@ public class RC100 extends RegSped {
 		rc190.setVL_BC_IPI(rc170.getVL_BC_IPI());
 		rc190.setCST_IPI(rc170.getCST_IPI());
 		
-		// valor calculado na C170
-		if (rc170.getCST_ICMS().substring(1, 3).equals("20") || rc170.getCST_ICMS().substring(1, 3).equals("70"))
-			rc190.setVL_RED_BC(rc170.getVL_OPER().subtract(rc170.getVL_BC_ICMS()));
-		else
-			rc190.setVL_RED_BC(Env.ZERO);
-		//
+		rc190.setVL_RED_BC(rc170.getVL_RED_BC());
 		rc190.setVL_IPI(rc170.getVL_IPI());
 
 		// TODO: ??
@@ -599,9 +594,6 @@ public class RC100 extends RegSped {
 
 		// verificar se existe
 		if (rC190.contains(rc190)) {
-			// remover da contagem
-			rc190.subtractCounter();
-
 			// somar combinação de CST, ALIQ, CFOP
 			rC190.get(rC190.indexOf(rc190)).addValues(rc190);
 		}
@@ -663,31 +655,20 @@ public class RC100 extends RegSped {
 			
 			// *** REMOVER FILHOS ***
 			// RC120
-			if(getrC120() != null) {
-				getrC120().subtractCounter();
-				setrC120(null);
-			}
+			setrC120(null);
 			
 			// RC130
-			for(RC130 rc130 : this.rC130)
-				rc130.subtractCounter();
-			 this.rC130 = new ArrayList<RC130>();
+			this.rC130 = new ArrayList<RC130>();
 			
 			
 			// RC170
-			for(RC170 rc170 : this.rC170)
-				rc170.subtractCounter();
-			 this.rC170 = new ArrayList<RC170>();
+			this.rC170 = new ArrayList<RC170>();
 			
 			// RC190
-			for(RC190 rc190 : this.rC190)
-				rc190.subtractCounter();
-			 this.rC190 = new ArrayList<RC190>();
+			this.rC190 = new ArrayList<RC190>();
 			 
 			 
 			// RC195
-			for(RC195 rc195 : this.rC195)
-				rc195.subtractCounter();
 			this.rC195 = new ArrayList<RC195>();
 			
 		}
@@ -714,10 +695,7 @@ public class RC100 extends RegSped {
 		 */
 		else if(getCOD_SIT().equals("08"))
 		{
-			// zerar campos
-			//setIND_OPER(null);
-			setSER(null);
-			setCHV_NFE(null);
+			// zerar campos. A chave e a série são obrigatórias no modelo 55
 			setDT_E_S(null);
 			setVL_DOC(null);
 			setIND_PGTO(null);
@@ -740,39 +718,18 @@ public class RC100 extends RegSped {
 			setIND_ATIV(null);
 
 			
-			// RC170 - deixar só o NUM_ITEM
-			List<RC170> getrC170 = getrC170();
-			for (int i = 0; i < getrC170.size(); i++)
-			{
-				RC170 rc170 = getrC170.get(i);
-				// remover dos itens o registro velho
-				getrC170().remove(rc170);
-				
-				// criar um novo, só com o núm item, obrigatório de acordo com essa exceção
-				RC170 new_rc170 = new RC170();
-				new_rc170.setNUM_ITEM(rc170.getNUM_ITEM());
-				new_rc170.subtractCounter();
-				
-				// adicionar o novo, não pelo método addrC170() pois lá ele recalcula o RC190
-				getrC170().add(new_rc170);
-			}
+			// RC170 - só o C190 é obrigatório nesta exceção
+			this.rC170 = new ArrayList<RC170>();
 
 			// *** REMOVER FILHOS ***
 			// RC120
-			if(getrC120() != null) {
-				getrC120().subtractCounter();
-				setrC120(null);
-			}
+			setrC120(null);
 			
 			// RC130
-			for(RC130 rc130 : this.rC130)
-				rc130.subtractCounter();
-			 this.rC130 = new ArrayList<RC130>();
+			this.rC130 = new ArrayList<RC130>();
 			
 			 
 			// RC195
-			for(RC195 rc195 : this.rC195)
-				rc195.subtractCounter();
 			this.rC195 = new ArrayList<RC195>();
 			
 		}
@@ -794,28 +751,34 @@ public class RC100 extends RegSped {
 			// *** REMOVER FILHOS ***
 
 			// RC120 - importação - deve ser apresentado
-			//if(getrC120() != null) {
-			//	getrC120().subtractCounter();
-			//	setrC120(null);
-			//}
 			
 			// RC130
-			for(RC130 rc130 : this.rC130)
-				rc130.subtractCounter();
-			 this.rC130 = new ArrayList<RC130>();
+			this.rC130 = new ArrayList<RC130>();
 			
 			
 			// RC170
-			for(RC170 rc170 : this.rC170)
-				rc170.subtractCounter();
-			 this.rC170 = new ArrayList<RC170>();
+			this.rC170 = new ArrayList<RC170>();
 			 
 			 
 			// RC195
-			for(RC195 rc195 : this.rC195)
-				rc195.subtractCounter();
 			this.rC195 = new ArrayList<RC195>();
 	
+			/*
+			 * Exceção 9: 
+			 * NFC-e (modelo 65): só C100 e C190. Não informar COD_PART, VL_BC_ICMS_ST, VL_ICMS_ST, 
+			 * VL_IPI, VL_PIS, VL_COFINS, VL_PIS_ST e VL_COFINS_ST.
+			 */
+			if("65".equals(getCOD_MOD()))
+			{
+				setCOD_PART(null);
+				setVL_BC_ICMS_ST(null);
+				setVL_ICMS_ST(null);
+				setVL_IPI(null);
+				setVL_PIS(null);
+				setVL_COFINS(null);
+				setVL_PIS_ST(null);
+				setVL_COFINS_ST(null);
+			}
 		}
 			
 	}

@@ -13,8 +13,6 @@
 package org.idempierelbr.sped.icmsipi.bean;
 
 import java.math.BigDecimal;
-import java.math.MathContext;
-import java.math.RoundingMode;
 
 import org.compiere.util.Env;
 import org.idempierelbr.sped.annotation.XMLFieldProperties;
@@ -109,13 +107,13 @@ public class RC170 extends RegSped {
 	@XMLFieldProperties(id = "VL_BC_PIS", isMandatory = false)
 	private BigDecimal VL_BC_PIS;
 
-	@XMLFieldProperties(id = "ALIQ_PIS", maxSize = 8, isMandatory = false)
+	@XMLFieldProperties(id = "ALIQ_PIS", maxSize = 8, scale = 4, isMandatory = false)
 	private BigDecimal ALIQ_PIS;
 
-	@XMLFieldProperties(id = "QUANT_BC_PIS", isMandatory = false)
+	@XMLFieldProperties(id = "QUANT_BC_PIS", scale = 3, isMandatory = false)
 	private BigDecimal QUANT_BC_PIS;
 
-	@XMLFieldProperties(id = "ALIQ_PIS_REAIS", isMandatory = false)
+	@XMLFieldProperties(id = "ALIQ_PIS_REAIS", scale = 4, isMandatory = false)
 	private BigDecimal ALIQ_PIS_REAIS;
 
 	@XMLFieldProperties(id = "VL_PIS", isMandatory = false)
@@ -127,13 +125,13 @@ public class RC170 extends RegSped {
 	@XMLFieldProperties(id = "VL_BC_COFINS", isMandatory = false)
 	private BigDecimal VL_BC_COFINS;
 
-	@XMLFieldProperties(id = "ALIQ_COFINS", maxSize = 8, isMandatory = false)
+	@XMLFieldProperties(id = "ALIQ_COFINS", maxSize = 8, scale = 4, isMandatory = false)
 	private BigDecimal ALIQ_COFINS;
 
-	@XMLFieldProperties(id = "QUANT_BC_COFINS", isMandatory = false)
+	@XMLFieldProperties(id = "QUANT_BC_COFINS", scale = 3, isMandatory = false)
 	private BigDecimal QUANT_BC_COFINS;
 
-	@XMLFieldProperties(id = "ALIQ_COFINS_REAIS", isMandatory = false)
+	@XMLFieldProperties(id = "ALIQ_COFINS_REAIS", scale = 4, isMandatory = false)
 	private BigDecimal ALIQ_COFINS_REAIS;
 
 	@XMLFieldProperties(id = "VL_COFINS", isMandatory = false)
@@ -141,6 +139,9 @@ public class RC170 extends RegSped {
 
 	@XMLFieldProperties(id = "COD_CTA", isMandatory = false)
 	private String COD_CTA;
+
+	@XMLFieldProperties(id = "VL_ABAT_NT", isMandatory = false)
+	private BigDecimal VL_ABAT_NT;
 
 	/*
 	 * Variável auxiliar usada para fazer os somatórios do Registro C190.
@@ -150,8 +151,17 @@ public class RC170 extends RegSped {
 	@XMLFieldProperties(needsValidation = false, id = "VL_OPER", isSPEDField = false)
 	private BigDecimal VL_OPER = Env.ZERO;
 
-	@XMLFieldProperties(needsValidation = false, id = "PERCENT_REDUCAO_BC", isSPEDField = false)
-	private BigDecimal PERCENT_REDUCAO_BC = Env.ZERO;
+	@XMLFieldProperties(needsValidation = false, id = "VL_RED_BC", isSPEDField = false)
+	private BigDecimal VL_RED_BC = Env.ZERO;
+
+	@XMLFieldProperties(needsValidation = false, id = "VL_FRT", isSPEDField = false)
+	private BigDecimal VL_FRT = Env.ZERO;
+
+	@XMLFieldProperties(needsValidation = false, id = "VL_SEG", isSPEDField = false)
+	private BigDecimal VL_SEG = Env.ZERO;
+
+	@XMLFieldProperties(needsValidation = false, id = "VL_OUT_DA", isSPEDField = false)
+	private BigDecimal VL_OUT_DA = Env.ZERO;
 
 	/**
 	 * Constructor
@@ -160,12 +170,36 @@ public class RC170 extends RegSped {
 		super();
 	}
 
-	public BigDecimal getPERCENT_REDUCAO_BC() {
-		return PERCENT_REDUCAO_BC;
+	public BigDecimal getVL_RED_BC() {
+		return VL_RED_BC;
 	}
 
-	public void setPERCENT_REDUCAO_BC(BigDecimal pERCENT_REDUCAO_BC) {
-		PERCENT_REDUCAO_BC = pERCENT_REDUCAO_BC;
+	public void setVL_RED_BC(BigDecimal vL_RED_BC) {
+		VL_RED_BC = vL_RED_BC;
+	}
+
+	public BigDecimal getVL_FRT() {
+		return VL_FRT;
+	}
+
+	public void setVL_FRT(BigDecimal vL_FRT) {
+		VL_FRT = vL_FRT;
+	}
+
+	public BigDecimal getVL_SEG() {
+		return VL_SEG;
+	}
+
+	public void setVL_SEG(BigDecimal vL_SEG) {
+		VL_SEG = vL_SEG;
+	}
+
+	public BigDecimal getVL_OUT_DA() {
+		return VL_OUT_DA;
+	}
+
+	public void setVL_OUT_DA(BigDecimal vL_OUT_DA) {
+		VL_OUT_DA = vL_OUT_DA;
 	}
 
 	public BigDecimal getVL_OPER() {
@@ -464,36 +498,6 @@ public class RC170 extends RegSped {
 		COD_CTA = cOD_CTA;
 	}
 
-	/**
-	 * Valor da redução da Base de Cálculo do ICMS
-	 * 
-	 * Valor da Linha - Valor da Base de Cálculo do ICMS
-	 * 
-	 * Obs.: Somente cálcular se houver redução no campo
-	 * 
-	 * @return
-	 */
-	public BigDecimal getVL_RED_BC_ICMS() {
-
-		// MathCtx
-		MathContext mc = new MathContext(12);
-
-		// valor da base
-		BigDecimal baseICMS = getVL_BC_ICMS();
-
-		// redução = 1-(PERC_BC_ICMS/100)
-		BigDecimal reduction = Env.ONE.subtract(getPERCENT_REDUCAO_BC().divide(
-				Env.ONEHUNDRED, mc), mc);
-
-		// se for negativa ou zero, usar 1
-		if (reduction.signum() != 1)
-			reduction = Env.ONE;
-
-		// BC/REDUCAO = VALOR DA BASE SEM REDUCAO
-		return ((baseICMS.divide(reduction, mc)).subtract(baseICMS, mc)).setScale(
-				2, RoundingMode.HALF_UP);
-	}
-
 	@Override
 	public int hashCode() {
 		final int prime = 31;
@@ -549,6 +553,14 @@ public class RC170 extends RegSped {
 	 */
 	public int compareTo(Object o) {
 		return compare(this, o);
+	}
+
+	public BigDecimal getVL_ABAT_NT() {
+		return VL_ABAT_NT;
+	}
+
+	public void setVL_ABAT_NT(BigDecimal vL_ABAT_NT) {
+		VL_ABAT_NT = vL_ABAT_NT;
 	}
 
 }// RC170

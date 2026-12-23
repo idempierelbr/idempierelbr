@@ -43,7 +43,7 @@ public class RC120 extends RegSped {
 	@XMLFieldProperties(id = "COFINS_IMP", isMandatory = false)
 	private BigDecimal COFINS_IMP;
 	
-	@XMLFieldProperties(id = "COFINS_IMP", isMandatory = false)
+	@XMLFieldProperties(id = "NUM_ACDRAW", isMandatory = false)
 	private String NUM_ACDRAW;
 
 	/**
