@@ -482,7 +482,7 @@ public class RC100 extends RegSped {
 		 * 17%): R$ 170,00; Diferença de ICMSST - ICMS = R$ 68,00; Valor final
 		 * do produto: R$ 1068,00
 		 * 
-		 * Como fica para no SPED: Valor do Produto: R$ 1000,00; Valor, Base,
+		 * Como fica para no SPED: Valor do Produto: R$ 1068,00; Valor, Base,
 		 * Aliq do ICMSST: 0; Valor, Base, Aliq do ICMS: 0;
 		 * 
 		 * *** O IPI e o ICMS ST sem direito a crédito são somados ao valor da

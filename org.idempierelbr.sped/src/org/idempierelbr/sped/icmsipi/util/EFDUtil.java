@@ -1856,7 +1856,8 @@ public class EFDUtil {
 			return null;
 		
 		RE116 reg = new RE116();
-		reg.setCOD_OR(m_taxAssessment.getLBR_Cod_OR());
+		// 000 - ICMS a recolher
+		reg.setCOD_OR(TextUtil.toNumeric(m_taxAssessment.getLBR_Cod_OR()).isEmpty() ? "000" : m_taxAssessment.getLBR_Cod_OR());
 		reg.setVL_OR(VL_ICMS_RECOLHER);
 		reg.setDT_VCTO(m_taxAssessment.getDueDate());
 		reg.setCOD_REC(m_taxAssessment.getLBR_Cod_Rec());  

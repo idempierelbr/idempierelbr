@@ -45,6 +45,7 @@ import org.idempierelbr.sped.icmsipi.bean.RC500;
 import org.idempierelbr.sped.icmsipi.bean.RD100;
 import org.idempierelbr.sped.icmsipi.bean.RD500;
 import org.idempierelbr.sped.icmsipi.bean.RE110;
+import org.idempierelbr.sped.icmsipi.bean.RE116;
 import org.idempierelbr.sped.icmsipi.bean.RE200;
 import org.idempierelbr.sped.icmsipi.util.ArquivoEFD;
 import org.idempierelbr.sped.icmsipi.util.EFDUtil;
@@ -335,6 +336,12 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 		for (Map.Entry<String, Integer> ignorado : ignorados.entrySet())
 			addLog("Documentos não escriturados: " + ignorado.getValue() + " (" + ignorado.getKey() + ")");
 		
+		// TODO: LBR_FiscalDoc ainda não tem os municípios
+		long semMunicipio = blocoD.getrD100().stream()
+				.filter(reg -> "57".equals(reg.getCOD_MOD()) && reg.getCOD_MUN_ORIG() == null).count();
+		if (semMunicipio > 0)
+			addLog("D100: complete no PVA os municípios de origem e de destino de " + semMunicipio + " CT-e");
+		
 		blocoC.checkException();
 		blocoD.checkException();
 		
@@ -380,6 +387,10 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 			MLBRTaxAssessment icmsAssessment = getApuracao("ICMSPROD", "ICMS");
 			MLBRTaxAssessment ipiAssessment = "0".equals(bloco0.getR0000().getIND_ATIV()) ? getApuracao("IPI", "IPI") : null;
 			
+			// TODO: LBR_SPEDOptions ainda não tem a classificação do estabelecimento industrial (tabela 4.5.5)
+			if ("0".equals(bloco0.getR0000().getIND_ATIV()))
+				addLog("0002: complete no PVA a classificação do estabelecimento industrial");
+			
 			// 0005 - dados adicionais da org
 			bloco0.setR0005(EFDUtil.createR0005(getCtx(), p_AD_Org_ID, get_TrxName()));
 					 		
@@ -410,7 +421,10 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 				blocoE.getrE100().addrE111(EFDUtil.createRE111(line, bloco0.getR0000().getCOD_VER()));
 			
 			// E116 - ICMS a recolher
-			blocoE.getrE100().setrE116(EFDUtil.createRE116(icmsAssessment, re110.getVL_ICMS_RECOLHER()));
+			RE116 re116 = EFDUtil.createRE116(icmsAssessment, re110.getVL_ICMS_RECOLHER());
+			blocoE.getrE100().setrE116(re116);
+			if (re116 != null && (re116.getDT_VCTO() == null || re116.getCOD_REC() == null))
+				addLog("E116: informe o vencimento e o código da receita na apuração de ICMS");
 			
 			
 			/**
