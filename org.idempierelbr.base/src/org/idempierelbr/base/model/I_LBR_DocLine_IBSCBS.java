@@ -93,6 +93,32 @@ public interface I_LBR_DocLine_IBSCBS
 	  */
 	public boolean isActive();
 
+    /** Column name LBR_CBSSN_TaxAmt */
+    public static final String COLUMNNAME_LBR_CBSSN_TaxAmt = "LBR_CBSSN_TaxAmt";
+
+	/** Set Valor da CBS (Simples).
+	  * Valor da CBS do optante do Simples Nacional (vCBSSN).
+	  */
+	public void setLBR_CBSSN_TaxAmt (BigDecimal LBR_CBSSN_TaxAmt);
+
+	/** Get Valor da CBS (Simples).
+	  * Valor da CBS do optante do Simples Nacional (vCBSSN).
+	  */
+	public BigDecimal getLBR_CBSSN_TaxAmt();
+
+    /** Column name LBR_CBSSN_TaxRate */
+    public static final String COLUMNNAME_LBR_CBSSN_TaxRate = "LBR_CBSSN_TaxRate";
+
+	/** Set Alíquota Efetiva da CBS (Simples).
+	  * Alíquota efetiva da CBS para o optante do Simples Nacional (pCBSSN), em percentual.
+	  */
+	public void setLBR_CBSSN_TaxRate (BigDecimal LBR_CBSSN_TaxRate);
+
+	/** Get Alíquota Efetiva da CBS (Simples).
+	  * Alíquota efetiva da CBS para o optante do Simples Nacional (pCBSSN), em percentual.
+	  */
+	public BigDecimal getLBR_CBSSN_TaxRate();
+
     /** Column name LBR_CBS_IsTaxIncluded */
     public static final String COLUMNNAME_LBR_CBS_IsTaxIncluded = "LBR_CBS_IsTaxIncluded";
 
@@ -312,6 +338,32 @@ public interface I_LBR_DocLine_IBSCBS
 
 	/** Get Doc Line IBS / CBS	  */
 	public String getLBR_DocLine_IBSCBS_UU();
+
+    /** Column name LBR_IBSSN_TaxAmt */
+    public static final String COLUMNNAME_LBR_IBSSN_TaxAmt = "LBR_IBSSN_TaxAmt";
+
+	/** Set Valor do IBS (Simples).
+	  * Valor do IBS do optante do Simples Nacional (vIBSSN).
+	  */
+	public void setLBR_IBSSN_TaxAmt (BigDecimal LBR_IBSSN_TaxAmt);
+
+	/** Get Valor do IBS (Simples).
+	  * Valor do IBS do optante do Simples Nacional (vIBSSN).
+	  */
+	public BigDecimal getLBR_IBSSN_TaxAmt();
+
+    /** Column name LBR_IBSSN_TaxRate */
+    public static final String COLUMNNAME_LBR_IBSSN_TaxRate = "LBR_IBSSN_TaxRate";
+
+	/** Set Alíquota Efetiva do IBS (Simples).
+	  * Alíquota efetiva do IBS para o optante do Simples Nacional (pIBSSN), em percentual.
+	  */
+	public void setLBR_IBSSN_TaxRate (BigDecimal LBR_IBSSN_TaxRate);
+
+	/** Get Alíquota Efetiva do IBS (Simples).
+	  * Alíquota efetiva do IBS para o optante do Simples Nacional (pIBSSN), em percentual.
+	  */
+	public BigDecimal getLBR_IBSSN_TaxRate();
 
     /** Column name LBR_IBS_Mun_IsTaxIncluded */
     public static final String COLUMNNAME_LBR_IBS_Mun_IsTaxIncluded = "LBR_IBS_Mun_IsTaxIncluded";
@@ -585,6 +637,19 @@ public interface I_LBR_DocLine_IBSCBS
 	  * Defines the Tax Base Amount
 	  */
 	public BigDecimal getLBR_TaxBaseAmt();
+
+    /** Column name LBR_cAtivSN */
+    public static final String COLUMNNAME_LBR_cAtivSN = "LBR_cAtivSN";
+
+	/** Set Código de Atividade do Simples Nacional.
+	  * Código de atividade do Simples Nacional do item (NT 2026.005, campo cAtivSN), usado no cálculo do IBS e da CBS do optante.
+	  */
+	public void setLBR_cAtivSN (String LBR_cAtivSN);
+
+	/** Get Código de Atividade do Simples Nacional.
+	  * Código de atividade do Simples Nacional do item (NT 2026.005, campo cAtivSN), usado no cálculo do IBS e da CBS do optante.
+	  */
+	public String getLBR_cAtivSN();
 
     /** Column name Updated */
     public static final String COLUMNNAME_Updated = "Updated";

@@ -195,6 +195,9 @@
 	<field name="vNF" class="java.lang.String">
 		<fieldDescription><![CDATA[/nfeProc/NFe/infNFe/total/ICMSTot/vNF]]></fieldDescription>
 	</field>
+	<field name="vNFTot" class="java.lang.String">
+		<fieldDescription><![CDATA[/nfeProc/NFe/infNFe/total/vNFTot]]></fieldDescription>
+	</field>
 	<field name="vFCP" class="java.lang.String">
 		<fieldDescription><![CDATA[/nfeProc/NFe/infNFe/total/ICMSTot/vFCP]]></fieldDescription>
 	</field>
@@ -350,6 +353,18 @@
 	</field>
 	<field name="vProd" class="java.lang.String">
 		<fieldDescription><![CDATA[prod/vProd]]></fieldDescription>
+	</field>
+	<field name="itemVFrete" class="java.lang.String">
+		<fieldDescription><![CDATA[prod/vFrete]]></fieldDescription>
+	</field>
+	<field name="itemVSeg" class="java.lang.String">
+		<fieldDescription><![CDATA[prod/vSeg]]></fieldDescription>
+	</field>
+	<field name="itemVDesc" class="java.lang.String">
+		<fieldDescription><![CDATA[prod/vDesc]]></fieldDescription>
+	</field>
+	<field name="itemVOutro" class="java.lang.String">
+		<fieldDescription><![CDATA[prod/vOutro]]></fieldDescription>
 	</field>
 	<field name="uTrib" class="java.lang.String">
 		<fieldDescription><![CDATA[prod/uTrib]]></fieldDescription>
@@ -512,6 +527,51 @@
 	</variable>
 	<variable name="fmtAliq" class="java.text.DecimalFormat" calculation="System">
 		<initialValueExpression><![CDATA[new java.text.DecimalFormat("#,##0.00##", new java.text.DecimalFormatSymbols(new java.util.Locale("pt", "BR")))]]></initialValueExpression>
+	</variable>
+	<!-- Preço comercial (NT 2026.010 v1.10, itens 4.8 a 4.11, regra transitória): com o vNFTot
+	     diferente do vNF, o IBS, a CBS e o IS do item ficam fora do vProd, do frete, do seguro, das
+	     outras despesas e do desconto do XML. O DANFE mostra esses valores com os tributos,
+	     repartidos na proporção de cada um, como o inverso da extração do LBR
+	     (TotalIBSCBS.liquido): o arredondamento fica no produto, e o item fecha com o vItem.
+	     Sem vNFTot (2026), ou com os tributos já no vNF, valem os valores do XML. -->
+	<variable name="comercial" class="java.lang.Boolean">
+		<variableExpression><![CDATA[$F{vNFTot} != null && $F{vNF} != null && new java.math.BigDecimal($F{vNFTot}).compareTo(new java.math.BigDecimal($F{vNF})) != 0]]></variableExpression>
+	</variable>
+	<variable name="tribItem" class="java.math.BigDecimal">
+		<variableExpression><![CDATA[!$V{comercial} ? java.math.BigDecimal.ZERO : new java.math.BigDecimal($F{vIBSUF} == null ? "0" : $F{vIBSUF}).add(new java.math.BigDecimal($F{vIBSMun} == null ? "0" : $F{vIBSMun})).add(new java.math.BigDecimal($F{vCBS} == null ? "0" : $F{vCBS})).add(new java.math.BigDecimal($F{vIS} == null ? "0" : $F{vIS}))]]></variableExpression>
+	</variable>
+	<variable name="liqItem" class="java.math.BigDecimal">
+		<variableExpression><![CDATA[new java.math.BigDecimal($F{vProd} == null ? "0" : $F{vProd}).subtract(new java.math.BigDecimal($F{itemVDesc} == null ? "0" : $F{itemVDesc})).add(new java.math.BigDecimal($F{itemVFrete} == null ? "0" : $F{itemVFrete})).add(new java.math.BigDecimal($F{itemVSeg} == null ? "0" : $F{itemVSeg})).add(new java.math.BigDecimal($F{itemVOutro} == null ? "0" : $F{itemVOutro}))]]></variableExpression>
+	</variable>
+	<variable name="descCom" class="java.math.BigDecimal">
+		<variableExpression><![CDATA[($V{tribItem}.signum() == 0 || $V{liqItem}.signum() <= 0 ? new java.math.BigDecimal($F{itemVDesc} == null ? "0" : $F{itemVDesc}) : new java.math.BigDecimal($F{itemVDesc} == null ? "0" : $F{itemVDesc}).multiply($V{liqItem}.add($V{tribItem})).divide($V{liqItem}, 2, java.math.RoundingMode.HALF_UP))]]></variableExpression>
+	</variable>
+	<variable name="freteCom" class="java.math.BigDecimal">
+		<variableExpression><![CDATA[($V{tribItem}.signum() == 0 || $V{liqItem}.signum() <= 0 ? new java.math.BigDecimal($F{itemVFrete} == null ? "0" : $F{itemVFrete}) : new java.math.BigDecimal($F{itemVFrete} == null ? "0" : $F{itemVFrete}).multiply($V{liqItem}.add($V{tribItem})).divide($V{liqItem}, 2, java.math.RoundingMode.HALF_UP))]]></variableExpression>
+	</variable>
+	<variable name="segCom" class="java.math.BigDecimal">
+		<variableExpression><![CDATA[($V{tribItem}.signum() == 0 || $V{liqItem}.signum() <= 0 ? new java.math.BigDecimal($F{itemVSeg} == null ? "0" : $F{itemVSeg}) : new java.math.BigDecimal($F{itemVSeg} == null ? "0" : $F{itemVSeg}).multiply($V{liqItem}.add($V{tribItem})).divide($V{liqItem}, 2, java.math.RoundingMode.HALF_UP))]]></variableExpression>
+	</variable>
+	<variable name="outroCom" class="java.math.BigDecimal">
+		<variableExpression><![CDATA[($V{tribItem}.signum() == 0 || $V{liqItem}.signum() <= 0 ? new java.math.BigDecimal($F{itemVOutro} == null ? "0" : $F{itemVOutro}) : new java.math.BigDecimal($F{itemVOutro} == null ? "0" : $F{itemVOutro}).multiply($V{liqItem}.add($V{tribItem})).divide($V{liqItem}, 2, java.math.RoundingMode.HALF_UP))]]></variableExpression>
+	</variable>
+	<variable name="prodCom" class="java.math.BigDecimal">
+		<variableExpression><![CDATA[$V{tribItem}.signum() == 0 || $V{liqItem}.signum() <= 0 ? new java.math.BigDecimal($F{vProd} == null ? "0" : $F{vProd}) : $V{liqItem}.add($V{tribItem}).add($V{descCom}).subtract($V{freteCom}).subtract($V{segCom}).subtract($V{outroCom})]]></variableExpression>
+	</variable>
+	<variable name="totProdCom" class="java.math.BigDecimal" calculation="Sum">
+		<variableExpression><![CDATA[$V{prodCom}]]></variableExpression>
+	</variable>
+	<variable name="totDescCom" class="java.math.BigDecimal" calculation="Sum">
+		<variableExpression><![CDATA[$V{descCom}]]></variableExpression>
+	</variable>
+	<variable name="totFreteCom" class="java.math.BigDecimal" calculation="Sum">
+		<variableExpression><![CDATA[$V{freteCom}]]></variableExpression>
+	</variable>
+	<variable name="totSegCom" class="java.math.BigDecimal" calculation="Sum">
+		<variableExpression><![CDATA[$V{segCom}]]></variableExpression>
+	</variable>
+	<variable name="totOutroCom" class="java.math.BigDecimal" calculation="Sum">
+		<variableExpression><![CDATA[$V{outroCom}]]></variableExpression>
 	</variable>
 	<group name="Emitente" isReprintHeaderOnEachPage="true">
 		<groupExpression><![CDATA[$F{chave}]]></groupExpression>
@@ -1197,12 +1257,12 @@ NOTA FISCAL ELETRÔNICA]]></text>
 					</textElement>
 					<text><![CDATA[VALOR TOTAL DOS PRODUTOS]]></text>
 				</staticText>
-				<textField textAdjust="ScaleFont" pattern="#,##0.00" isBlankWhenNull="true">
+				<textField textAdjust="ScaleFont" pattern="#,##0.00" isBlankWhenNull="true" evaluationTime="Report">
 					<reportElement x="2" y="20" width="109" height="12" uuid="8644a1a5-a2f1-5931-9d34-0412c25b5989"/>
 					<textElement textAlignment="Right" verticalAlignment="Middle">
 						<font fontName="Liberation Serif" size="10"/>
 					</textElement>
-					<textFieldExpression class="java.math.BigDecimal"><![CDATA[($F{totVProd} == null ? null : new java.math.BigDecimal($F{totVProd}))]]></textFieldExpression>
+					<textFieldExpression class="java.math.BigDecimal"><![CDATA[$V{comercial} ? $V{totProdCom} : ($F{totVProd} == null ? null : new java.math.BigDecimal($F{totVProd}))]]></textFieldExpression>
 				</textField>
 				<rectangle>
 					<reportElement mode="Transparent" x="113" y="12" width="113" height="20" uuid="1a703102-d991-5cf1-b1a7-7d241687b69c"/>
@@ -1217,12 +1277,12 @@ NOTA FISCAL ELETRÔNICA]]></text>
 					</textElement>
 					<text><![CDATA[VALOR DO FRETE]]></text>
 				</staticText>
-				<textField textAdjust="ScaleFont" pattern="#,##0.00" isBlankWhenNull="true">
+				<textField textAdjust="ScaleFont" pattern="#,##0.00" isBlankWhenNull="true" evaluationTime="Report">
 					<reportElement x="115" y="20" width="109" height="12" uuid="706875f1-4c30-569e-bfab-e9b33e96908b"/>
 					<textElement textAlignment="Right" verticalAlignment="Middle">
 						<font fontName="Liberation Serif" size="10"/>
 					</textElement>
-					<textFieldExpression class="java.math.BigDecimal"><![CDATA[($F{vFrete} == null ? null : new java.math.BigDecimal($F{vFrete}))]]></textFieldExpression>
+					<textFieldExpression class="java.math.BigDecimal"><![CDATA[$V{comercial} ? $V{totFreteCom} : ($F{vFrete} == null ? null : new java.math.BigDecimal($F{vFrete}))]]></textFieldExpression>
 				</textField>
 				<rectangle>
 					<reportElement mode="Transparent" x="226" y="12" width="113" height="20" uuid="cc7e789f-475f-5ad9-a0db-efaa3422a299"/>
@@ -1237,12 +1297,12 @@ NOTA FISCAL ELETRÔNICA]]></text>
 					</textElement>
 					<text><![CDATA[VALOR DO SEGURO]]></text>
 				</staticText>
-				<textField textAdjust="ScaleFont" pattern="#,##0.00" isBlankWhenNull="true">
+				<textField textAdjust="ScaleFont" pattern="#,##0.00" isBlankWhenNull="true" evaluationTime="Report">
 					<reportElement x="228" y="20" width="109" height="12" uuid="602454eb-a1e0-5ad6-afbb-1e58ca8278d9"/>
 					<textElement textAlignment="Right" verticalAlignment="Middle">
 						<font fontName="Liberation Serif" size="10"/>
 					</textElement>
-					<textFieldExpression class="java.math.BigDecimal"><![CDATA[($F{vSeg} == null ? null : new java.math.BigDecimal($F{vSeg}))]]></textFieldExpression>
+					<textFieldExpression class="java.math.BigDecimal"><![CDATA[$V{comercial} ? $V{totSegCom} : ($F{vSeg} == null ? null : new java.math.BigDecimal($F{vSeg}))]]></textFieldExpression>
 				</textField>
 				<rectangle>
 					<reportElement mode="Transparent" x="339" y="12" width="113" height="20" uuid="1a85a669-c349-56bd-bd4a-c7776c65e7c0"/>
@@ -1257,12 +1317,12 @@ NOTA FISCAL ELETRÔNICA]]></text>
 					</textElement>
 					<text><![CDATA[DESCONTO]]></text>
 				</staticText>
-				<textField textAdjust="ScaleFont" pattern="#,##0.00" isBlankWhenNull="true">
+				<textField textAdjust="ScaleFont" pattern="#,##0.00" isBlankWhenNull="true" evaluationTime="Report">
 					<reportElement x="341" y="20" width="109" height="12" uuid="8db0ee70-5f01-5825-848c-53760ef334b3"/>
 					<textElement textAlignment="Right" verticalAlignment="Middle">
 						<font fontName="Liberation Serif" size="10"/>
 					</textElement>
-					<textFieldExpression class="java.math.BigDecimal"><![CDATA[($F{vDesc} == null ? null : new java.math.BigDecimal($F{vDesc}))]]></textFieldExpression>
+					<textFieldExpression class="java.math.BigDecimal"><![CDATA[$V{comercial} ? $V{totDescCom} : ($F{vDesc} == null ? null : new java.math.BigDecimal($F{vDesc}))]]></textFieldExpression>
 				</textField>
 				<rectangle>
 					<reportElement mode="Transparent" x="452" y="12" width="113" height="20" uuid="528eb9ce-76e0-5f8a-b879-74a0fbe4b78b"/>
@@ -1277,12 +1337,12 @@ NOTA FISCAL ELETRÔNICA]]></text>
 					</textElement>
 					<text><![CDATA[OUTRAS DESPESAS]]></text>
 				</staticText>
-				<textField textAdjust="ScaleFont" pattern="#,##0.00" isBlankWhenNull="true">
+				<textField textAdjust="ScaleFont" pattern="#,##0.00" isBlankWhenNull="true" evaluationTime="Report">
 					<reportElement x="454" y="20" width="109" height="12" uuid="98f3c72e-ae34-5e94-b5d7-e71c8fa313f3"/>
 					<textElement textAlignment="Right" verticalAlignment="Middle">
 						<font fontName="Liberation Serif" size="10"/>
 					</textElement>
-					<textFieldExpression class="java.math.BigDecimal"><![CDATA[($F{vOutro} == null ? null : new java.math.BigDecimal($F{vOutro}))]]></textFieldExpression>
+					<textFieldExpression class="java.math.BigDecimal"><![CDATA[$V{comercial} ? $V{totOutroCom} : ($F{vOutro} == null ? null : new java.math.BigDecimal($F{vOutro}))]]></textFieldExpression>
 				</textField>
 				<rectangle>
 					<reportElement mode="Transparent" x="0" y="32" width="565" height="20" uuid="c66d7b75-a635-51e1-a0c6-843ce3395a7d"/>
@@ -1302,7 +1362,7 @@ NOTA FISCAL ELETRÔNICA]]></text>
 					<textElement textAlignment="Right" verticalAlignment="Middle">
 						<font fontName="Liberation Serif" size="10" isBold="true"/>
 					</textElement>
-					<textFieldExpression class="java.math.BigDecimal"><![CDATA[($F{vNF} == null ? null : new java.math.BigDecimal($F{vNF}))]]></textFieldExpression>
+					<textFieldExpression class="java.math.BigDecimal"><![CDATA[$F{vNFTot} != null ? new java.math.BigDecimal($F{vNFTot}) : ($F{vNF} == null ? null : new java.math.BigDecimal($F{vNF}))]]></textFieldExpression>
 				</textField>
 			</band>
 			<band height="32" splitType="Prevent">
@@ -2459,7 +2519,7 @@ NOTA FISCAL ELETRÔNICA]]></text>
 				<textElement textAlignment="Right" verticalAlignment="Top">
 					<font fontName="Liberation Serif" size="6"/>
 				</textElement>
-				<textFieldExpression><![CDATA[($F{vUnCom} == null ? "" : $V{fmtQtd}.format(new java.math.BigDecimal($F{vUnCom}))) + (($F{vUnTrib} != null && (!$F{uTrib}.trim().equalsIgnoreCase($F{uCom}.trim()) || new java.math.BigDecimal($F{vUnTrib}).compareTo(new java.math.BigDecimal($F{vUnCom})) != 0)) ? "\nTRIB. " + ($F{vUnTrib} == null ? "" : $V{fmtQtd}.format(new java.math.BigDecimal($F{vUnTrib}))) : "")]]></textFieldExpression>
+				<textFieldExpression><![CDATA[($F{vUnCom} == null ? "" : $V{fmtQtd}.format($V{tribItem}.signum() != 0 && $F{qCom} != null && new java.math.BigDecimal($F{qCom}).signum() != 0 ? $V{prodCom}.divide(new java.math.BigDecimal($F{qCom}), 10, java.math.RoundingMode.HALF_UP) : new java.math.BigDecimal($F{vUnCom}))) + (($F{vUnTrib} != null && (!$F{uTrib}.trim().equalsIgnoreCase($F{uCom}.trim()) || new java.math.BigDecimal($F{vUnTrib}).compareTo(new java.math.BigDecimal($F{vUnCom})) != 0)) ? "\nTRIB. " + ($F{vUnTrib} == null ? "" : $V{fmtQtd}.format(new java.math.BigDecimal($F{vUnTrib}))) : "")]]></textFieldExpression>
 			</textField>
 			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
 				<reportElement x="277" y="0" width="36" height="14" stretchType="RelativeToTallestObject" uuid="68900f1d-49c8-5d36-9624-b81e270d9dc8"/>
@@ -2469,7 +2529,7 @@ NOTA FISCAL ELETRÔNICA]]></text>
 				<textElement textAlignment="Right" verticalAlignment="Top">
 					<font fontName="Liberation Serif" size="6"/>
 				</textElement>
-				<textFieldExpression><![CDATA[($F{vProd} == null ? "" : $V{fmtValor}.format(new java.math.BigDecimal($F{vProd})))]]></textFieldExpression>
+				<textFieldExpression><![CDATA[($F{vProd} == null ? "" : $V{fmtValor}.format($V{prodCom}))]]></textFieldExpression>
 			</textField>
 			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
 				<reportElement x="313" y="0" width="60" height="14" stretchType="RelativeToTallestObject" uuid="e8e91d9d-415e-5322-8471-e02870df336b"/>

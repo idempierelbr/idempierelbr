@@ -63,7 +63,7 @@ public class RD100 extends RegSped implements Comparable<Object> {
 	@XMLFieldProperties(id = "NUM_DOC", maxSize = 9)
 	private String NUM_DOC;
 	
-	@XMLFieldProperties(id = "CHV_CTE", maxSize = 44, minSize = 44, isMandatory = false, isNumber = true)
+	@XMLFieldProperties(id = "CHV_CTE", maxSize = 44, isMandatory = false)
 	private String CHV_CTE;
 	
 	@XMLFieldProperties(id = "DT_DOC", maxSize = 8, minSize = 8, isNumber = true)
@@ -75,7 +75,7 @@ public class RD100 extends RegSped implements Comparable<Object> {
 	@XMLFieldProperties(id = "TP_CT_e", maxSize = 1, minSize = 1, isMandatory = false)
 	private String TP_CT_e;
 	
-	@XMLFieldProperties(id = "CHV_CTE_REF", maxSize = 44, minSize = 44, isNumber = true, isMandatory = false)
+	@XMLFieldProperties(id = "CHV_CTE_REF", maxSize = 44, isMandatory = false)
 	private String CHV_CTE_REF;
 	
 	@XMLFieldProperties(id = "VL_DOC")
@@ -104,6 +104,12 @@ public class RD100 extends RegSped implements Comparable<Object> {
 	
 	@XMLFieldProperties(id = "COD_CTA", isMandatory = false)
 	private String COD_CTA;
+
+	@XMLFieldProperties(id = "COD_MUN_ORIG", maxSize = 7, isMandatory = false, isNumber = true)
+	private String COD_MUN_ORIG;
+
+	@XMLFieldProperties(id = "COD_MUN_DEST", maxSize = 7, isMandatory = false, isNumber = true)
+	private String COD_MUN_DEST;
 
 	@XMLFieldProperties(needsValidation = true, id = "RD110", isSPEDField = false)
 	private List<RD110> rD110 = new ArrayList<RD110>();
@@ -326,49 +332,22 @@ public class RD100 extends RegSped implements Comparable<Object> {
 		this.rD110.add(rd110);
 	}
 	
-	public void addrD190(RD190 rd190) {
-		// add linha
-		this.rD190.add(rd190);
-	}
-
 	/**
-	 * Atualizar registro D190 baseado nas linhas
-	 * 
-	 * 
+	 * Acrescentar o registro analítico: um por combinação de CST, CFOP e alíquota. Os totais de ICMS do
+	 * documento são a soma dos registros analíticos.
 	 */
-	public void updateD190(RD110 rd110) {
+	public void addrD190(RD190 rD190) {
+		int index = this.rD190.indexOf(rD190);
+		if (index < 0)
+			this.rD190.add(rD190);
+		else
+			this.rD190.get(index).addValues(rD190);
 
-		// criar registo
-		RD190 reg = new RD190();
-		reg.setCST_ICMS(rd110.getCST_ICMS());
-		reg.setCFOP(rd110.getCFOP());
-		reg.setALIQ_ICMS(rd110.getALIQ_ICMS());
-		reg.setVL_OPR(rd110.getVL_OPR());
-		reg.setVL_BC_ICMS(rd110.getVL_BC_ICMS());
-		reg.setVL_ICMS(rd110.getVL_ICMS());
-
-		// valor cálculado na d110
-		reg.setVL_RED_BC(rd110.getVL_RED_BC_ICMS());
-
-		// TODO: ??
-		reg.setCOD_OBS("");
-
-		// verificar se existe
-		if (rD190.contains(reg)) 
-		{
-			
-			// remover da contagem
-			reg.subtractCounter();
-
-			// somar combinação de CST, ALIQ, CFOP
-			rD190.get(rD190.indexOf(reg)).addValues(reg);
-		}
-
-		// se não existir, simplismente add o totalizador
-		else {
-			rD190.add(reg);
-		}
+		setVL_BC_ICMS(getVL_BC_ICMS().add(rD190.getVL_BC_ICMS()));
+		setVL_ICMS(getVL_ICMS().add(rD190.getVL_ICMS()));
+		setVL_NT(getVL_SERV().subtract(getVL_BC_ICMS()).max(BigDecimal.ZERO));
 	}
+
 
 	public void checkExceptions()
 	{
@@ -406,14 +385,10 @@ public class RD100 extends RegSped implements Comparable<Object> {
 			setCOD_CTA(null);
 			
 			// remover filhos - RD110
-			for (RD110 reg : getrD110())
-				reg.subtractCounter();
 			setrD110(new ArrayList<RD110>());
 
 			
 			// remover filhos - RD190
-			for (RD190 reg : getrD190())
-				reg.subtractCounter();
 			setrD190(new ArrayList<RD190>());
 
 		}
@@ -448,8 +423,6 @@ public class RD100 extends RegSped implements Comparable<Object> {
 			*/
 			
 			// remover filhos - RD110
-			for (RD110 reg : getrD110())
-				reg.subtractCounter();
 			setrD110(new ArrayList<RD110>());
 		}
 		
@@ -553,6 +526,22 @@ public class RD100 extends RegSped implements Comparable<Object> {
 	 */
 	public int compareTo(Object o) {
 		return compare(this, o);
+	}
+
+	public String getCOD_MUN_ORIG() {
+		return COD_MUN_ORIG;
+	}
+
+	public void setCOD_MUN_ORIG(String cOD_MUN_ORIG) {
+		COD_MUN_ORIG = cOD_MUN_ORIG;
+	}
+
+	public String getCOD_MUN_DEST() {
+		return COD_MUN_DEST;
+	}
+
+	public void setCOD_MUN_DEST(String cOD_MUN_DEST) {
+		COD_MUN_DEST = cOD_MUN_DEST;
 	}
 
 } // RD100

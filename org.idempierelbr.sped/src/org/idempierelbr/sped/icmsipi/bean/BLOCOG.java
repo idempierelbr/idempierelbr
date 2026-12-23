@@ -37,9 +37,6 @@ public class BLOCOG {
 	@XMLFieldProperties(needsValidation = true, id = "RG110")
 	private RG110 rG110;
 	
-	@XMLFieldProperties(needsValidation = true, id = "RG990")
-	private RG990 rG990;
-
 	public RG001 getrG001() {
 		return rG001;
 	}
@@ -56,14 +53,6 @@ public class BLOCOG {
 		this.rG110 = rG110;
 	}
 
-
-	public RG990 getrG990() {
-		return rG990;
-	}
-
-	public void setrG990(RG990 rG990) {
-		this.rG990 = rG990;
-	}
 
 	/**
 	 * To String
@@ -95,9 +84,6 @@ public class BLOCOG {
 				}
 			}
 		}
-
-		// counter
-		result.append(rG990);
 
 		//
 		return result.toString();

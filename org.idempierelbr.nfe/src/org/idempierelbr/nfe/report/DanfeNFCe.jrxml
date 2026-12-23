@@ -19,6 +19,9 @@
 		<parameter name="PreImpresso" class="java.lang.Boolean">
 			<defaultValueExpression><![CDATA[new Boolean(false)]]></defaultValueExpression>
 		</parameter>
+		<parameter name="comercial" class="java.lang.Boolean">
+			<defaultValueExpression><![CDATA[Boolean.FALSE]]></defaultValueExpression>
+		</parameter>
 		<queryString language="xPath">
 			<![CDATA[//det]]>
 		</queryString>
@@ -91,6 +94,66 @@
 		<field name="nItem" class="java.lang.String">
 			<fieldDescription><![CDATA[@nItem]]></fieldDescription>
 		</field>
+		<field name="itemVFrete" class="java.lang.String">
+			<fieldDescription><![CDATA[prod/vFrete]]></fieldDescription>
+		</field>
+		<field name="itemVSeg" class="java.lang.String">
+			<fieldDescription><![CDATA[prod/vSeg]]></fieldDescription>
+		</field>
+		<field name="itemVOutro" class="java.lang.String">
+			<fieldDescription><![CDATA[prod/vOutro]]></fieldDescription>
+		</field>
+		<field name="vIBSUF" class="java.lang.String">
+			<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBS/gIBSUF/vIBSUF]]></fieldDescription>
+		</field>
+		<field name="vIBSMun" class="java.lang.String">
+			<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBS/gIBSMun/vIBSMun]]></fieldDescription>
+		</field>
+		<field name="vCBS" class="java.lang.String">
+			<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBS/gCBS/vCBS]]></fieldDescription>
+		</field>
+		<field name="vIS" class="java.lang.String">
+			<fieldDescription><![CDATA[imposto/IS/vIS]]></fieldDescription>
+		</field>
+		<!-- Preço comercial (NT 2026.010 v1.10, itens 4.8 a 4.11, e Manual do DANFE NFC-e v6.1, regra
+		     transitória do preço de gôndola): com o vNFTot diferente do vNF, o IBS, a CBS e o IS do item
+		     ficam fora do vProd, do frete, do seguro, das outras despesas e do desconto do XML. O DANFE
+		     mostra esses valores com os tributos, repartidos na proporção de cada um, como o inverso da
+		     extração do LBR (TotalIBSCBS.liquido): o arredondamento fica no produto, e o item fecha com o
+		     vItem. Sem vNFTot (2026), ou com os tributos já no vNF, valem os valores do XML. -->
+		<variable name="tribItem" class="java.math.BigDecimal">
+			<variableExpression><![CDATA[!$P{comercial} ? java.math.BigDecimal.ZERO : new java.math.BigDecimal($F{vIBSUF} == null ? "0" : $F{vIBSUF}).add(new java.math.BigDecimal($F{vIBSMun} == null ? "0" : $F{vIBSMun})).add(new java.math.BigDecimal($F{vCBS} == null ? "0" : $F{vCBS})).add(new java.math.BigDecimal($F{vIS} == null ? "0" : $F{vIS}))]]></variableExpression>
+		</variable>
+		<variable name="liqItem" class="java.math.BigDecimal">
+			<variableExpression><![CDATA[new java.math.BigDecimal($F{valorTotal} == null ? "0" : $F{valorTotal}).subtract(new java.math.BigDecimal($F{ldesconto} == null ? "0" : $F{ldesconto})).add(new java.math.BigDecimal($F{itemVFrete} == null ? "0" : $F{itemVFrete})).add(new java.math.BigDecimal($F{itemVSeg} == null ? "0" : $F{itemVSeg})).add(new java.math.BigDecimal($F{itemVOutro} == null ? "0" : $F{itemVOutro}))]]></variableExpression>
+		</variable>
+		<variable name="descCom" class="java.math.BigDecimal">
+			<variableExpression><![CDATA[$V{tribItem}.signum() == 0 || $V{liqItem}.signum() <= 0 ? new java.math.BigDecimal($F{ldesconto} == null ? "0" : $F{ldesconto}) : new java.math.BigDecimal($F{ldesconto} == null ? "0" : $F{ldesconto}).multiply($V{liqItem}.add($V{tribItem})).divide($V{liqItem}, 2, java.math.RoundingMode.HALF_UP)]]></variableExpression>
+		</variable>
+		<variable name="freteCom" class="java.math.BigDecimal">
+			<variableExpression><![CDATA[$V{tribItem}.signum() == 0 || $V{liqItem}.signum() <= 0 ? new java.math.BigDecimal($F{itemVFrete} == null ? "0" : $F{itemVFrete}) : new java.math.BigDecimal($F{itemVFrete} == null ? "0" : $F{itemVFrete}).multiply($V{liqItem}.add($V{tribItem})).divide($V{liqItem}, 2, java.math.RoundingMode.HALF_UP)]]></variableExpression>
+		</variable>
+		<variable name="segCom" class="java.math.BigDecimal">
+			<variableExpression><![CDATA[$V{tribItem}.signum() == 0 || $V{liqItem}.signum() <= 0 ? new java.math.BigDecimal($F{itemVSeg} == null ? "0" : $F{itemVSeg}) : new java.math.BigDecimal($F{itemVSeg} == null ? "0" : $F{itemVSeg}).multiply($V{liqItem}.add($V{tribItem})).divide($V{liqItem}, 2, java.math.RoundingMode.HALF_UP)]]></variableExpression>
+		</variable>
+		<variable name="outroCom" class="java.math.BigDecimal">
+			<variableExpression><![CDATA[$V{tribItem}.signum() == 0 || $V{liqItem}.signum() <= 0 ? new java.math.BigDecimal($F{itemVOutro} == null ? "0" : $F{itemVOutro}) : new java.math.BigDecimal($F{itemVOutro} == null ? "0" : $F{itemVOutro}).multiply($V{liqItem}.add($V{tribItem})).divide($V{liqItem}, 2, java.math.RoundingMode.HALF_UP)]]></variableExpression>
+		</variable>
+		<variable name="prodCom" class="java.math.BigDecimal">
+			<variableExpression><![CDATA[$V{tribItem}.signum() == 0 || $V{liqItem}.signum() <= 0 ? new java.math.BigDecimal($F{valorTotal} == null ? "0" : $F{valorTotal}) : $V{liqItem}.add($V{tribItem}).add($V{descCom}).subtract($V{freteCom}).subtract($V{segCom}).subtract($V{outroCom})]]></variableExpression>
+		</variable>
+		<variable name="unitCom" class="java.math.BigDecimal">
+			<variableExpression><![CDATA[$V{tribItem}.signum() != 0 && $F{quantidadeComercial} != null && new java.math.BigDecimal($F{quantidadeComercial}).signum() != 0 ? $V{prodCom}.divide(new java.math.BigDecimal($F{quantidadeComercial}), 10, java.math.RoundingMode.HALF_UP) : new java.math.BigDecimal($F{valorUnitarioComercial})]]></variableExpression>
+		</variable>
+		<variable name="sumProdCom" class="java.math.BigDecimal" calculation="Sum">
+			<variableExpression><![CDATA[$V{prodCom}]]></variableExpression>
+		</variable>
+		<variable name="sumDescCom" class="java.math.BigDecimal" calculation="Sum">
+			<variableExpression><![CDATA[$V{descCom}]]></variableExpression>
+		</variable>
+		<variable name="sumAcrescCom" class="java.math.BigDecimal" calculation="Sum">
+			<variableExpression><![CDATA[$V{freteCom}.add($V{segCom}).add($V{outroCom})]]></variableExpression>
+		</variable>
 	</subDataset>
 	<subDataset name="pagamentos" uuid="1578a218-3fb7-4aef-ae21-4e6142002704">
 		<queryString language="xPath">
@@ -178,6 +241,9 @@
 	<field name="valorTotalNota" class="java.lang.String">
 		<fieldDescription><![CDATA[/nfeProc/NFe/infNFe/total/ICMSTot/vNF]]></fieldDescription>
 	</field>
+	<field name="vNFTot" class="java.lang.String">
+		<fieldDescription><![CDATA[/nfeProc/NFe/infNFe/total/vNFTot]]></fieldDescription>
+	</field>
 	<field name="totVDesc" class="java.lang.String">
 		<fieldDescription><![CDATA[/nfeProc/NFe/infNFe/total/ICMSTot/vDesc]]></fieldDescription>
 	</field>
@@ -253,6 +319,12 @@
 	<variable name="fmtValor" class="java.text.DecimalFormat" calculation="System">
 		<initialValueExpression><![CDATA[new java.text.DecimalFormat("#,##0.00", new java.text.DecimalFormatSymbols(new java.util.Locale("pt", "BR")))]]></initialValueExpression>
 	</variable>
+	<!-- Preço comercial: ver o subDataset detalhes. As somas vêm da lista de itens. A condição
+	     (vNFTot diferente do vNF) fica escrita nos campos, e não numa variável: o cabeçalho de grupo
+	     é avaliado antes de as variáveis do registro serem calculadas. -->
+	<variable name="totProdCom" class="java.math.BigDecimal" calculation="System"/>
+	<variable name="totDescCom" class="java.math.BigDecimal" calculation="System"/>
+	<variable name="totAcrescCom" class="java.math.BigDecimal" calculation="System"/>
 	<group name="group">
 		<groupExpression><![CDATA[$F{nNF}]]></groupExpression>
 		<groupHeader>
@@ -266,7 +338,13 @@
 					</reportElement>
 					<jr:list xmlns:jr="http://jasperreports.sourceforge.net/jasperreports/components" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports/components http://jasperreports.sourceforge.net/xsd/components.xsd" printOrder="Vertical">
 						<datasetRun subDataset="detalhes" uuid="d0cfe676-781a-44aa-8e97-6e03688dd3c1">
+							<datasetParameter name="comercial">
+								<datasetParameterExpression><![CDATA[($F{vNFTot} != null && new java.math.BigDecimal($F{vNFTot}).compareTo(new java.math.BigDecimal($F{valorTotalNota})) != 0)]]></datasetParameterExpression>
+							</datasetParameter>
 							<dataSourceExpression><![CDATA[((net.sf.jasperreports.engine.data.JRXmlDataSource)$P{REPORT_DATA_SOURCE}).subDataSource("//det")]]></dataSourceExpression>
+							<returnValue fromVariable="sumProdCom" toVariable="totProdCom"/>
+							<returnValue fromVariable="sumDescCom" toVariable="totDescCom"/>
+							<returnValue fromVariable="sumAcrescCom" toVariable="totAcrescCom"/>
 						</datasetRun>
 						<jr:listContents height="22" width="226">
 							<textField isStretchWithOverflow="true" pattern="" isBlankWhenNull="true">
@@ -288,7 +366,7 @@
 								<textElement textAlignment="Right" verticalAlignment="Middle">
 									<font fontName="Liberation Sans" size="7"/>
 								</textElement>
-								<textFieldExpression><![CDATA[$F{unidadeComercial}.toString().equals($F{unidadeTributaria}.toString()) ? (new DecimalFormat("#,##0.00##")).format(new Double($F{valorUnitarioComercial})) : (new DecimalFormat("#,##0.00##")).format(new Double($F{valorUnitarioComercial})) + "\n" + (new DecimalFormat("#,##0.00##")).format(new Double($F{valorUnitarioTributario}))]]></textFieldExpression>
+								<textFieldExpression><![CDATA[$F{unidadeComercial}.toString().equals($F{unidadeTributaria}.toString()) ? (new DecimalFormat("#,##0.00##")).format($V{unitCom}) : (new DecimalFormat("#,##0.00##")).format($V{unitCom}) + "\n" + (new DecimalFormat("#,##0.00##")).format(new Double($F{valorUnitarioTributario}))]]></textFieldExpression>
 							</textField>
 							<textField isStretchWithOverflow="true" pattern="#,##0.00" isBlankWhenNull="true">
 								<reportElement key="textField-8" positionType="FixRelativeToBottom" mode="Transparent" x="159" y="12" width="64" height="9" uuid="2d1f09d3-3c02-46ca-bfc5-27cc01222b3f">
@@ -298,7 +376,7 @@
 								<textElement textAlignment="Right" verticalAlignment="Middle">
 									<font fontName="Liberation Sans" size="7"/>
 								</textElement>
-								<textFieldExpression><![CDATA[new Double($F{valorTotal})]]></textFieldExpression>
+								<textFieldExpression><![CDATA[$V{prodCom}]]></textFieldExpression>
 							</textField>
 							<textField isStretchWithOverflow="true" isBlankWhenNull="true">
 								<reportElement key="textField-2" mode="Transparent" x="16" y="3" width="210" height="9" uuid="d400bdca-d9c9-4959-9222-17a66f0e51a9"/>
@@ -340,7 +418,7 @@
 					<textElement textAlignment="Right" verticalAlignment="Middle">
 						<font fontName="Liberation Sans" size="8"/>
 					</textElement>
-					<textFieldExpression><![CDATA[new Double($F{valorTotalProduto})]]></textFieldExpression>
+					<textFieldExpression><![CDATA[($F{vNFTot} != null && new java.math.BigDecimal($F{vNFTot}).compareTo(new java.math.BigDecimal($F{valorTotalNota})) != 0) ? $V{totProdCom} : new java.math.BigDecimal($F{valorTotalProduto})]]></textFieldExpression>
 				</textField>
 				<!-- Desconto, acréscimos e valor a pagar (Manual de Padrões do DANFE NFC-e, item 3.1.3): as duas primeiras linhas só quando houver valor. -->
 				<staticText>
@@ -359,7 +437,7 @@
 					<textElement textAlignment="Right" verticalAlignment="Middle">
 						<font fontName="Liberation Sans" size="8"/>
 					</textElement>
-					<textFieldExpression class="java.math.BigDecimal"><![CDATA[new java.math.BigDecimal($F{totVDesc}).negate()]]></textFieldExpression>
+					<textFieldExpression class="java.math.BigDecimal"><![CDATA[(($F{vNFTot} != null && new java.math.BigDecimal($F{vNFTot}).compareTo(new java.math.BigDecimal($F{valorTotalNota})) != 0) ? $V{totDescCom} : new java.math.BigDecimal($F{totVDesc})).negate()]]></textFieldExpression>
 				</textField>
 				<staticText>
 					<reportElement positionType="Float" x="0" y="49" width="100" height="13" isRemoveLineWhenBlank="true" uuid="fcd2ddb2-012b-4ef6-acdc-a669ec7ec51c">
@@ -377,7 +455,7 @@
 					<textElement textAlignment="Right" verticalAlignment="Middle">
 						<font fontName="Liberation Sans" size="8"/>
 					</textElement>
-					<textFieldExpression class="java.math.BigDecimal"><![CDATA[new java.math.BigDecimal($F{totVFrete}).add(new java.math.BigDecimal($F{totVSeg})).add(new java.math.BigDecimal($F{totVOutro}))]]></textFieldExpression>
+					<textFieldExpression class="java.math.BigDecimal"><![CDATA[($F{vNFTot} != null && new java.math.BigDecimal($F{vNFTot}).compareTo(new java.math.BigDecimal($F{valorTotalNota})) != 0) ? $V{totAcrescCom} : new java.math.BigDecimal($F{totVFrete}).add(new java.math.BigDecimal($F{totVSeg})).add(new java.math.BigDecimal($F{totVOutro}))]]></textFieldExpression>
 				</textField>
 				<staticText>
 					<reportElement positionType="Float" x="0" y="62" width="100" height="13" uuid="e633800b-e568-4433-a4da-08e4563daead"/>
@@ -391,7 +469,7 @@
 					<textElement textAlignment="Right" verticalAlignment="Middle">
 						<font fontName="Liberation Sans" size="9" isBold="true"/>
 					</textElement>
-					<textFieldExpression class="java.math.BigDecimal"><![CDATA[new java.math.BigDecimal($F{valorTotalNota})]]></textFieldExpression>
+					<textFieldExpression class="java.math.BigDecimal"><![CDATA[new java.math.BigDecimal($F{vNFTot} != null ? $F{vNFTot} : $F{valorTotalNota})]]></textFieldExpression>
 				</textField>
 				<staticText>
 					<reportElement positionType="Float" x="0" y="75" width="100" height="13" uuid="014b39f2-cd87-4056-a522-3cc4e3b0eaf6"/>

@@ -25,7 +25,8 @@ Import-Package: org.adempiere.webui.component,
  org.adempiere.webui.theme,
  org.adempiere.webui.window,
  org.osgi.service.event;version="1.3.0"
-Export-Package: org.idempierelbr.tax.model,
+Export-Package: org.idempierelbr.tax.cost,
+ org.idempierelbr.tax.model,
  org.idempierelbr.tax.provider
 Bundle-ActivationPolicy: lazy
 Bundle-ClassPath: .

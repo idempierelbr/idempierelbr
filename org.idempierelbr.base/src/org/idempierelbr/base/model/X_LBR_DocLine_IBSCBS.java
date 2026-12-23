@@ -33,7 +33,7 @@ public class X_LBR_DocLine_IBSCBS extends PO implements I_LBR_DocLine_IBSCBS, I_
 	/**
 	 *
 	 */
-	private static final long serialVersionUID = 20261124L;
+	private static final long serialVersionUID = 20261218L;
 
     /** Standard Constructor */
     public X_LBR_DocLine_IBSCBS (Properties ctx, int LBR_DocLine_IBSCBS_ID, String trxName)
@@ -134,6 +134,44 @@ public class X_LBR_DocLine_IBSCBS extends PO implements I_LBR_DocLine_IBSCBS, I_
         .append(get_ID()).append("]");
       return sb.toString();
     }
+
+	/** Set Valor da CBS (Simples).
+		@param LBR_CBSSN_TaxAmt Valor da CBS do optante do Simples Nacional (vCBSSN).
+	*/
+	public void setLBR_CBSSN_TaxAmt (BigDecimal LBR_CBSSN_TaxAmt)
+	{
+		set_Value (COLUMNNAME_LBR_CBSSN_TaxAmt, LBR_CBSSN_TaxAmt);
+	}
+
+	/** Get Valor da CBS (Simples).
+		@return Valor da CBS do optante do Simples Nacional (vCBSSN).
+	  */
+	public BigDecimal getLBR_CBSSN_TaxAmt()
+	{
+		BigDecimal bd = (BigDecimal)get_Value(COLUMNNAME_LBR_CBSSN_TaxAmt);
+		if (bd == null)
+			 return Env.ZERO;
+		return bd;
+	}
+
+	/** Set Alíquota Efetiva da CBS (Simples).
+		@param LBR_CBSSN_TaxRate Alíquota efetiva da CBS para o optante do Simples Nacional (pCBSSN), em percentual.
+	*/
+	public void setLBR_CBSSN_TaxRate (BigDecimal LBR_CBSSN_TaxRate)
+	{
+		set_Value (COLUMNNAME_LBR_CBSSN_TaxRate, LBR_CBSSN_TaxRate);
+	}
+
+	/** Get Alíquota Efetiva da CBS (Simples).
+		@return Alíquota efetiva da CBS para o optante do Simples Nacional (pCBSSN), em percentual.
+	  */
+	public BigDecimal getLBR_CBSSN_TaxRate()
+	{
+		BigDecimal bd = (BigDecimal)get_Value(COLUMNNAME_LBR_CBSSN_TaxRate);
+		if (bd == null)
+			 return Env.ZERO;
+		return bd;
+	}
 
 	/** Set Price includes Tax.
 		@param LBR_CBS_IsTaxIncluded Tax is included in the price 
@@ -506,6 +544,44 @@ public class X_LBR_DocLine_IBSCBS extends PO implements I_LBR_DocLine_IBSCBS, I_
 	public String getLBR_DocLine_IBSCBS_UU()
 	{
 		return (String)get_Value(COLUMNNAME_LBR_DocLine_IBSCBS_UU);
+	}
+
+	/** Set Valor do IBS (Simples).
+		@param LBR_IBSSN_TaxAmt Valor do IBS do optante do Simples Nacional (vIBSSN).
+	*/
+	public void setLBR_IBSSN_TaxAmt (BigDecimal LBR_IBSSN_TaxAmt)
+	{
+		set_Value (COLUMNNAME_LBR_IBSSN_TaxAmt, LBR_IBSSN_TaxAmt);
+	}
+
+	/** Get Valor do IBS (Simples).
+		@return Valor do IBS do optante do Simples Nacional (vIBSSN).
+	  */
+	public BigDecimal getLBR_IBSSN_TaxAmt()
+	{
+		BigDecimal bd = (BigDecimal)get_Value(COLUMNNAME_LBR_IBSSN_TaxAmt);
+		if (bd == null)
+			 return Env.ZERO;
+		return bd;
+	}
+
+	/** Set Alíquota Efetiva do IBS (Simples).
+		@param LBR_IBSSN_TaxRate Alíquota efetiva do IBS para o optante do Simples Nacional (pIBSSN), em percentual.
+	*/
+	public void setLBR_IBSSN_TaxRate (BigDecimal LBR_IBSSN_TaxRate)
+	{
+		set_Value (COLUMNNAME_LBR_IBSSN_TaxRate, LBR_IBSSN_TaxRate);
+	}
+
+	/** Get Alíquota Efetiva do IBS (Simples).
+		@return Alíquota efetiva do IBS para o optante do Simples Nacional (pIBSSN), em percentual.
+	  */
+	public BigDecimal getLBR_IBSSN_TaxRate()
+	{
+		BigDecimal bd = (BigDecimal)get_Value(COLUMNNAME_LBR_IBSSN_TaxRate);
+		if (bd == null)
+			 return Env.ZERO;
+		return bd;
 	}
 
 	/** Set Price includes Tax.
@@ -913,5 +989,34 @@ public class X_LBR_DocLine_IBSCBS extends PO implements I_LBR_DocLine_IBSCBS, I_
 		if (bd == null)
 			 return Env.ZERO;
 		return bd;
+	}
+
+	/** LBR_cAtivSN AD_Reference_ID=800137 */
+	public static final int LBR_CATIVSN_AD_Reference_ID=800137;
+	/** Revenda ou venda de industrializados - Anexo I = 01 */
+	public static final String LBR_CATIVSN_RevendaOuVendaDeIndustrializados_AnexoI = "01";
+	/** Demais bens materiais, sem ICMS - Anexo I = 02 */
+	public static final String LBR_CATIVSN_DemaisBensMateriaisSemICMS_AnexoI = "02";
+	/** Industrializados com incentivo na ZFM - Anexo II = 03 */
+	public static final String LBR_CATIVSN_IndustrializadosComIncentivoNaZFM_AnexoII = "03";
+	/** Demais bens com incentivo na ZFM, sem ICMS - Anexo II = 04 */
+	public static final String LBR_CATIVSN_DemaisBensComIncentivoNaZFMSemICMS_AnexoII = "04";
+	/** Operações não tributáveis = 90 */
+	public static final String LBR_CATIVSN_OperaçõesNãoTributáveis = "90";
+	/** Set Código de Atividade do Simples Nacional.
+		@param LBR_cAtivSN Código de atividade do Simples Nacional do item (NT 2026.005, campo cAtivSN), usado no cálculo do IBS e da CBS do optante.
+	*/
+	public void setLBR_cAtivSN (String LBR_cAtivSN)
+	{
+
+		set_Value (COLUMNNAME_LBR_cAtivSN, LBR_cAtivSN);
+	}
+
+	/** Get Código de Atividade do Simples Nacional.
+		@return Código de atividade do Simples Nacional do item (NT 2026.005, campo cAtivSN), usado no cálculo do IBS e da CBS do optante.
+	  */
+	public String getLBR_cAtivSN()
+	{
+		return (String)get_Value(COLUMNNAME_LBR_cAtivSN);
 	}
 }

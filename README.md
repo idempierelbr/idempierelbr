@@ -69,7 +69,7 @@ nacional.
 | `org.idempierelbr.tax` | Motor de cálculo dos tributos: provedor de imposto, matrizes, definição de impostos, diálogo de ajuste manual, contabilização do imposto. |
 | `org.idempierelbr.nfe` | NF-e e NFC-e: geração e assinatura do XML, comunicação com a SEFAZ, eventos, DANFE, recepção e importação de DF-e. |
 | `org.idempierelbr.nfs` | NFS-e (RPS): estrutura de emissão, lote, cancelamento e envio, no padrão ABRASF. |
-| `org.idempierelbr.sped` | SPED EFD ICMS/IPI e EFD Contribuições, com apuração de imposto. |
+| `org.idempierelbr.sped` | SPED EFD ICMS/IPI, com apuração de imposto. |
 | `org.idempierelbr.open-items` | Boleto bancário, geração e retorno de arquivos CNAB, instruções bancárias. |
 | `org.idempierelbr.cnab240` + `…febraban`, `…bancodobrasil`, `…banrisul`, `…bradesco`, `…caixa`, `…itau`, `…santander`, `…sicoob` | Layouts CNAB 240 por banco, cada um em seu bundle, plugáveis por `IBankCollectionFactory`. |
 | `org.idempierelbr.jasperfonts` | Fragmento de fontes para o JasperReports (DANFE e boleto saem com a fonte certa). |
@@ -122,8 +122,8 @@ pedido, na fatura, na remessa e na RMA, como parte do fluxo normal do ERP.
 - **Distribuir Valor aos Detalhes** — rateia frete, seguro, desconto ou despesa
   acessória entre as linhas, na proporção certa e com tratamento do resíduo de
   arredondamento.
-- **Declaração de Importação (DI)** — DI, adições e vínculo com o produto,
-  incluindo a FCI (número de controle por item).
+- **Declaração de Importação (DUIMP e DI)** — itens, tributos e vínculo com o
+  produto e o exportador, incluindo a FCI (número de controle por item).
 
 ![Diálogo de impostos com CST e Classificação Tributária de IBS/CBS](docs/img/definicao-impostos.png)
 
@@ -141,6 +141,12 @@ Layout **NF-e 4.00**, modelos **55** (NF-e) e **65** (NFC-e).
   intermediador, comércio exterior.
 - **Gerar Nota Fiscal** — cria a Nota Fiscal a partir do Pedido, da Fatura, da
   Remessa ou da RMA, trazendo os impostos já calculados.
+- **Nota Fiscal de importação pela DUIMP** — **Importar DUIMP** busca a declaração
+  no Portal Único Siscomex, com a chave de acesso do importador (**Configuração
+  do Portal Único**), e **Gerar NF-e de Importação** cria a nota de entrada, uma por
+  exportador, com os valores e tributos da declaração. O ICMS é calculado pela
+  Definição de Impostos. O Pedido de Compra na moeda do exportador sai da própria
+  Nota Fiscal.
 - **Certificado Digital** — cadastro de A1 (PKCS#12), A3/token (PKCS#11), JKS
   ou TrustStore da ICP-Brasil, com processo de validação e geração dos
   certificados dos web services da SEFAZ.
@@ -220,6 +226,24 @@ schemas do pacote de liberação **PL_010h v1.03** do Portal da NF-e:
   operações originadas fora da ZFM/ALC (200022 e 200024), o IBS/CBS sai zerado e
   o XML informa como a operação seria tributada sem a condição, a partir da CST e
   da cClassTrib regulares informadas na Definição de Impostos.
+- **Total do documento a partir de 2027** — no regime regular, o IBS, a CBS e o
+  IS compõem o total do pedido, da fatura, da RMA e da Nota Fiscal: somados ao
+  preço quando a lista de preços não inclui imposto, ou extraídos dele quando
+  inclui. A NF-e informa o `vNF` sem eles, o `vNFTot` com eles e o `vItem` de cada
+  item. O DANFE (retrato e NFC-e) imprime o preço comercial, com os tributos, e o
+  `vNFTot` como valor total da nota (regra transitória da NT 2026.010 v1.10); a
+  recepção de DF-e e a fatura gerada do DF-e tomam o `vNFTot` como total da nota de
+  terceiro. Onde o Fisco estadual exige o IBS e a CBS na base do ICMS, ligue a
+  SysConfig `LBR_ICMS_BASE_INCLUDES_IBSCBS` na organização
+  (ver [docs/sysconfig.md](docs/sysconfig.md)).
+- **Simples Nacional a partir de 2027** (NT 2026.005) — o optante do Simples
+  (CRT 1) não calcula o IBS/CBS do regime regular: a NF-e informa o
+  **Código de Atividade do Simples Nacional** de cada item (campo do produto) e o
+  grupo `gTribSN`, com o IBS e a CBS do Simples calculados como na calculadora da
+  Receita, pelo tipo de receita bruta da cClassTrib e pela alíquota efetiva do
+  PGDAS-D do mês, cadastrada por organização e anexo na janela
+  **Alíquota Efetiva do Simples Nacional**. Sem o código de atividade ou sem a
+  alíquota do mês, o pedido e a fatura avisam e a Nota Fiscal não completa.
 - **NF-e de Débito e de Crédito** (`finNFe` 5 e 6) — os 13 tipos da NT, com as
   regras de referência, direção e tributos admitidos de cada um; o processo
   **Generate Debit/Credit NF-e** monta a nota como réplica proporcional do
@@ -266,8 +290,8 @@ schemas do pacote de liberação **PL_010h v1.03** do Portal da NF-e:
 
 - **Gerador SPED EFD** — geração do arquivo, com **Configuração do SPED** por
   organização.
-- **EFD ICMS/IPI** — blocos 0, C, D, E, G, H, 1 e 9.
-- **EFD Contribuições (PIS/COFINS)** — blocos 0, A, C, D, F, M, 1 e 9.
+- **EFD ICMS/IPI** — blocos 0, B, C, D, E, G, H, K, 1 e 9, nos leiautes 020
+  (2026) e 021 (2027). Os blocos B, G e K saem sem movimento.
 - **Apuração de ICMS e IPI** — janela e processo de apuração, que alimenta o
   bloco E.
 - Os documentos fiscais que alimentam o SPED são lidos dos registros do próprio
@@ -296,7 +320,7 @@ Cada branch do LBR acompanha uma versão do iDempiere:
 
 - Banco de dados: **PostgreSQL** (o seed distribuído é `iDempiere_pg.jar`).
 - Layouts fiscais: NF-e/NFC-e 4.00 com NT 2025.002 (IBS/CBS/IS), CNAB 240,
-  SPED EFD ICMS/IPI e EFD Contribuições, NFS-e padrão ABRASF.
+  SPED EFD ICMS/IPI, NFS-e padrão ABRASF.
 
 ## Instalação
 

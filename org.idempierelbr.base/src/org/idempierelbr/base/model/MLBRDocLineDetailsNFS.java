@@ -1,26 +1,23 @@
 package org.idempierelbr.base.model;
 
-import java.math.BigDecimal;
-import java.sql.PreparedStatement;
 import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Properties;
-import java.util.logging.Level;
 
-import org.compiere.model.MProduct;
 import org.compiere.model.PO;
-import org.compiere.util.CLogger;
-import org.compiere.util.DB;
-import org.compiere.util.Env;
 
-public class MLBRDocLineDetailsNFS extends MLBRDocLineDetailsTax implements IDocLineDetails{
+/**
+ * 	Detalhes da NFS-e. Existia porque a classe do documento ficava em outro plugin; hoje não
+ * 	acrescenta nada à {@link MLBRDocLineDetails} e é mantida pelos plugins que a usam.
+ *
+ * 	@deprecated use {@link MLBRDocLineDetails}, com {@link MLBRDocLineDetails#getOfPO} e
+ * 		{@link MLBRDocLineDetails#createFromPO}
+ */
+@Deprecated
+public class MLBRDocLineDetailsNFS extends MLBRDocLineDetailsTax {
 	/**
 	 * 
 	 */
 	private static final long serialVersionUID = 5436412104911684345L;
-	private static final CLogger log = CLogger.getCLogger(MLBRDocLineDetailsNFS.class);
 
 	/**
 	 *  Default Constructor
@@ -47,21 +44,16 @@ public class MLBRDocLineDetailsNFS extends MLBRDocLineDetailsTax implements IDoc
 	/**
 	 * 	Create new Doc Line Details record from a given PO.
 	 * 	@param po line
-	 *	@return true if it could be created successfully
+	 *	@return existing details of the line or a new one, not saved
 	 */
 	public static MLBRDocLineDetailsNFS createFromPO (PO po)
-	{	
-		MLBRDocLineDetailsNFS details;
-		details = getOfPO(po);
+	{
+		MLBRDocLineDetailsNFS details = getOfPO(po);
 		
-		if (details != null)
-			return details;		
-		
-		String columnName = po.get_TableName() + "_ID";
-		
-		details = new MLBRDocLineDetailsNFS(po.getCtx(), 0, po.get_TrxName());		
-		details.setAD_Org_ID(po.getAD_Org_ID());
-		details.set_ValueOfColumn(columnName, po.get_ID());
+		if (details == null) {
+			details = new MLBRDocLineDetailsNFS(po.getCtx(), 0, po.get_TrxName());
+			details.setPO(po);
+		}
 		
 		return details;
 	}
@@ -69,108 +61,11 @@ public class MLBRDocLineDetailsNFS extends MLBRDocLineDetailsTax implements IDoc
 	/**
 	 * 	Get Brazilian Doc Line Details of a given PO.
 	 * 	@param po persistent object
-	 *	@return details
+	 *	@return details or null
 	 */
 	public static MLBRDocLineDetailsNFS getOfPO (PO po)
-	{	
-		String sql =  " SELECT LBR_DocLine_Details_ID"
-			+ " FROM LBR_DocLine_Details"
-			+ " WHERE " + po.get_TableName() + "_ID=?";
-		
-		PreparedStatement pstmt = null;
-		ResultSet rs = null;
-		try	{
-			pstmt = DB.prepareStatement(sql, po.get_TrxName());
-			pstmt.setInt(1, po.get_ID());
-			rs = pstmt.executeQuery();
-			while (rs.next()) {	
-				MLBRDocLineDetailsNFS details = new MLBRDocLineDetailsNFS(po.getCtx(), rs.getInt("LBR_DocLine_Details_ID"), po.get_TrxName());
-				return details;
-			}
-		}
-		catch (SQLException e)
-		{
-			log.log(Level.SEVERE, "Couldn't get LBR_DocLine_Details of PO " + po, e);
-		}
-		finally
-		{
-			DB.close(rs, pstmt);
-			rs = null; pstmt = null;
-		}
-		
-		return null;
+	{
+		int LBR_DocLine_Details_ID = getIDOfPO(po);
+		return LBR_DocLine_Details_ID > 0 ? new MLBRDocLineDetailsNFS(po.getCtx(), LBR_DocLine_Details_ID, po.get_TrxName()) : null;
 	}
-	
-	public void populateFromPO(PO po) {
-		super.populateFromPO(po);
-		
-		if (po instanceof MLBRNFS) {
-			
-			setAD_Org_ID(po.getAD_Org_ID());
-			MProduct product = new MProduct(po.getCtx(), po.get_ValueAsInt("M_Product_ID"), po.get_TrxName());
-			
-			if (product.get_ID() > 0) {
-				setProductValue(product.getValue());
-				setProductName(product.getName());
-				setLBR_UOMTax_ID(product.get_ValueAsInt("C_UOM_ID"));
-				
-				if (product.getProductType().equals(MProduct.PRODUCTTYPE_Service))
-					setLBR_TaxationType(MLBRDocLineDetailsNFS.LBR_TAXATIONTYPE_ISSQN);
-				else
-					setLBR_TaxationType(MLBRDocLineDetailsNFS.LBR_TAXATIONTYPE_ICMS);
-			}  else {
-				setProductValue(null);
-				setProductName(null);
-				setLBR_NCM_ID(0);
-				setLBR_UPCTax(null);
-				setLBR_TaxationType(null);
-			}
-			
-			setLBR_QtyTax((BigDecimal)po.get_Value("Qty"));
-			setLBR_PriceTax((BigDecimal)po.get_Value("Price"));
-				
-			// Calculate gross amount
-			setLBR_GrossAmt(((BigDecimal)po.get_Value("TotalLines")).add(getDiscountAmt() == null ? Env.ZERO : getDiscountAmt()));
-		}
-	}
-	
-	public boolean isDiscountPrinted(PO po) {
-		return false;
-	}
-	
-	/**
-	 * Calculate brazilian taxes
-	 * 
-	 * @param po LBR_NFS
-	 * @param
-	 * 
-	 */
-	public String calculateTaxes (PO po, PO poLine) {
-		
-		//
-		super.calculateTaxes(po,  poLine);
-		
-		// 
-		if (MLBRNFS.Table_Name.equals(po.get_TableName())) {
-			MLBRNFS nfs = (MLBRNFS) po;
-		
-			//
-			if (getLBR_Tax_ID() > 0) {
-				Map<String, BigDecimal> params = new HashMap<String, BigDecimal>();
-				params.put(MLBRTax.SISCOMEX, getLBR_SiscomexAmt());
-				params.put(MLBRTax.INSURANCE, getInsuredAmount());
-				params.put(MLBRTax.FREIGHT, getFreightAmt());
-				params.put(MLBRTax.OTHERCHARGES, getSurcharges());
-				params.put(MLBRTax.QTY, getLBR_QtyTax());
-				params.put(MLBRTax.AMT, getLBR_GrossAmt().subtract(getDiscountAmt() == null ? Env.ZERO : getDiscountAmt()));
-			
-				MLBRTax tax = new MLBRTax (getCtx(), getLBR_Tax_ID(), get_TrxName());
-				tax.calculate (nfs.isTaxIncluded(), nfs.getDateDoc(), params, nfs.getLBR_TransactionType());
-			}
-		}
-		
-		
-		return null;
-	}
-
 }

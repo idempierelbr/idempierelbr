@@ -103,9 +103,6 @@ public class RE500 extends RegSped {
 		// verificar se já existe
 		if(getrE510().contains(reg))
 		{
-			// subtrair contador
-			reg.subtractCounter();
-			
 			// somar valores
 			getrE510().get(getrE510().indexOf(reg)).addValues(reg);
 		}

@@ -32,8 +32,8 @@ public class RC195 extends RegSped {
 	@XMLFieldProperties(maxSize = 6, id = "COD_OBS")
 	private String COD_OBS;
 	
-	@XMLFieldProperties(id = "TXT", isMandatory = false)
-	private String TXT;
+	@XMLFieldProperties(id = "TXT_COMPL", isMandatory = false)
+	private String TXT_COMPL;
 
 	/**
 	 * Constructor
@@ -50,12 +50,12 @@ public class RC195 extends RegSped {
 		COD_OBS = cOD_OBS;
 	}
 
-	public String getTXT() {
-		return TXT;
+	public String getTXT_COMPL() {
+		return TXT_COMPL;
 	}
 
-	public void setTXT(String tXT) {
-		TXT = tXT;
+	public void setTXT_COMPL(String tXT_COMPL) {
+		TXT_COMPL = tXT_COMPL;
 	}
 
 	@Override

@@ -148,4 +148,25 @@ public class RD590 extends RegSped implements Comparable<Object> {
 		COD_OBS = cOD_OBS;
 	}
 
+	/**
+	 * Somar os valores de outra linha com a mesma combinação de CST, CFOP e alíquota
+	 */
+	public void addValues(RD590 other) {
+		this.VL_OPR        = getVL_OPR().add(other.getVL_OPR());
+		this.VL_BC_ICMS    = getVL_BC_ICMS().add(other.getVL_BC_ICMS());
+		this.VL_ICMS       = getVL_ICMS().add(other.getVL_ICMS());
+		this.VL_RED_BC     = getVL_RED_BC().add(other.getVL_RED_BC());
+	}
+
+	@Override
+	public boolean equals(Object obj) {
+		if (this == obj)
+			return true;
+		if (!super.equals(obj))
+			return false;
+		RD590 other = (RD590) obj;
+		return isSameKey(CST_ICMS, other.CST_ICMS) && isSameKey(CFOP, other.CFOP) 
+				&& isSameKey(ALIQ_ICMS, other.ALIQ_ICMS);
+	}
+
 } // RD590

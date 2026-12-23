@@ -62,6 +62,11 @@ public class R0460 extends RegSped {
 	}
 
 	@Override
+	public boolean equals(Object obj) {
+		return super.equals(obj) && isSameKey(COD_OBS, ((R0460) obj).COD_OBS);
+	}
+
+	@Override
 	public int compareTo(Object arg0) {
 		// TODO Auto-generated method stub
 		return 0;

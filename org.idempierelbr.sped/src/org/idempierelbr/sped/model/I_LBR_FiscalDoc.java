@@ -23,7 +23,7 @@ import org.compiere.util.KeyNamePair;
 
 /** Generated Interface for LBR_FiscalDoc
  *  @author iDempiere (generated) 
- *  @version Release 2.1
+ *  @version Release 13
  */
 @SuppressWarnings("all")
 public interface I_LBR_FiscalDoc 
@@ -32,8 +32,8 @@ public interface I_LBR_FiscalDoc
     /** TableName=LBR_FiscalDoc */
     public static final String Table_Name = "LBR_FiscalDoc";
 
-    /** AD_Table_ID=1000068 */
-    public static final int Table_ID = MTable.getTable_ID(Table_Name);
+    /** AD_Table_ID=800031 */
+    public static final int Table_ID = 800031;
 
     KeyNamePair Model = new KeyNamePair(Table_ID, Table_Name);
 
@@ -46,8 +46,8 @@ public interface I_LBR_FiscalDoc
     /** Column name AD_Client_ID */
     public static final String COLUMNNAME_AD_Client_ID = "AD_Client_ID";
 
-	/** Get Client.
-	  * Client/Tenant for this installation.
+	/** Get Tenant.
+	  * Tenant for this installation.
 	  */
 	public int getAD_Client_ID();
 
@@ -55,12 +55,12 @@ public interface I_LBR_FiscalDoc
     public static final String COLUMNNAME_AD_Org_ID = "AD_Org_ID";
 
 	/** Set Organization.
-	  * Organizational entity within client
+	  * Organizational entity within tenant
 	  */
 	public void setAD_Org_ID (int AD_Org_ID);
 
 	/** Get Organization.
-	  * Organizational entity within client
+	  * Organizational entity within tenant
 	  */
 	public int getAD_Org_ID();
 
@@ -77,6 +77,7 @@ public interface I_LBR_FiscalDoc
 	  */
 	public int getC_Invoice_ID();
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_Invoice getC_Invoice() throws RuntimeException;
 
     /** Column name Created */
@@ -162,6 +163,22 @@ public interface I_LBR_FiscalDoc
 	/** Get LBR_FiscalDoc_UU	  */
 	public String getLBR_FiscalDoc_UU();
 
+    /** Column name LBR_From_City_ID */
+    public static final String COLUMNNAME_LBR_From_City_ID = "LBR_From_City_ID";
+
+	/** Set Cidade (Origem).
+	  * Cidade de início da prestação do serviço de transporte
+	  */
+	public void setLBR_From_City_ID (int LBR_From_City_ID);
+
+	/** Get Cidade (Origem).
+	  * Cidade de início da prestação do serviço de transporte
+	  */
+	public int getLBR_From_City_ID();
+
+	@Deprecated(since="13") // use better methods with cache
+	public org.compiere.model.I_C_City getLBR_From_City() throws RuntimeException;
+
     /** Column name LBR_IndFrt */
     public static final String COLUMNNAME_LBR_IndFrt = "LBR_IndFrt";
 
@@ -170,6 +187,15 @@ public interface I_LBR_FiscalDoc
 
 	/** Get Tipo de Frete	  */
 	public String getLBR_IndFrt();
+
+    /** Column name LBR_NFNo */
+    public static final String COLUMNNAME_LBR_NFNo = "LBR_NFNo";
+
+	/** Set Fiscal Document Number	  */
+	public void setLBR_NFNo (String LBR_NFNo);
+
+	/** Get Fiscal Document Number	  */
+	public String getLBR_NFNo();
 
     /** Column name LBR_NFeModel */
     public static final String COLUMNNAME_LBR_NFeModel = "LBR_NFeModel";
@@ -198,14 +224,21 @@ public interface I_LBR_FiscalDoc
 	/** Get Sub série	  */
 	public String getLBR_NFeSubSerie();
 
-    /** Column name LBR_NFNo */
-    public static final String COLUMNNAME_LBR_NFNo = "LBR_NFNo";
+    /** Column name LBR_To_City_ID */
+    public static final String COLUMNNAME_LBR_To_City_ID = "LBR_To_City_ID";
 
-	/** Set Fiscal Document Number	  */
-	public void setLBR_NFNo (String LBR_NFNo);
+	/** Set City (To).
+	  * Receiving City
+	  */
+	public void setLBR_To_City_ID (int LBR_To_City_ID);
 
-	/** Get Fiscal Document Number	  */
-	public String getLBR_NFNo();
+	/** Get City (To).
+	  * Receiving City
+	  */
+	public int getLBR_To_City_ID();
+
+	@Deprecated(since="13") // use better methods with cache
+	public org.compiere.model.I_C_City getLBR_To_City() throws RuntimeException;
 
     /** Column name LBR_TpAssinante */
     public static final String COLUMNNAME_LBR_TpAssinante = "LBR_TpAssinante";

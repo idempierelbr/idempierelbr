@@ -4,8 +4,8 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
-import java.util.Map.Entry;
 import java.util.logging.Level;
 
 import org.compiere.model.I_C_TaxProvider;
@@ -29,6 +29,8 @@ import org.idempierelbr.base.model.MLBRNotaFiscal;
 import org.idempierelbr.base.model.MLBRNotaFiscalLine;
 import org.idempierelbr.base.model.MLBRNotaFiscalTax;
 import org.idempierelbr.base.model.MLBRTax;
+import org.idempierelbr.base.model.MLBRTaxLine;
+import org.idempierelbr.base.model.MLBRTaxName;
 import org.idempierelbr.nfe.util.NFeLineUtil;
 import org.idempierelbr.tax.provider.TaxProviderFactory;
 
@@ -65,6 +67,8 @@ public class NFTaxProvider implements ITaxProviderNfe {
 		
 		// Taxes
 		Map<Integer, MLBRNotaFiscalTax> nfTaxList = new HashMap<Integer, MLBRNotaFiscalTax>();
+		// Retenções, pelo imposto filho: o tributo retido não ocupa o grupo do tributo próprio
+		Map<Integer, MLBRNotaFiscalTax> whNfTaxList = new HashMap<Integer, MLBRNotaFiscalTax>();
 		BigDecimal grandTotal = totalLines;
 
 		MLBRNotaFiscalTax[] taxes = nf.getTaxes(true);
@@ -95,7 +99,11 @@ public class NFTaxProvider implements ITaxProviderNfe {
 					if (!newNFTax.save(nf.get_TrxName()))
 						return false;
 					
-					nfTaxList.put(new Integer(cTax.get_ValueAsInt("LBR_TaxGroup_ID")), newNFTax);
+					int LBR_TaxName_ID = cTax.get_ValueAsInt("LBR_TaxName_ID");
+					if (MLBRTaxName.isWithholding(nf.getCtx(), LBR_TaxName_ID))
+						whNfTaxList.put(cTax.getC_Tax_ID(), newNFTax);
+					else
+						nfTaxList.put(new Integer(cTax.get_ValueAsInt("LBR_TaxGroup_ID")), newNFTax);
 				}
 				if (!nfTax.delete(true, nf.get_TrxName()))
 					return false;
@@ -103,6 +111,10 @@ public class NFTaxProvider implements ITaxProviderNfe {
 					return false;
 			}
 		}
+		
+		// IBS/CBS/IS que compõem o total a partir de 2027 (vNFTot), somados ao preço ou extraídos
+		// dele: o valor da nota (vNF) é o total sem eles
+		BigDecimal ibscbsInTotal = Env.ZERO;
 		
 		// LBR Taxes
 		for (int i = 0; i < lines.length; i++)
@@ -112,6 +124,8 @@ public class NFTaxProvider implements ITaxProviderNfe {
 			MLBRDocLineDetailsNfe details = MLBRDocLineDetailsNfe.getOfPO(line);
 			
 			if (details != null) {
+				ibscbsInTotal = ibscbsInTotal.add(details.getIBSCBSInTotalAmt());
+				
 				// IBS/CBS
 				MLBRDocLineIBSCBS[] ibsCbsLines = MLBRDocLineIBSCBS.getOfDetails(details);
 				if (ibsCbsLines.length > 0) {
@@ -296,14 +310,26 @@ public class NFTaxProvider implements ITaxProviderNfe {
 							grandTotal = grandTotal.add(issqn.getLBR_TaxAmt());
 					}
 				}
+				
+				// Retenções: informadas nos impostos da NF (grupo retTrib), sem deduzir do
+				// valor da nota (vNF), que é o bruto
+				for (MLBRTaxLine tl : details.getWithholdings()) {
+					MLBRNotaFiscalTax whTax = whNfTaxList.get(tl.getChild_Tax_ID(line.getC_Tax_ID()));
+					if (whTax == null)
+						continue;
+					whTax.setIsTaxIncluded(false);
+					whTax.setTaxBaseAmt(whTax.getTaxBaseAmt().add(tl.getLBR_TaxBaseAmt()));
+					whTax.setTaxAmt(whTax.getTaxAmt().add(tl.getLBR_TaxAmt()));
+				}
 			}
 		}
 		
 		// Save changed taxes and delete zero amount ones
-		Iterator<Entry<Integer, MLBRNotaFiscalTax>> entries = nfTaxList.entrySet().iterator();
+		List<MLBRNotaFiscalTax> changedTaxes = new ArrayList<MLBRNotaFiscalTax>(nfTaxList.values());
+		changedTaxes.addAll(whNfTaxList.values());
+		Iterator<MLBRNotaFiscalTax> entries = changedTaxes.iterator();
 		while (entries.hasNext()) {
-		  Entry<Integer, MLBRNotaFiscalTax> thisEntry = (Entry<Integer, MLBRNotaFiscalTax>) entries.next();
-		  MLBRNotaFiscalTax newNFTax = thisEntry.getValue();
+		  MLBRNotaFiscalTax newNFTax = entries.next();
 		  
 		  if (newNFTax.getTaxAmt().signum() == 0)
 			  newNFTax.delete(true, nf.get_TrxName());
@@ -321,10 +347,14 @@ public class NFTaxProvider implements ITaxProviderNfe {
 		grandTotal = grandTotal.add(nf.getTotalInsurance());
 		
 		// subtract discount (vDesc)
-		grandTotal = grandTotal.subtract(nf.getDiscount());
+		// O desconto impresso já está no valor das linhas
+		grandTotal = grandTotal.subtract(nf.getDiscountNotInLines());
 		
 		nf.setTotalLines(totalLines);
 		nf.setGrandTotal(grandTotal);
+		// Valor da nota (vNF): sem o IBS/CBS/IS, que a partir de 2027 vai no vNFTot (NT 2025.002-RTC,
+		// regras W16-10 e W60-10). Até 2026, igual ao total
+		nf.setLBR_vNF(grandTotal.subtract(ibscbsInTotal));
 		return true;	
 	}
 
@@ -369,17 +399,40 @@ public class NFTaxProvider implements ITaxProviderNfe {
 		if (details == null) {
 			if (line.isTaxIncluded())
 				sql = "UPDATE LBR_NotaFiscal i "
-					+ " SET GrandTotal=TotalLines "
+					+ " SET GrandTotal=TotalLines, LBR_vNF=TotalLines "
 					+ "WHERE LBR_NotaFiscal_ID=" + line.getLBR_NotaFiscal_ID();
 			else
 				sql = "UPDATE LBR_NotaFiscal i "
 					+ " SET GrandTotal=TotalLines+"
+						+ "(SELECT COALESCE(SUM(TaxAmt),0) FROM LBR_NotaFiscalTax it WHERE i.LBR_NotaFiscal_ID=it.LBR_NotaFiscal_ID), "
+					+ "LBR_vNF=TotalLines+"
 						+ "(SELECT COALESCE(SUM(TaxAmt),0) FROM LBR_NotaFiscalTax it WHERE i.LBR_NotaFiscal_ID=it.LBR_NotaFiscal_ID) "
 						+ "WHERE LBR_NotaFiscal_ID=" + line.getLBR_NotaFiscal_ID();
 		} else {
+			// Soma todas as linhas gravadas, como o calculateNFTaxTotal: gravar ou excluir uma linha
+			// não pode tirar do total os impostos, o frete, o seguro e as despesas das outras (quem
+			// chamou pode ter acabado de excluir uma). O mesmo que o getHeaderAmtOverLines do pedido
+			BigDecimal overLines = Env.ZERO;
+			BigDecimal ibscbsInTotal = Env.ZERO;
+			for (MLBRNotaFiscalLine nfLine : new MLBRNotaFiscal(line.getCtx(), line.getLBR_NotaFiscal_ID(), line.get_TrxName()).getLines()) {
+				MLBRDocLineDetailsNfe lineDetails = MLBRDocLineDetailsNfe.getOfPO(nfLine);
+				if (lineDetails == null)
+					continue;
+
+				// Valor da nota: bruto, sem deduzir as retenções
+				overLines = overLines.add(lineDetails.getNotIncludedTaxAmt())
+						.subtract(lineDetails.getWithholdingAmt())
+						.add(zeroIfNull(lineDetails.getSurcharges()))
+						.add(zeroIfNull(lineDetails.getFreightAmt()))
+						.add(zeroIfNull(lineDetails.getInsuredAmount()))
+						.subtract(lineDetails.getDiscountNotInLineAmt(nfLine.getLineNetAmt()));
+				ibscbsInTotal = ibscbsInTotal.add(lineDetails.getIBSCBSInTotalAmt());
+			}
+
+			// O vNF fica sem o IBS/CBS/IS que, a partir de 2027, compõe o total (vNFTot)
 			sql = "UPDATE LBR_NotaFiscal i "
-					+ " SET GrandTotal=TotalLines+"
-						+ details.getNotIncludedTaxAmt()
+					+ " SET GrandTotal=TotalLines+" + overLines
+					+ ", LBR_vNF=TotalLines+" + overLines.subtract(ibscbsInTotal)
 						+ " WHERE LBR_NotaFiscal_ID=" + line.getLBR_NotaFiscal_ID();
 		}
 		
@@ -399,6 +452,10 @@ public class NFTaxProvider implements ITaxProviderNfe {
 		return null;
 	}
 	
+	private static BigDecimal zeroIfNull(BigDecimal amt) {
+		return amt != null ? amt : Env.ZERO;
+	}
+
 	private boolean isLBRTaxProvider(I_C_TaxProvider i_C_TaxProvider) {
 		if (i_C_TaxProvider == null)
 			return false;

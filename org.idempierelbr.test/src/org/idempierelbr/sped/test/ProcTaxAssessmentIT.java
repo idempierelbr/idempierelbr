@@ -23,7 +23,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 /**
  * DB integration tests for the "Process Tax Assessment" process (ProcTaxAssessment).
  * <p>
- * The process is run through its AD_Process, because org.idempierelbr.sped exports no packages.
+ * The process is run through its AD_Process, as in the window.
  */
 class ProcTaxAssessmentIT extends AbstractLBRTestCase {
 

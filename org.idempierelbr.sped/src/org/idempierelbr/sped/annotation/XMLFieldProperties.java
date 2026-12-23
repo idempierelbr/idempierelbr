@@ -51,4 +51,12 @@ public @interface XMLFieldProperties
 	 */
 	boolean isSPEDField () default true;
 	
+	/**
+	 * Versão do leiaute da EFD ICMS/IPI em que o campo entrou. O campo não sai nos
+	 * arquivos de leiaute anterior.
+	 * 
+	 * @return
+	 */
+	int leiaute () default 0;
+	
 }	//	XMLFieldProperties

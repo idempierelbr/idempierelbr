@@ -24,15 +24,16 @@ import org.compiere.model.*;
 import org.compiere.util.Env;
 
 /** Generated Model for LBR_TaxAssessmentLine
- *  @author iDempiere (generated) 
- *  @version Release 2.1 - $Id$ */
-public class X_LBR_TaxAssessmentLine extends PO implements I_LBR_TaxAssessmentLine, I_Persistent 
+ *  @author iDempiere (generated)
+ *  @version Release 13 - $Id$ */
+@org.adempiere.base.Model(table="LBR_TaxAssessmentLine")
+public class X_LBR_TaxAssessmentLine extends PO implements I_LBR_TaxAssessmentLine, I_Persistent
 {
 
 	/**
 	 *
 	 */
-	private static final long serialVersionUID = 20150703L;
+	private static final long serialVersionUID = 20261223L;
 
     /** Standard Constructor */
     public X_LBR_TaxAssessmentLine (Properties ctx, int LBR_TaxAssessmentLine_ID, String trxName)
@@ -41,8 +42,44 @@ public class X_LBR_TaxAssessmentLine extends PO implements I_LBR_TaxAssessmentLi
       /** if (LBR_TaxAssessmentLine_ID == 0)
         {
 			setAmt (Env.ZERO);
-			setLBR_TaxAssessment_ID (0);
 			setLBR_TaxAssessmentLine_ID (0);
+			setLBR_TaxAssessment_ID (0);
+        } */
+    }
+
+    /** Standard Constructor */
+    public X_LBR_TaxAssessmentLine (Properties ctx, int LBR_TaxAssessmentLine_ID, String trxName, String ... virtualColumns)
+    {
+      super (ctx, LBR_TaxAssessmentLine_ID, trxName, virtualColumns);
+      /** if (LBR_TaxAssessmentLine_ID == 0)
+        {
+			setAmt (Env.ZERO);
+			setLBR_TaxAssessmentLine_ID (0);
+			setLBR_TaxAssessment_ID (0);
+        } */
+    }
+
+    /** Standard Constructor */
+    public X_LBR_TaxAssessmentLine (Properties ctx, String LBR_TaxAssessmentLine_UU, String trxName)
+    {
+      super (ctx, LBR_TaxAssessmentLine_UU, trxName);
+      /** if (LBR_TaxAssessmentLine_UU == null)
+        {
+			setAmt (Env.ZERO);
+			setLBR_TaxAssessmentLine_ID (0);
+			setLBR_TaxAssessment_ID (0);
+        } */
+    }
+
+    /** Standard Constructor */
+    public X_LBR_TaxAssessmentLine (Properties ctx, String LBR_TaxAssessmentLine_UU, String trxName, String ... virtualColumns)
+    {
+      super (ctx, LBR_TaxAssessmentLine_UU, trxName, virtualColumns);
+      /** if (LBR_TaxAssessmentLine_UU == null)
+        {
+			setAmt (Env.ZERO);
+			setLBR_TaxAssessmentLine_ID (0);
+			setLBR_TaxAssessment_ID (0);
         } */
     }
 
@@ -53,7 +90,7 @@ public class X_LBR_TaxAssessmentLine extends PO implements I_LBR_TaxAssessmentLi
     }
 
     /** AccessLevel
-      * @return 3 - Client - Org 
+      * @return 3 - Client - Org
       */
     protected int get_AccessLevel()
     {
@@ -69,15 +106,14 @@ public class X_LBR_TaxAssessmentLine extends PO implements I_LBR_TaxAssessmentLi
 
     public String toString()
     {
-      StringBuffer sb = new StringBuffer ("X_LBR_TaxAssessmentLine[")
+      StringBuilder sb = new StringBuilder ("X_LBR_TaxAssessmentLine[")
         .append(get_ID()).append("]");
       return sb.toString();
     }
 
 	/** Set Amount.
-		@param Amt 
-		Amount
-	  */
+		@param Amt Amount
+	*/
 	public void setAmt (BigDecimal Amt)
 	{
 		set_Value (COLUMNNAME_Amt, Amt);
@@ -86,7 +122,7 @@ public class X_LBR_TaxAssessmentLine extends PO implements I_LBR_TaxAssessmentLi
 	/** Get Amount.
 		@return Amount
 	  */
-	public BigDecimal getAmt () 
+	public BigDecimal getAmt()
 	{
 		BigDecimal bd = (BigDecimal)get_Value(COLUMNNAME_Amt);
 		if (bd == null)
@@ -95,9 +131,8 @@ public class X_LBR_TaxAssessmentLine extends PO implements I_LBR_TaxAssessmentLi
 	}
 
 	/** Set Description.
-		@param Description 
-		Optional short description of the record
-	  */
+		@param Description Optional short description of the record
+	*/
 	public void setDescription (String Description)
 	{
 		set_Value (COLUMNNAME_Description, Description);
@@ -106,11 +141,13 @@ public class X_LBR_TaxAssessmentLine extends PO implements I_LBR_TaxAssessmentLi
 	/** Get Description.
 		@return Optional short description of the record
 	  */
-	public String getDescription () 
+	public String getDescription()
 	{
 		return (String)get_Value(COLUMNNAME_Description);
 	}
 
+	/** LBR_Cod_Aj_Apur AD_Reference_ID=800016 */
+	public static final int LBR_COD_AJ_APUR_AD_Reference_ID=800016;
 	/** Other Debit ICMS = PE009999 */
 	public static final String LBR_COD_AJ_APUR_OtherDebitICMS = "PE009999";
 	/** Credit Reversal ICMS = PE019999 */
@@ -138,7 +175,8 @@ public class X_LBR_TaxAssessmentLine extends PO implements I_LBR_TaxAssessmentLi
 	/** Special Debit ICMS-ST = PE159999 */
 	public static final String LBR_COD_AJ_APUR_SpecialDebitICMS_ST = "PE159999";
 	/** Set Código do Ajuste.
-		@param LBR_Cod_Aj_Apur Código do Ajuste	  */
+		@param LBR_Cod_Aj_Apur Código do Ajuste
+	*/
 	public void setLBR_Cod_Aj_Apur (String LBR_Cod_Aj_Apur)
 	{
 
@@ -147,49 +185,54 @@ public class X_LBR_TaxAssessmentLine extends PO implements I_LBR_TaxAssessmentLi
 
 	/** Get Código do Ajuste.
 		@return Código do Ajuste	  */
-	public String getLBR_Cod_Aj_Apur () 
+	public String getLBR_Cod_Aj_Apur()
 	{
 		return (String)get_Value(COLUMNNAME_LBR_Cod_Aj_Apur);
 	}
 
-	public I_LBR_TaxAssessment getLBR_TaxAssessment() throws RuntimeException
-    {
-		return (I_LBR_TaxAssessment)MTable.get(getCtx(), I_LBR_TaxAssessment.Table_Name)
-			.getPO(getLBR_TaxAssessment_ID(), get_TrxName());	}
-
-	/** Set Tax Assessment.
-		@param LBR_TaxAssessment_ID Tax Assessment	  */
-	public void setLBR_TaxAssessment_ID (int LBR_TaxAssessment_ID)
+	/** LBR_SPED_BenefitIndicator AD_Reference_ID=800143 */
+	public static final int LBR_SPED_BENEFITINDICATOR_AD_Reference_ID=800143;
+	/** 0 - Não compõe o cálculo = 0 */
+	public static final String LBR_SPED_BENEFITINDICATOR_0_NãoCompõeOCálculo = "0";
+	/** 1 - Compõe o cálculo - alínea a = 1 */
+	public static final String LBR_SPED_BENEFITINDICATOR_1_CompõeOCálculo_AlíneaA = "1";
+	/** 2 - Compõe o cálculo - alínea b = 2 */
+	public static final String LBR_SPED_BENEFITINDICATOR_2_CompõeOCálculo_AlíneaB = "2";
+	/** 3 - Compõe o cálculo - alínea c = 3 */
+	public static final String LBR_SPED_BENEFITINDICATOR_3_CompõeOCálculo_AlíneaC = "3";
+	/** 9 - Compõe o cálculo - não prevista nas alíneas = 9 */
+	public static final String LBR_SPED_BENEFITINDICATOR_9_CompõeOCálculo_NãoPrevistaNasAlíneas = "9";
+	/** Set Indicador do Benefício Oneroso.
+		@param LBR_SPED_BenefitIndicator Indica se o ajuste compõe o cálculo da repercussão econômica dos benefícios onerosos de ICMS (LC 214/2025, arts. 384 a 405)
+	*/
+	public void setLBR_SPED_BenefitIndicator (String LBR_SPED_BenefitIndicator)
 	{
-		if (LBR_TaxAssessment_ID < 1) 
-			set_ValueNoCheck (COLUMNNAME_LBR_TaxAssessment_ID, null);
-		else 
-			set_ValueNoCheck (COLUMNNAME_LBR_TaxAssessment_ID, Integer.valueOf(LBR_TaxAssessment_ID));
+
+		set_Value (COLUMNNAME_LBR_SPED_BenefitIndicator, LBR_SPED_BenefitIndicator);
 	}
 
-	/** Get Tax Assessment.
-		@return Tax Assessment	  */
-	public int getLBR_TaxAssessment_ID () 
+	/** Get Indicador do Benefício Oneroso.
+		@return Indica se o ajuste compõe o cálculo da repercussão econômica dos benefícios onerosos de ICMS (LC 214/2025, arts. 384 a 405)
+	  */
+	public String getLBR_SPED_BenefitIndicator()
 	{
-		Integer ii = (Integer)get_Value(COLUMNNAME_LBR_TaxAssessment_ID);
-		if (ii == null)
-			 return 0;
-		return ii.intValue();
+		return (String)get_Value(COLUMNNAME_LBR_SPED_BenefitIndicator);
 	}
 
 	/** Set Tax Assessment Line.
-		@param LBR_TaxAssessmentLine_ID Tax Assessment Line	  */
+		@param LBR_TaxAssessmentLine_ID Tax Assessment Line
+	*/
 	public void setLBR_TaxAssessmentLine_ID (int LBR_TaxAssessmentLine_ID)
 	{
-		if (LBR_TaxAssessmentLine_ID < 1) 
+		if (LBR_TaxAssessmentLine_ID < 1)
 			set_ValueNoCheck (COLUMNNAME_LBR_TaxAssessmentLine_ID, null);
-		else 
+		else
 			set_ValueNoCheck (COLUMNNAME_LBR_TaxAssessmentLine_ID, Integer.valueOf(LBR_TaxAssessmentLine_ID));
 	}
 
 	/** Get Tax Assessment Line.
 		@return Tax Assessment Line	  */
-	public int getLBR_TaxAssessmentLine_ID () 
+	public int getLBR_TaxAssessmentLine_ID()
 	{
 		Integer ii = (Integer)get_Value(COLUMNNAME_LBR_TaxAssessmentLine_ID);
 		if (ii == null)
@@ -197,6 +240,36 @@ public class X_LBR_TaxAssessmentLine extends PO implements I_LBR_TaxAssessmentLi
 		return ii.intValue();
 	}
 
+	@Deprecated(since="13") // use better methods with cache
+	public I_LBR_TaxAssessment getLBR_TaxAssessment() throws RuntimeException
+	{
+		return (I_LBR_TaxAssessment)MTable.get(getCtx(), I_LBR_TaxAssessment.Table_ID)
+			.getPO(getLBR_TaxAssessment_ID(), get_TrxName());
+	}
+
+	/** Set Tax Assessment.
+		@param LBR_TaxAssessment_ID Tax Assessment
+	*/
+	public void setLBR_TaxAssessment_ID (int LBR_TaxAssessment_ID)
+	{
+		if (LBR_TaxAssessment_ID < 1)
+			set_ValueNoCheck (COLUMNNAME_LBR_TaxAssessment_ID, null);
+		else
+			set_ValueNoCheck (COLUMNNAME_LBR_TaxAssessment_ID, Integer.valueOf(LBR_TaxAssessment_ID));
+	}
+
+	/** Get Tax Assessment.
+		@return Tax Assessment	  */
+	public int getLBR_TaxAssessment_ID()
+	{
+		Integer ii = (Integer)get_Value(COLUMNNAME_LBR_TaxAssessment_ID);
+		if (ii == null)
+			 return 0;
+		return ii.intValue();
+	}
+
+	/** Type AD_Reference_ID=800015 */
+	public static final int TYPE_AD_Reference_ID=800015;
 	/** Other Debits = 0 */
 	public static final String TYPE_OtherDebits = "0";
 	/** Credit Reversal = 1 */
@@ -206,9 +279,8 @@ public class X_LBR_TaxAssessmentLine extends PO implements I_LBR_TaxAssessmentLi
 	/** Debit Reversal = 3 */
 	public static final String TYPE_DebitReversal = "3";
 	/** Set Type.
-		@param Type 
-		Type of Validation (SQL, Java Script, Java Language)
-	  */
+		@param Type Type of Validation (SQL, Java Script, Java Language)
+	*/
 	public void setType (String Type)
 	{
 
@@ -218,7 +290,7 @@ public class X_LBR_TaxAssessmentLine extends PO implements I_LBR_TaxAssessmentLi
 	/** Get Type.
 		@return Type of Validation (SQL, Java Script, Java Language)
 	  */
-	public String getType () 
+	public String getType()
 	{
 		return (String)get_Value(COLUMNNAME_Type);
 	}

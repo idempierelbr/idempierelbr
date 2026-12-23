@@ -14,6 +14,7 @@ package org.idempierelbr.nfe.util;
 
 import java.io.ByteArrayInputStream;
 import java.io.StringReader;
+import java.math.BigDecimal;
 import java.sql.Savepoint;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -584,7 +585,12 @@ public class NFeDistDFeUtil {
 		if (ide != null)
 			dfe.setDateDoc(NFeDomUtil.childDate(ide, "dhEmi"));
 
-		if (icmsTot != null)
+		// Total da nota: a partir de 2027, o vNFTot, com o IBS/CBS/IS por fora (NT 2025.002-RTC, W60)
+		BigDecimal vNFTot = icmsTot != null ? NFeDomUtil.childAmt((Element) icmsTot.getParentNode(), "vNFTot") : null;
+
+		if (vNFTot != null)
+			dfe.setGrandTotal(vNFTot);
+		else if (icmsTot != null)
 			dfe.setGrandTotal(NFeDomUtil.childAmt(icmsTot, "vNF"));
 
 		if (infProt != null)

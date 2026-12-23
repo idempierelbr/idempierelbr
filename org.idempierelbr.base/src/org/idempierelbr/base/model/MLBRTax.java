@@ -94,6 +94,9 @@ public class MLBRTax extends X_LBR_Tax
 	/**	Qty			*/
 	public static final String QTY 			= "QTY";
 	
+	/**	IBS + CBS somados à base do ICMS próprio (MLBRDocLineDetails#setIBSCBSParams)	*/
+	public static final String IBSCBS 		= "IBSCBS";
+	
 	/**	Calculation Type	*/
 	public static final int TYPE_RATE_OR_IVA 	= 100;
 	public static final int TYPE_TARIFF 		= 101;
@@ -146,7 +149,10 @@ public class MLBRTax extends X_LBR_Tax
 	/**
 	 * 	Calculate taxes
 	 * @param amt
-	 * @param isTaxIncludedPriceList
+	 * @param isTaxIncludedPriceList IsTaxIncluded da lista de preços. Não muda a base de
+	 * 		cálculo (sempre pela fórmula bruta); só define se o imposto está incluído no preço
+	 * 		para tributos sem fórmula e sem natureza definida em lei
+	 * 		({@link MLBRTaxName#getLegalTaxIncluded(String)})
 	 * @param trxType
 	 */
 	public void calculate (boolean isTaxIncludedPriceList, Timestamp dateDoc, Map<String, BigDecimal> params, String trxType)
@@ -189,7 +195,7 @@ public class MLBRTax extends X_LBR_Tax
 			 */
 			if (calculationType == TYPE_AMOUNT)
 			{
-				taxBase = params.get(AMT).setScale(17, BigDecimal.ROUND_HALF_UP);
+				taxBase = params.get(AMT).add(getICMSBaseIBSCBS(taxName, params, trxType)).setScale(17, BigDecimal.ROUND_HALF_UP);
 				taxAmt = getTaxAmt (taxBase, taxLine.getLBR_TaxRate(), false);
 			}
 			
@@ -225,8 +231,12 @@ public class MLBRTax extends X_LBR_Tax
 				//	Calcular por fórmula
 				if (taxFormula != null)
 				{
-					//	Fator do imposto
-					factor 		= evalFormula (taxFormula.getFormula(isTaxIncludedPriceList), params);
+					//	Fator do imposto. O valor do documento é sempre o valor da operação, e a base
+					//	parte dele (fórmula bruta). A fórmula líquida (LBR_FormulaNet_ID) não é usada:
+					//	ela aumentava a base (gross-up) sem aumentar o valor do produto ou serviço, e a
+					//	nota saía com base maior que o valor da operação (LC 87/96, art. 13; Lei 9.718/98,
+					//	art. 3º; RIPI, art. 190). Preço líquido, se for o caso, é formação de preço.
+					factor 		= evalFormula (taxFormula.getFormula(true), params);
 					
 					//	Valores adicionais para a BC
 					if (taxFormula.getLBR_FormulaAdd_ID() > 0)
@@ -253,7 +263,7 @@ public class MLBRTax extends X_LBR_Tax
 				 *   Base = -------------------			*
 				 *  		1 - (Red. BC / 100)			*
 				 ***************************************/
-				taxBase = taxBaseAdd.add(factor.multiply(amountBase))
+				taxBase = taxBaseAdd.add(factor.multiply(amountBase)).add(getICMSBaseIBSCBS(taxName, params, trxType))
 						.multiply(ONE.subtract(taxLine.getLBR_TaxBase().setScale(17, BigDecimal.ROUND_HALF_UP).divide(ONEHUNDRED, 17, BigDecimal.ROUND_HALF_UP))).setScale(2, BigDecimal.ROUND_HALF_UP);
 				
 				taxAmt = getTaxAmt (taxBase, taxLine.getLBR_TaxRate(), false);
@@ -286,9 +296,14 @@ public class MLBRTax extends X_LBR_Tax
 				}
 			}
 			
+			//	A natureza do tributo (por dentro ou por fora) definida em lei prevalece
+			//	sobre a fórmula e a lista de preços, em qualquer tipo de cálculo
+			Boolean legalTaxIncluded = taxName.getLegalTaxIncluded(trxType);
+			if (legalTaxIncluded != null)
+				taxLine.setIsTaxIncluded(legalTaxIncluded);
+			
 			//	Inverte o valor dos impostos para os casos de retenção
-			if (MLBRTaxName.LBR_TAXTYPE_Service.equals(taxName.getLBR_TaxType())
-					&& taxName.isLBR_HasWithHold())
+			if (taxName.isWithholding())
 				taxAmt = taxAmt.negate();
 			
 			//	Não postar
@@ -303,6 +318,23 @@ public class MLBRTax extends X_LBR_Tax
 			taxLine.save();
 		}
 	}	//	calculate
+
+	/**
+	 * 	IBS e CBS que compõem a base do ICMS próprio, a partir de 2027, com a SysConfig
+	 * 	LBR_ICMS_BASE_INCLUDES_IBSCBS ({@link MLBRDocLineDetails#setIBSCBSParams}). Valem para o
+	 * 	ICMSPROD, fora da importação, cuja base é montada pela fórmula do tenant. A redução da
+	 * 	base, quando houver, se aplica também sobre eles.
+	 * 	@return valor a somar à base; zero para os demais tributos ou sem o parâmetro
+	 */
+	private BigDecimal getICMSBaseIBSCBS (MLBRTaxName taxName, Map<String, BigDecimal> params, String trxType)
+	{
+		BigDecimal ibscbs = params.get(IBSCBS);
+		if (ibscbs == null || taxName == null || taxName.getName() == null
+				|| !"ICMSPROD".equalsIgnoreCase(taxName.getName().trim())
+				|| X_LBR_TaxFormula.LBR_TRANSACTIONTYPE_Import.equals(trxType))
+			return Env.ZERO;
+		return ibscbs.setScale(17, BigDecimal.ROUND_HALF_UP);
+	}	//	getICMSBaseIBSCBS
 
 	/**
 	 * 	Calculate Tax Amount

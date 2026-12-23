@@ -49,7 +49,7 @@ public class R0000 extends RegSped {
 	@XMLFieldProperties(maxSize = 100, id = "NOME")
 	private String NOME;
 
-	@XMLFieldProperties(maxSize = 14, id = "CNPJ", isMandatory = false, isNumber = true)
+	@XMLFieldProperties(maxSize = 14, id = "CNPJ", isMandatory = false)
 	private String CNPJ;
 
 	@XMLFieldProperties(maxSize = 14, id = "CPF", isMandatory = false, isNumber = true)

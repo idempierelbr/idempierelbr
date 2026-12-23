@@ -31,6 +31,8 @@ import org.idempierelbr.base.ibscbs.BaseCalculoUnificada;
 import org.idempierelbr.base.ibscbs.BaseCalculoUnificada.Elemento;
 import org.idempierelbr.base.ibscbs.IBSCBSCalculator;
 import org.idempierelbr.base.ibscbs.NcmAplicavel;
+import org.idempierelbr.base.ibscbs.SimplesNacionalIBSCBS;
+import org.idempierelbr.base.ibscbs.TotalIBSCBS;
 import org.idempierelbr.base.util.BPartnerUtil;
 import org.idempierelbr.base.wrapper.I_W_M_Product;
 
@@ -116,12 +118,32 @@ public class IBSCBSDocLineCalculator {
 	 * dos filhos já criados.
 	 */
 	public BigDecimal getBase() {
+		return getBase(null);
+	}
+
+	/**
+	 * Base unificada do IBS/CBS, exata e sem sinal, a partir dos valores da linha e
+	 * dos filhos já criados.
+	 *
+	 * @param net valor dos produtos, desconto, frete, seguro e outras despesas sem o
+	 * 	IBS/CBS/IS extraído do preço ({@link MLBRDocLineDetails#getNetAmounts()}); null
+	 * 	para os valores gravados nos detalhes
+	 */
+	public BigDecimal getBase(TotalIBSCBS.Liquido net) {
 		Map<Elemento, BigDecimal> v = new EnumMap<>(Elemento.class);
-		v.put(Elemento.V_PROD, abs(details.getLBR_GrossAmt()));
-		v.put(Elemento.V_FRETE, abs(details.getFreightAmt()));
-		v.put(Elemento.V_SEG, abs(details.getInsuredAmount()));
-		v.put(Elemento.V_OUTRO, abs(details.getSurcharges()));
-		v.put(Elemento.V_DESC, abs(details.getDiscountAmt()));
+		if (net != null) {
+			v.put(Elemento.V_PROD, net.getvProd());
+			v.put(Elemento.V_FRETE, net.getvFrete());
+			v.put(Elemento.V_SEG, net.getvSeg());
+			v.put(Elemento.V_OUTRO, net.getvOutro());
+			v.put(Elemento.V_DESC, net.getvDesc());
+		} else {
+			v.put(Elemento.V_PROD, abs(details.getLBR_GrossAmt()));
+			v.put(Elemento.V_FRETE, abs(details.getFreightAmt()));
+			v.put(Elemento.V_SEG, abs(details.getInsuredAmount()));
+			v.put(Elemento.V_OUTRO, abs(details.getSurcharges()));
+			v.put(Elemento.V_DESC, abs(details.getDiscountAmt()));
+		}
 
 		BigDecimal vII = BigDecimal.ZERO;
 		for (MLBRDocLineImportTax ii : MLBRDocLineImportTax.getOfDetails(details))
@@ -433,6 +455,54 @@ public class IBSCBSDocLineCalculator {
 			for (String msg : calc.validate(ibscbs[0].getLBR_CST_IBSCBS_ID(), ibscbs[0].getLBR_ClassTrib_IBSCBS_ID(),
 					ibscbs[0].getLBR_CSTReg_IBSCBS_ID(), ibscbs[0].getLBR_ClassTribReg_IBSCBS_ID()))
 				msgs.add("Linha " + line.getLine() + ": " + msg);
+
+			if (details.isSimplesNacionalIssuer())
+				for (String msg : validateSimplesNacional(ibscbs[0], calc.product, nf.getDateDoc()))
+					msgs.add("Linha " + line.getLine() + ": " + msg);
+		}
+		return msgs;
+	}
+
+	/**
+	 * Confere o IBS/CBS do optante do Simples Nacional da linha (NT 2026.005 v1.01, itens 2.2 e 2.3):
+	 * o código de atividade e, quando a cClassTrib é receita tributada, a alíquota efetiva.
+	 *
+	 * @param ibscbs filho de IBS/CBS calculado por {@link MLBRDocLineDetails#isSimplesNacionalIssuer()}
+	 * @param product produto da linha (pode ser null)
+	 * @param dateDoc data do documento
+	 * @return mensagens; vazia se não houver problema
+	 */
+	public static List<String> validateSimplesNacional(MLBRDocLineIBSCBS ibscbs, MProduct product, Timestamp dateDoc) {
+		List<String> msgs = new ArrayList<>();
+		if (ibscbs.getLBR_ClassTrib_IBSCBS_ID() <= 0)
+			return msgs;
+
+		I_LBR_ClassTrib_IBSCBS classTrib = ibscbs.getLBR_ClassTrib_IBSCBS();
+		BigDecimal factor = SimplesNacionalIBSCBS.getFatorDevido(classTrib.getLBR_tpRBSN());
+		if (factor == null) {
+			msgs.add("A cClassTrib " + classTrib.getValue() + " não tem o Tipo de Receita Bruta do Simples Nacional "
+					+ "(tpRBSN). Aplique as migrações do LBR, que trazem a tabela oficial, ou troque a cClassTrib.");
+			return msgs;
+		}
+
+		String cAtivSN = ibscbs.getLBR_cAtivSN();
+		if (cAtivSN == null || cAtivSN.isEmpty()) {
+			msgs.add("Informe o Código de Atividade do Simples Nacional no produto"
+					+ (product != null ? " " + product.getValue() : "") + ". A partir de 2027 o optante do Simples "
+					+ "informa o cAtivSN em cada item da NF-e (NT 2026.005).");
+			return msgs;
+		}
+
+		if (factor.signum() > 0 && ibscbs.get_Value(I_LBR_DocLine_IBSCBS.COLUMNNAME_LBR_CBSSN_TaxRate) == null) {
+			String anexo = SimplesNacionalIBSCBS.getAnexo(cAtivSN);
+			if (anexo == null)
+				msgs.add("O Código de Atividade do Simples Nacional " + cAtivSN + " é de operação não tributável, mas a "
+						+ "cClassTrib " + classTrib.getValue() + " é receita tributada. Revise o código no produto ou a "
+						+ "cClassTrib.");
+			else
+				msgs.add("Não há Alíquota Efetiva do Simples Nacional do Anexo " + anexo + " vigente em "
+						+ format(dateDoc) + " para a organização. Cadastre as alíquotas do PGDAS-D do mês na janela "
+						+ "Alíquota Efetiva do Simples Nacional e recalcule a linha.");
 		}
 		return msgs;
 	}

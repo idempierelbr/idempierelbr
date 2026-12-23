@@ -57,6 +57,7 @@ import org.compiere.util.CLogger;
 import org.compiere.util.DB;
 import org.compiere.util.Env;
 import org.compiere.util.Msg;
+import org.idempierelbr.base.ibscbs.TotalIBSCBS;
 import org.idempierelbr.base.util.NFeContingency;
 import org.idempierelbr.base.util.TextUtil;
 
@@ -373,14 +374,18 @@ public class MLBRNotaFiscal extends X_LBR_NotaFiscal implements DocAction, DocOp
 	}	//	getPrecision
 
 	/**
-	 * 	Get isSOTrx based on NF Operation Type
-	 *	@return precision
+	 * 	Indica se a nota é uma venda (saída) do ponto de vista da organização.
+	 *
+	 * 	LBR_NFE_OperationType guarda o tpNF de quem emitiu a nota (0 = entrada,
+	 * 	1 = saída). Na nota emitida pela organização, saída é venda. Na nota de
+	 * 	terceiro (importada do XML do fornecedor, por exemplo), a saída do
+	 * 	emitente é uma compra da organização, e a entrada é uma venda.
+	 *
+	 *	@return true se a operação é de venda para a organização
 	 */
 	public boolean isSOTrx() {
-		if (getLBR_NFE_OperationType().equals("0"))
-			return true;
-		
-		return false;
+		boolean isOut = LBR_NFE_OPERATIONTYPE_Out.equals(getLBR_NFE_OperationType());
+		return isLBR_IsDocIssuedByOrg() ? isOut : !isOut;
 	}
 	
 	/**
@@ -925,6 +930,52 @@ public class MLBRNotaFiscal extends X_LBR_NotaFiscal implements DocAction, DocOp
 				BigDecimal discount = detail.getDiscountAmt();
 				totalDiscount = totalDiscount.add( discount != null ? discount : Env.ZERO );
 			}
+		}
+		
+		return totalDiscount;
+	}
+	
+	/**
+	 * 	Valor da nota (vNF): o total sem o IBS, a CBS e o IS que, a partir de 2027, compõem o
+	 * 	total com os tributos por fora (vNFTot), somados ao preço ou extraídos dele. Até 2026 é o
+	 * 	próprio total. Nota calculada antes de existir a coluna LBR_vNF: o total.
+	 * 	@return valor da nota
+	 */
+	public BigDecimal getvNF()
+	{
+		return get_Value(COLUMNNAME_LBR_vNF) != null ? getLBR_vNF() : getGrandTotal();
+	}
+	
+	/**
+	 * 	O IBS, a CBS e o IS compõem o total da nota (vNFTot): nota emitida pela organização, a
+	 * 	partir de 2027, no regime regular (LBR_ICMS_REGIME = TN). No Simples Nacional o total fica
+	 * 	como antes (NT 2026.005).
+	 * 	@return true se a nota informa o vNFTot e o vItem
+	 */
+	public boolean isIBSCBSInTotal()
+	{
+		if (!isLBR_IsDocIssuedByOrg() || getDateDoc() == null)
+			return false;
+		boolean regular = "TN".equals(MSysConfig.getValue("LBR_ICMS_REGIME", "TN", getAD_Client_ID(), getAD_Org_ID()));
+		return TotalIBSCBS.getModo(getDateDoc().toLocalDateTime().getYear(), regular, false)
+				!= TotalIBSCBS.Modo.INFORMATIVO;
+	}
+	
+	/**
+	 * 	Desconto que ainda não está no valor das linhas (TotalLines) e é deduzido do
+	 * 	total da nota. O desconto impresso já está no preço da linha e não entra
+	 * 	({@link MLBRDocLineDetails#getDiscountInLineAmt(BigDecimal, BigDecimal, BigDecimal)})
+	 * 	@return desconto a deduzir do total
+	 */
+	public BigDecimal getDiscountNotInLines()
+	{
+		BigDecimal totalDiscount = Env.ZERO;
+		
+		for (MLBRNotaFiscalLine line : getLines()) {
+			MLBRDocLineDetailsNfe detail = MLBRDocLineDetailsNfe.getOfPO(line);
+			
+			if (detail != null)
+				totalDiscount = totalDiscount.add(detail.getDiscountNotInLineAmt(line.getLineNetAmt()));
 		}
 		
 		return totalDiscount;

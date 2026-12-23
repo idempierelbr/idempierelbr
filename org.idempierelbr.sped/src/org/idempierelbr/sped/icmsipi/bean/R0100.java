@@ -41,7 +41,7 @@ public class R0100 extends RegSped {
 	@XMLFieldProperties(maxSize = 15, id = "CRC")
 	private String CRC;
 	
-	@XMLFieldProperties(maxSize = 14, id = "CNPJ", isNumber = true)
+	@XMLFieldProperties(maxSize = 14, id = "CNPJ")
 	private String CNPJ;
 	
 	@XMLFieldProperties(maxSize = 8, id = "CEP", isMandatory = false, isNumber = true)

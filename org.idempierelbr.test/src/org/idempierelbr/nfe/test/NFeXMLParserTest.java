@@ -76,6 +76,27 @@ class NFeXMLParserTest {
 	}
 
 	@Test
+	void total_isTheVNFWithoutTheVNFTot() {
+		assertThat(nfe.vNFTot).as("nota de 2026: sem o vNFTot").isNull();
+		assertThat(nfe.getTotal()).as("o total é o vNF").isEqualByComparingTo(nfe.vNF);
+	}
+
+	@Test
+	void total_isTheVNFTotWhenInformed() throws Exception {
+		// A partir de 2027 o vNFTot (W60) tem o IBS/CBS/IS por fora e fica depois do ICMSTot
+		Document doc = SefazSoapUtils.newHardenedDocumentBuilder()
+			.parse(new ByteArrayInputStream(procNFe()
+				.replace("</ICMSTot></total>", "</ICMSTot><vNFTot>1363.45</vNFTot></total>")
+				.getBytes(StandardCharsets.UTF_8)));
+
+		NFeImportDocument nfe2027 = NFeXMLParser.parse(doc);
+
+		assertThat(nfe2027.vNF).as("vNF sem o IBS/CBS/IS").isEqualByComparingTo(new BigDecimal("1234.56"));
+		assertThat(nfe2027.vNFTot).isEqualByComparingTo(new BigDecimal("1363.45"));
+		assertThat(nfe2027.getTotal()).as("o total cobrado é o vNFTot").isEqualByComparingTo(new BigDecimal("1363.45"));
+	}
+
+	@Test
 	void parse_readsAdditionalInfo() {
 		assertThat(nfe.infCpl).isEqualTo("PEDIDO 4567");
 		assertThat(nfe.infAdFisco).isEqualTo("DOCUMENTO EMITIDO POR ME");
@@ -205,6 +226,37 @@ class NFeXMLParserTest {
 		// na 4.00 o indPag desceu para o detPag — a leitura antiga, no ide,
 		// deixava a condição de pagamento vazia
 		assertThat(nfe.indPag).isEqualTo("1");
+	}
+
+	// -------------------------------------------------------------------------
+	// Intermediador (NT 2020.006)
+	// -------------------------------------------------------------------------
+
+	@Test
+	void intermed_isAbsentWhenTheSaleHasNoIntermediary() {
+		assertThat(nfe.indIntermed).as("venda presencial: o emitente não informa o indIntermed").isNull();
+		assertThat(nfe.intermedCNPJ).isNull();
+		assertThat(nfe.idCadIntTran).isNull();
+	}
+
+	@Test
+	void intermed_isReadFromInfIntermed() throws Exception {
+		// venda por marketplace: indIntermed=1 no ide e o grupo infIntermed depois do pag
+		Document doc = SefazSoapUtils.newHardenedDocumentBuilder()
+			.parse(new ByteArrayInputStream(procNFe()
+				.replace("<indPres>0</indPres>", "<indPres>2</indPres><indIntermed>1</indIntermed>")
+				.replace("</pag>", "</pag><infIntermed><CNPJ>11222333000181</CNPJ>"
+					+ "<idCadIntTran>COMPRADOR-42</idCadIntTran></infIntermed>")
+				.getBytes(StandardCharsets.UTF_8)));
+
+		NFeImportDocument marketplace = NFeXMLParser.parse(doc);
+
+		assertThat(marketplace.indPres).isEqualTo("2");
+		assertThat(marketplace.indIntermed).isEqualTo("1");
+		assertThat(marketplace.intermedCNPJ)
+			.as("o CNPJ é o do infIntermed, não o da credenciadora do cartão no detPag")
+			.isEqualTo("11222333000181");
+		assertThat(marketplace.idCadIntTran).isEqualTo("COMPRADOR-42");
 	}
 
 	// -------------------------------------------------------------------------

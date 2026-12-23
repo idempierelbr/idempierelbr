@@ -41,9 +41,6 @@ public class BLOCO1 {
 	@XMLFieldProperties(needsValidation = true, id = "R1600")
 	private List<R1600> r1600 = new ArrayList<R1600>();
 
-	@XMLFieldProperties(needsValidation = true, id = "R1990")
-	private R1990 r1990;
-
 	public R1001 getR1001() {
 		return r1001;
 	}
@@ -68,14 +65,6 @@ public class BLOCO1 {
 		return r1600;
 	}
 
-	public R1990 getR1990() {
-		return r1990;
-	}
-
-	public void setR1990(R1990 r1990) {
-		this.r1990 = r1990;
-	}
-
 	/**
 	 * To String
 	 */
@@ -90,9 +79,6 @@ public class BLOCO1 {
 		
 		for (R1600 r1600s : r1600)
 			result.append(r1600s);
-
-		// encerramento do arquivo
-		result.append(r1990);
 
 		//
 		return result.toString();
