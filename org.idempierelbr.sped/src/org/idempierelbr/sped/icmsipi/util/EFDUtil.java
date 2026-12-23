@@ -187,7 +187,8 @@ public class EFDUtil {
 		 * BLOCO C100 - Nota Fiscal Produto
 		 */
 		if (nfModel.equals("01") || nfModel.equals("1B")
-				|| nfModel.equals("04") || nfModel.equals("55")) {
+				|| nfModel.equals("04") || nfModel.equals("55")
+				|| nfModel.equals("65")) {
 			nfReg = "C100";
 		}
 
@@ -491,6 +492,10 @@ public class EFDUtil {
 			if(COD_SIT.equals("02") || COD_SIT.equals("03") || COD_SIT.equals("04") || COD_SIT.equals("05")) 
 				return false;
 				
+			
+			// NFC-e: só C100 e C190, sem o participante
+			if(getCOD_MOD(factFiscal).equals("65"))
+				return false;
 			
 			/*
 			 * Se for em regime especial ou NF-e de emissão própria, criar só o Parceiro de Negócios

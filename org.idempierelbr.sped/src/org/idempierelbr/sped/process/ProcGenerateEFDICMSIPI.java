@@ -249,6 +249,8 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 			
 			if (!REG.equals("C100") && !REG.equals("C500") && !REG.equals("D100") && !REG.equals("D500"))
 				motivo = "modelo " + COD_MOD + ", que o gerador não trata";
+			else if (COD_MOD.equals("65") && !(factFiscal.isLBR_IsDocIssuedByOrg() && "1".equals(factFiscal.getLBR_NFE_OperationType())))
+				motivo = "NFC-e de entrada, que não é escriturada";
 			else if (EFDUtil.getCOD_SIT(factFiscal) == null)
 				motivo = "sem autorização na SEFAZ";
 			

@@ -763,6 +763,22 @@ public class RC100 extends RegSped {
 			// RC195
 			this.rC195 = new ArrayList<RC195>();
 	
+			/*
+			 * Exceção 9: 
+			 * NFC-e (modelo 65): só C100 e C190. Não informar COD_PART, VL_BC_ICMS_ST, VL_ICMS_ST, 
+			 * VL_IPI, VL_PIS, VL_COFINS, VL_PIS_ST e VL_COFINS_ST.
+			 */
+			if("65".equals(getCOD_MOD()))
+			{
+				setCOD_PART(null);
+				setVL_BC_ICMS_ST(null);
+				setVL_ICMS_ST(null);
+				setVL_IPI(null);
+				setVL_PIS(null);
+				setVL_COFINS(null);
+				setVL_PIS_ST(null);
+				setVL_COFINS_ST(null);
+			}
 		}
 			
 	}
