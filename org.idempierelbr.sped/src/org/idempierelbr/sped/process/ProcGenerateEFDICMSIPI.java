@@ -13,6 +13,7 @@ import java.util.Properties;
 import java.util.TreeMap;
 import java.util.logging.Level;
 
+import org.adempiere.exceptions.AdempiereException;
 import org.adempiere.model.POWrapper;
 import org.compiere.model.MAttachment;
 import org.compiere.model.MBPartner;
@@ -46,6 +47,7 @@ import org.idempierelbr.sped.icmsipi.bean.RC195;
 import org.idempierelbr.sped.icmsipi.bean.RC500;
 import org.idempierelbr.sped.icmsipi.bean.RD100;
 import org.idempierelbr.sped.icmsipi.bean.RD500;
+import org.idempierelbr.sped.icmsipi.bean.RE110;
 import org.idempierelbr.sped.icmsipi.bean.RE200;
 import org.idempierelbr.sped.icmsipi.util.ArquivoEFD;
 import org.idempierelbr.sped.icmsipi.util.EFDUtil;
@@ -207,6 +209,18 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 	
 	
 	
+	
+	/**
+	 * Apuração do período, sem a qual o bloco E não tem os registros obrigatórios
+	 */
+	private MLBRTaxAssessment getApuracao(String taxName, String name)
+	{
+		MLBRTaxAssessment assessment = MLBRTaxAssessment.get(getCtx(), p_AD_Org_ID, taxName, p_C_Period_ID, null);
+		if (assessment == null || assessment.get_ID() <= 0)
+			throw new AdempiereException("Não há apuração de " + name + " no período. Gere a apuração antes do arquivo");
+		
+		return assessment;
+	}
 	
 	/**
 	 * Escriturar os documentos fiscais nos blocos C e D e os cadastros deles no bloco 0
@@ -391,6 +405,10 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 			// 0000 - dados da empresa
 			bloco0.setR0000(EFDUtil.createR0000(getCtx(), dateFrom, dateTo, p_AD_Org_ID, null));
 			
+			// Apurações, obrigatórias no bloco E: o ICMS sempre e o IPI na indústria ou equiparado
+			MLBRTaxAssessment icmsAssessment = getApuracao("ICMSPROD", "ICMS");
+			MLBRTaxAssessment ipiAssessment = "0".equals(bloco0.getR0000().getIND_ATIV()) ? getApuracao("IPI", "IPI") : null;
+			
 			// 0005 - dados adicionais da org
 			bloco0.setR0005(EFDUtil.createR0005(getCtx(), p_AD_Org_ID, null));
 					 		
@@ -409,26 +427,19 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 			/**
 			 * ICMS
 			 */
-			MLBRTaxAssessment m_taxAssessment = MLBRTaxAssessment.get(getCtx(), p_AD_Org_ID, "ICMSPROD", p_C_Period_ID, null);
-			if(m_taxAssessment != null && m_taxAssessment.get_ID() > 0)
-			{				
-				// E100 - ICMS
-				blocoE.setrE100(EFDUtil.createRE100(dateFrom, dateTo));
-				
-				// E110 - gerar baseado nos blocos C e D
-				blocoE.getrE100().setrE110(EFDUtil.createRE110(m_taxAssessment));
-				blocoE.getrE100().setrE116(EFDUtil.createRE116(m_taxAssessment));
-				
-	 			// Adicionar detalhes dos ajustes do E110
-				if(blocoE.getrE100().getrE110() != null)
-				{
-					
-					// linhas de ajustes da apuração
-					for (X_LBR_TaxAssessmentLine line : m_taxAssessment.getLines())
-						blocoE.getrE100().addrE111(EFDUtil.createRE111(line, bloco0.getR0000().getCOD_VER()));
-				}
-				
-			}
+			// E100 - ICMS
+			blocoE.setrE100(EFDUtil.createRE100(dateFrom, dateTo));
+			
+			// E110 - valores da apuração
+			RE110 re110 = EFDUtil.createRE110(icmsAssessment);
+			blocoE.getrE100().setrE110(re110);
+			
+			// E111 - linhas de ajustes da apuração
+			for (X_LBR_TaxAssessmentLine line : icmsAssessment.getLines())
+				blocoE.getrE100().addrE111(EFDUtil.createRE111(line, bloco0.getR0000().getCOD_VER()));
+			
+			// E116 - ICMS a recolher
+			blocoE.getrE100().setrE116(EFDUtil.createRE116(icmsAssessment, re110.getVL_ICMS_RECOLHER()));
 			
 			
 			/**
@@ -440,20 +451,6 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 				// somente gerar registros se a NF tiver ST
 				if(aux_rc100.getVL_ICMS_ST() != null  && aux_rc100.getVL_ICMS_ST().signum() == 1)
 				{
-					
-					// RE200 - criar registro da UF no período
-					RE200 re200 = EFDUtil.createRE200(aux_rc100.getUF(), dateFrom, dateTo);
-					
-					
-					//
-					if(!blocoE.getrE200().contains(re200))
-						blocoE.getrE200().add(re200);
-					
-					
-					// criar o registro necessário da apuração, se já não existir
-					if(blocoE.getrE200().get(blocoE.getrE200().indexOf(re200)).getrE210() == null)
-						blocoE.getrE200().get(blocoE.getrE200().indexOf(re200)).setrE210(EFDUtil.createRE210());
-	
 					
 					// Vlr Débito, Vlr Devolução de ST
 					BigDecimal VL_DEVOL_ST = Env.ZERO; 
@@ -475,15 +472,30 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 					} // for RC190s
 					
 					
+					// entrada com ST destacado pelo fornecedor não entra na apuração da ST
+					if (VL_DEVOL_ST.signum() == 0 && VL_RETENCAO_ST.signum() == 0)
+						continue;
+					
+					// RE200 - registro da UF no período, um por UF
+					RE200 re200 = EFDUtil.createRE200(aux_rc100.getUF(), dateFrom, dateTo);
+					int index = blocoE.getrE200().indexOf(re200);
+					if (index >= 0)
+						re200 = blocoE.getrE200().get(index);
+					else
+					{
+						re200.setrE210(EFDUtil.createRE210());
+						blocoE.getrE200().add(re200);
+					}
+					
 					// somar valores apurados no totalizador da NF
-					blocoE.getrE200().get(blocoE.getrE200().indexOf(re200)).addValuesE210(VL_DEVOL_ST, VL_RETENCAO_ST);
+					re200.addValuesE210(VL_DEVOL_ST, VL_RETENCAO_ST);
 					
 					
 					// criar registro 250 e adicionar ao RE210, um por NF para discriminar o lançamento que gera o débido/ajuste
 					if(VL_RETENCAO_ST.signum() == 1)
 					{
 						// adicionar o RE250 ao RE210
-						blocoE.getrE200().get(blocoE.getrE200().indexOf(re200)).getrE210().addrE250(
+						re200.getrE210().addrE250(
 								EFDUtil.createRE250(bloco0.getR0000().getUF().equals(aux_rc100.getUF()), 
 										aux_rc100.getDT_DOC(), VL_RETENCAO_ST, dateTo, aux_rc100.getNUM_DOC()));
 						
@@ -502,11 +514,8 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 			/** 
 			 * IPI
 			 */
-			m_taxAssessment = MLBRTaxAssessment.get(getCtx(), p_AD_Org_ID, "IPI", p_C_Period_ID, null);
-			if(m_taxAssessment != null && m_taxAssessment.get_ID() > 0)
+			if(ipiAssessment != null)
 			{				
-				
-				System.out.println("Apurou IPI");
 				
 				// E500
 				blocoE.setrE500(EFDUtil.createRE500(dateFrom, dateTo));
@@ -522,7 +531,7 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 					}
 				}
 				
-				blocoE.getrE500().setrE520(EFDUtil.createRE520(m_taxAssessment, blocoE.getrE500().getrE510()));
+				blocoE.getrE500().setrE520(EFDUtil.createRE520(ipiAssessment, blocoE.getrE500().getrE510()));
 			}
 			
 
@@ -534,7 +543,6 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 			 */
 			GregorianCalendar calendar = new GregorianCalendar();
 			calendar.setTime(dateFrom);
-			System.out.println("Mês: " + calendar.get(Calendar.MONTH));
 			
 			if(calendar.get(Calendar.MONTH) == 1) // (indice do calendar: 0(mês 1), 1(mês 2), 2(mês 3)...)
 			{

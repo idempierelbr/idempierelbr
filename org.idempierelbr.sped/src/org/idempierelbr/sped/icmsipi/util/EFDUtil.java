@@ -643,14 +643,17 @@ public class EFDUtil {
 	{
 
 		MLBRSPEDOptions spedOptions = MLBRSPEDOptions.getFromOrg(ctx, AD_Org_ID, trxName);
+		
 		// carregar contador e endereço
+		if (spedOptions == null || spedOptions.getLBR_BP_Accountant_ID() <= 0)
+			throw new AdempiereException("Informe o contador nas opções para o SPED da Organização");
+		
 		MBPartner bpContador = (MBPartner) spedOptions.getLBR_BP_Accountant();
 		MBPartnerLocation bpcontLoc = bpContador.getPrimaryC_BPartner_Location();
+		if (bpcontLoc == null)
+			throw new AdempiereException("O contador das opções para o SPED não tem endereço: " + bpContador.getName());
+		
 		MLocation contLoc = new MLocation(ctx, bpcontLoc.getC_Location_ID(), trxName);
-	
-		// se não tiver, então deixar o erro para o annotation
-		if (bpContador == null || bpcontLoc == null || contLoc == null) 
-			return null;
 
 		// 
 		R0100 reg = new R0100();
@@ -1735,7 +1738,7 @@ public class EFDUtil {
 		reg.setVL_TOT_AJ_CREDITOS(m_taxassessment.getAmtByType(X_LBR_TaxAssessmentLine.TYPE_OtherCredits).abs());
 		
 		// total estorno débitos
-		reg.setVL_ESTORNOS_DEB(m_taxassessment.getAmtByType(X_LBR_TaxAssessmentLine.TYPE_OtherDebits).abs());
+		reg.setVL_ESTORNOS_DEB(m_taxassessment.getAmtByType(X_LBR_TaxAssessmentLine.TYPE_DebitReversal).abs());
 		
 		// Saldo anterior
 		reg.setVL_SLD_CREDOR_ANT(MLBRTaxAssessment.getCumulatedAmt(m_taxassessment.getCtx(), 
@@ -1829,7 +1832,7 @@ public class EFDUtil {
 		reg.setLeiaute(Integer.parseInt(COD_VER));
 		reg.setCOD_AJ_APUR(line.getLBR_Cod_Aj_Apur());
 		reg.setDESCR_COMPL_AJ(line.getDescription());
-		reg.setVL_AJ_APUR(line.getAmt());
+		reg.setVL_AJ_APUR(line.getAmt().abs());
 		
 		// Não compõe o cálculo da repercussão econômica dos benefícios onerosos (LC 214/2025, art. 385)
 		reg.setIND_BENEFICIO("0");
@@ -1838,26 +1841,23 @@ public class EFDUtil {
 	}
 	
 	/**
-	 * REGISTRO RE116: OBRIGAÇÕES DO ICMS RECOLHIDO OU A RECOLHER – OPERAÇÕES PRÓPRIAS.
+	 * REGISTRO E116: OBRIGAÇÕES DO ICMS RECOLHIDO OU A RECOLHER – OPERAÇÕES PRÓPRIAS.
 	 * 
-	 * Código da obrigação a recolher, conforme a Tabela 5.4
-	 * 002 - Saídas para o Estados
-	 * 999 - Saídas para outros Estados
-	 * 
-	 * @param isSameRegion mesmo estado do emitente
-	 * @param DT_VCTO data de vcto
-	 * @param VL_OR valor da obrigação de icms st a recolher
-	 * @param MES_REF mês de referência
+	 * @param m_taxAssessment apuração, com o código da obrigação (tabela 5.4), o vencimento e o código da receita
+	 * @param VL_ICMS_RECOLHER ICMS a recolher do E110
 	 *
-	 * @return
+	 * @return registro ou null quando não há ICMS a recolher
 	 * @throws Exception
 	 */
-	public static RE116 createRE116(MLBRTaxAssessment m_taxAssessment) throws Exception
+	public static RE116 createRE116(MLBRTaxAssessment m_taxAssessment, BigDecimal VL_ICMS_RECOLHER) throws Exception
 	{
+		// a soma do E116 tem de ser igual ao ICMS a recolher do E110
+		if (VL_ICMS_RECOLHER.signum() == 0)
+			return null;
 		
 		RE116 reg = new RE116();
 		reg.setCOD_OR(m_taxAssessment.getLBR_Cod_OR());
-		reg.setVL_OR(m_taxAssessment.getLBR_VL_OR());
+		reg.setVL_OR(VL_ICMS_RECOLHER);
 		reg.setDT_VCTO(m_taxAssessment.getDueDate());
 		reg.setCOD_REC(m_taxAssessment.getLBR_Cod_Rec());  
 		reg.setNUM_PROC(m_taxAssessment.getLBR_Num_Proc());	
@@ -1902,8 +1902,9 @@ public class EFDUtil {
 	public static RE210 createRE210() throws Exception
 	{
 		
+		// só é criado para a UF com retenção ou devolução de ST
 		RE210 reg = new RE210();
-		reg.setIND_MOV_ST("0");
+		reg.setIND_MOV_ST("1");
 		reg.setVL_SLD_CRED_ANT_ST(Env.ZERO);
 		reg.setVL_DEVOL_ST(Env.ZERO);
 		reg.setVL_RESSARC_ST(Env.ZERO);
@@ -1949,7 +1950,9 @@ public class EFDUtil {
 		reg.setCOD_OR(COD_OR);
 		reg.setVL_OR(VL_OR);
 		reg.setDT_VCTO(DT_VCTO);
-		reg.setCOD_REC("10009-9"); 	// TODO ??? 
+		
+		// GNRE do ICMS ST por operação, para outra UF. Na própria UF, o código é o da tabela do estado
+		reg.setCOD_REC(isSameRegion ? null : "100099");
 		reg.setNUM_PROC("");		// TODO ???
 		reg.setIND_PROC("");		// TODO ???
 		reg.setPROC("");			// TODO ???
@@ -2055,16 +2058,17 @@ public class EFDUtil {
 			String talType = taLine.getType();
 			if ( talType.equals(X_LBR_TaxAssessmentLine.TYPE_OtherCredits) ||
 					talType.equals(X_LBR_TaxAssessmentLine.TYPE_DebitReversal))
-				ajCredits = ajCredits.add(taLine.getAmt());
+				ajCredits = ajCredits.add(taLine.getAmt().abs());
 			else if ( talType.equals(X_LBR_TaxAssessmentLine.TYPE_OtherDebits) ||
 					talType.equals(X_LBR_TaxAssessmentLine.TYPE_CreditReversal))
-				ajDebits = ajDebits.add(taLine.getAmt());
+				ajDebits = ajDebits.add(taLine.getAmt().abs());
 			
 			reg.addrE530(createRE530(taLine));
 		}
 		
-		reg.setVL_OD_IPI(m_taxassessment.getAmtByType(X_LBR_TaxAssessmentLine.TYPE_OtherDebits));
-		reg.setVL_OC_IPI(m_taxassessment.getAmtByType(X_LBR_TaxAssessmentLine.TYPE_OtherCredits));
+		// somas do E530, com os estornos
+		reg.setVL_OD_IPI(ajDebits);
+		reg.setVL_OC_IPI(ajCredits);
 		reg.setVL_SC_IPI(Env.ZERO);
 		reg.setVL_SD_IPI(Env.ZERO);
 		
@@ -2106,7 +2110,8 @@ public class EFDUtil {
 				talType.equals(X_LBR_TaxAssessmentLine.TYPE_CreditReversal))
 			reg.setIND_AJ("0");
 
-		reg.setVL_AJ(taLine.getAmt());
+		reg.setVL_AJ(taLine.getAmt().abs());
+		reg.setDESCR_AJ(taLine.getDescription());
 		
 		// TODO: codigo de ajuste
 		reg.setCOD_AJ( reg.getIND_AJ().equals("1") ? "099" : "199" );

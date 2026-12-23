@@ -128,7 +128,7 @@ public class RE200 extends RegSped {
 		else
 		{
 			getrE210().setVL_SLD_DEV_ANT_ST(Env.ZERO);
-			getrE210().setVL_SLD_CRED_ST_TRANSPORTAR(result.setScale(2, RoundingMode.HALF_UP));			
+			getrE210().setVL_SLD_CRED_ST_TRANSPORTAR(result.abs().setScale(2, RoundingMode.HALF_UP));			
 		}
 		
 		/*
