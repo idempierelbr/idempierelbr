@@ -13,9 +13,6 @@ public class ProcessFactory implements IProcessFactory {
 		if (className.equals("org.idempierelbr.sped.efd.process.ProcTaxAssessment"))
 			return new ProcTaxAssessment();
 		
-		if (className.equals("org.idempierelbr.sped.efd.process.ProcGenerateEFDPISCOFINS"))
-                    return new ProcGenerateEFDPISCOFINS();
-		
 		return null;
 	}
 

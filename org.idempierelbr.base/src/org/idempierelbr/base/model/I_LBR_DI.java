@@ -23,7 +23,7 @@ import org.compiere.util.KeyNamePair;
 
 /** Generated Interface for LBR_DI
  *  @author iDempiere (generated) 
- *  @version Release 11
+ *  @version Release 13
  */
 @SuppressWarnings("all")
 public interface I_LBR_DI 
@@ -77,6 +77,7 @@ public interface I_LBR_DI
 	  */
 	public int getC_City_ID();
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_City getC_City() throws RuntimeException;
 
     /** Column name C_Region_ID */
@@ -92,6 +93,7 @@ public interface I_LBR_DI
 	  */
 	public int getC_Region_ID();
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_Region getC_Region() throws RuntimeException;
 
     /** Column name Created */
@@ -171,6 +173,7 @@ public interface I_LBR_DI
 	  */
 	public int getLBR_BP_BuyerLocation_ID();
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_BPartner_Location getLBR_BP_BuyerLocation() throws RuntimeException;
 
     /** Column name LBR_BP_Buyer_ID */
@@ -186,6 +189,7 @@ public interface I_LBR_DI
 	  */
 	public int getLBR_BP_Buyer_ID();
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_BPartner getLBR_BP_Buyer() throws RuntimeException;
 
     /** Column name LBR_BP_Importer_ID */
@@ -201,6 +205,7 @@ public interface I_LBR_DI
 	  */
 	public int getLBR_BP_Importer_ID();
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_BPartner getLBR_BP_Importer() throws RuntimeException;
 
     /** Column name LBR_ClearanceDate */
@@ -215,6 +220,19 @@ public interface I_LBR_DI
 	  * Date of the clearance
 	  */
 	public Timestamp getLBR_ClearanceDate();
+
+    /** Column name LBR_DI_DocType */
+    public static final String COLUMNNAME_LBR_DI_DocType = "LBR_DI_DocType";
+
+	/** Set Tipo de Declaração.
+	  * Tipo da declaração de importação: DUIMP ou DI
+	  */
+	public void setLBR_DI_DocType (String LBR_DI_DocType);
+
+	/** Get Tipo de Declaração.
+	  * Tipo da declaração de importação: DUIMP ou DI
+	  */
+	public String getLBR_DI_DocType();
 
     /** Column name LBR_DI_ID */
     public static final String COLUMNNAME_LBR_DI_ID = "LBR_DI_ID";
@@ -280,6 +298,45 @@ public interface I_LBR_DI
 	  * Identifies an Import Declaration (DI)
 	  */
 	public String getLBR_DI_UU();
+
+    /** Column name LBR_DUIMPStatus */
+    public static final String COLUMNNAME_LBR_DUIMPStatus = "LBR_DUIMPStatus";
+
+	/** Set Situação da DUIMP.
+	  * Situação da DUIMP informada pelo Portal Único
+	  */
+	public void setLBR_DUIMPStatus (String LBR_DUIMPStatus);
+
+	/** Get Situação da DUIMP.
+	  * Situação da DUIMP informada pelo Portal Único
+	  */
+	public String getLBR_DUIMPStatus();
+
+    /** Column name LBR_DUIMPVersion */
+    public static final String COLUMNNAME_LBR_DUIMPVersion = "LBR_DUIMPVersion";
+
+	/** Set Versão da DUIMP.
+	  * Versão vigente da DUIMP no Portal Único no momento da importação
+	  */
+	public void setLBR_DUIMPVersion (String LBR_DUIMPVersion);
+
+	/** Get Versão da DUIMP.
+	  * Versão vigente da DUIMP no Portal Único no momento da importação
+	  */
+	public String getLBR_DUIMPVersion();
+
+    /** Column name LBR_RFBUnitCode */
+    public static final String COLUMNNAME_LBR_RFBUnitCode = "LBR_RFBUnitCode";
+
+	/** Set Unidade da RFB.
+	  * Código da unidade da Receita Federal responsável pelo despacho aduaneiro
+	  */
+	public void setLBR_RFBUnitCode (String LBR_RFBUnitCode);
+
+	/** Get Unidade da RFB.
+	  * Código da unidade da Receita Federal responsável pelo despacho aduaneiro
+	  */
+	public String getLBR_RFBUnitCode();
 
     /** Column name Updated */
     public static final String COLUMNNAME_Updated = "Updated";

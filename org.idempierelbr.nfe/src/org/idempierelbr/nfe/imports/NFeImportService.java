@@ -181,6 +181,21 @@ public class NFeImportService {
 		return matcher;
 	}
 
+	/**
+	 * Intermediador da transação, como veio no {@code infIntermed}. O parceiro
+	 * só é ligado quando o CNPJ já está cadastrado: a importação não cria
+	 * cadastro de marketplace.
+	 */
+	private void setIntermed(MLBRNotaFiscal nf, NFeImportDocument nfe) {
+		if (nfe.idCadIntTran != null)
+			nf.setLBR_IdCadIntTran(nfe.idCadIntTran);
+
+		MBPartner intermed = getBPartnerByTaxID(nfe.intermedCNPJ);
+
+		if (intermed != null)
+			nf.setLBR_BP_Intermed_ID(intermed.get_ID());
+	}
+
 	private MBPartner getBPartnerByTaxID(String taxID) {
 		if (taxID == null || taxID.trim().isEmpty())
 			return null;
@@ -433,6 +448,8 @@ public class NFeImportService {
 
 			if (nfe.indIntermed != null)
 				nf.setLBR_NFeIndIntermed(nfe.indIntermed);
+
+			setIntermed(nf, nfe);
 		} else {
 			nf.setLBR_NFE_DestinationType(getPresumedDestinationType(nfe.doc));
 			nf.setLBR_NFeIndFinal("0"); // Não

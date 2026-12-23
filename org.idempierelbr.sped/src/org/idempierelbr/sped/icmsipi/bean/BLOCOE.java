@@ -44,9 +44,6 @@ public class BLOCOE {
 	@XMLFieldProperties(needsValidation = true, id = "RE500")
 	private RE500 rE500;
 
-	@XMLFieldProperties(needsValidation = true, id = "RE990")
-	private RE990 rE990;
-
 	public RE001 getrE001() {
 		return rE001;
 	}
@@ -79,13 +76,6 @@ public class BLOCOE {
 		this.rE500 = rE500;
 	}
 
-	public RE990 getrE990() {
-		return rE990;
-	}
-
-	public void setrE990(RE990 rE990) {
-		this.rE990 = rE990;
-	}
 	
 	/**
 	 * Subtrair devoluções dos registros RE250, filhos do RE210
@@ -182,9 +172,6 @@ public class BLOCOE {
 					result.append(aux_rE530);
 			}
 		}			
-
-		// counter
-		result.append(rE990);
 
 		//
 		return result.toString();

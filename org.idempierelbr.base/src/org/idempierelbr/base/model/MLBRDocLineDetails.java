@@ -34,12 +34,24 @@ import org.compiere.util.Env;
 import org.idempierelbr.base.ibscbs.IBSCBSCalculator;
 import org.idempierelbr.base.ibscbs.SimplesNacionalIBSCBS;
 import org.idempierelbr.base.ibscbs.TotalIBSCBS;
+import org.idempierelbr.base.util.ICMSImportacao;
 import org.idempierelbr.base.util.TextUtil;
 import org.idempierelbr.base.wrapper.I_W_C_BPartner;
 import org.idempierelbr.base.wrapper.I_W_C_Tax;
 import org.idempierelbr.base.wrapper.I_W_M_Product;
 
-public class MLBRDocLineDetails extends X_LBR_DocLine_Details
+/**
+ * 	Detalhes fiscais da linha de um documento: pedido, fatura, autorização de devolução (RMA),
+ * 	Nota Fiscal ou NFS-e. O documento é o que está preenchido (C_OrderLine_ID, C_InvoiceLine_ID,
+ * 	M_RMALine_ID, LBR_NotaFiscalLine_ID ou LBR_NFS_ID), e não a classe: o iDempiere pode carregar
+ * 	o registro com qualquer uma das subclasses.
+ * 	<p>
+ * 	O recálculo dos impostos do pedido, da fatura e da RMA ao gravar fica em
+ * 	{@link MLBRDocLineDetailsTax}. Um registro instanciado diretamente por esta classe não
+ * 	recalcula, e há plugins que contam com isso; {@link #createFromPO} e {@link #getOfPO}
+ * 	devolvem um que recalcula.
+ */
+public class MLBRDocLineDetails extends X_LBR_DocLine_Details implements IDocLineDetails
 {
 	/**
 	 * 
@@ -54,6 +66,8 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details
 
 	/**	Máximo de passes do cálculo da linha com o IBS/CBS/IS extraído do preço ou na base do ICMS	*/
 	private static final int MAX_PASSES = 10;
+	/** Código de Enquadramento Legal do IPI: tributação normal, outros */
+	private static final int IPI_REGARDINGCODE_NORMAL = 999;
 
 	/**	Modo do IBS/CBS/IS no total, durante o {@link #calculateChildren}	*/
 	private TotalIBSCBS.Modo m_totalMode = null;
@@ -82,6 +96,48 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details
 	public MLBRDocLineDetails (Properties ctx, ResultSet rs, String trxName)
 	{
 		super (ctx, rs, trxName);
+	}
+	
+	/**
+	 * 	Create new Doc Line Details record from a given PO.
+	 * 	@param po line
+	 *	@return existing details of the line or a new one, not saved
+	 */
+	public static MLBRDocLineDetails createFromPO (PO po)
+	{
+		return MLBRDocLineDetailsTax.createFromPO(po);
+	}
+	
+	/**
+	 * 	Get Brazilian Doc Line Details of a given PO.
+	 * 	@param po persistent object
+	 *	@return details or null
+	 */
+	public static MLBRDocLineDetails getOfPO (PO po)
+	{
+		return MLBRDocLineDetailsTax.getOfPO(po);
+	}
+	
+	/**
+	 * 	Get the ID of the Brazilian Doc Line Details of a given PO.
+	 * 	@param po persistent object
+	 *	@return LBR_DocLine_Details_ID or -1 if not found
+	 */
+	protected static int getIDOfPO (PO po)
+	{
+		return DB.getSQLValue(po.get_TrxName(), "SELECT LBR_DocLine_Details_ID"
+				+ " FROM LBR_DocLine_Details"
+				+ " WHERE " + po.get_TableName() + "_ID=?", po.get_ID());
+	}
+	
+	/**
+	 * 	Link this new record to a given PO.
+	 * 	@param po line
+	 */
+	protected void setPO (PO po)
+	{
+		setAD_Org_ID(po.getAD_Org_ID());
+		set_ValueOfColumn(po.get_TableName() + "_ID", po.get_ID());
 	}
 	
 	public BigDecimal getDiscountAmt () 
@@ -558,6 +614,312 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details
 	}
 
 	/**
+	 * 	Populate the Doc Line Details with values from PO.
+	 * 	@param po document line (order, invoice, RMA, Nota Fiscal or NFS-e), or order or invoice
+	 */
+	public void populateFromPO(PO po) {
+		if (po instanceof MOrderLine || po instanceof MInvoiceLine || po instanceof MRMALine)
+			populateFromDocLine(po);
+		else if (po instanceof MLBRNotaFiscalLine)
+			populateFromNotaFiscalLine(po);
+		else if (po instanceof MLBRNFS)
+			populateFromNFS(po);
+		else if (po instanceof MOrder || po instanceof MInvoice) {
+			setPOReference(po.get_ValueAsString("POReference"));
+			set_Value("LBR_POReferenceLine", null);
+		}
+	}
+	
+	/**
+	 * 	Populate with values from C_OrderLine, C_InvoiceLine or M_RMALine
+	 */
+	private void populateFromDocLine(PO po) {
+		setAD_Org_ID(po.getAD_Org_ID());
+		MProduct product = new MProduct(po.getCtx(), po.get_ValueAsInt("M_Product_ID"), po.get_TrxName());
+		
+		setProductData(product, product.get_ID() > 0 ? getFiscalProductName(product, po) : null);
+		setProductClassification(product);
+		
+		// Common data from C_OrderLine and C_InvoiceLine
+		if (po instanceof MOrderLine || po instanceof MInvoiceLine) {
+			setLBR_QtyTax((BigDecimal)po.get_Value("QtyEntered"));
+			setLBR_UOMTax_ID(po.get_ValueAsInt("C_UOM_ID"));
+			setLBR_PriceTax((BigDecimal)po.get_Value("PriceEntered"));
+			
+			// Discount
+			if (isDiscountPrinted(po)) {
+				setDiscountAmt(
+						calculateDiscountAmt(
+								(BigDecimal)po.get_Value(po instanceof MOrderLine ? "QtyOrdered" : "QtyInvoiced"),
+								(BigDecimal)po.get_Value("PriceList"),
+								(BigDecimal)po.get_Value("LineNetAmt")
+						)
+				);
+			} else {
+				setDiscountAmt(Env.ZERO);
+			}
+			
+			if (po instanceof MOrderLine)
+				setPOReference(((MOrderLine) po).getParent().getPOReference());
+			else
+				setPOReference(((MInvoiceLine) po).getParent().getPOReference());
+		} else { // Data from M_RMALine
+			setLBR_QtyTax((BigDecimal)po.get_Value("Qty"));
+			setLBR_UOMTax_ID(product.get_ValueAsInt("C_UOM_ID"));
+			setLBR_PriceTax((BigDecimal)po.get_Value("Amt"));
+		}
+		
+		setGrossAmtFromNet((BigDecimal)po.get_Value("LineNetAmt"));
+	}
+	
+	/**
+	 * 	Populate with values from LBR_NotaFiscalLine
+	 */
+	private void populateFromNotaFiscalLine(PO po) {
+		setAD_Org_ID(po.getAD_Org_ID());
+		MProduct product = new MProduct(po.getCtx(), po.get_ValueAsInt("M_Product_ID"), po.get_TrxName());
+		
+		// Na nota de terceiro, a descrição não é da organização
+		if (product.get_ID() > 0 && ((MLBRNotaFiscalLine) po).getParent().isLBR_IsDocIssuedByOrg())
+			setProductData(product, getFiscalProductName(product, po));
+		else
+			setProductData(product, product.getName());
+		setProductClassification(product);
+		
+		// Unidade tributável na mesma unidade da quantidade e do preço copiados da
+		// linha, como no pedido e na fatura
+		setLBR_QtyTax((BigDecimal)po.get_Value("Qty"));
+		setLBR_UOMTax_ID(po.get_ValueAsInt("C_UOM_ID"));
+		setLBR_PriceTax((BigDecimal)po.get_Value("PriceActual"));
+		
+		setGrossAmtFromNet((BigDecimal)po.get_Value("LineNetAmt"));
+	}
+	
+	/**
+	 * 	Populate with values from LBR_NFS
+	 */
+	private void populateFromNFS(PO po) {
+		setAD_Org_ID(po.getAD_Org_ID());
+		MProduct product = new MProduct(po.getCtx(), po.get_ValueAsInt("M_Product_ID"), po.get_TrxName());
+		setProductData(product, product.getName());
+		
+		if (product.get_ID() > 0)
+			setLBR_UOMTax_ID(product.get_ValueAsInt("C_UOM_ID"));
+		else
+			setProductClassification(product);
+		
+		setLBR_QtyTax((BigDecimal)po.get_Value("Qty"));
+		setLBR_PriceTax((BigDecimal)po.get_Value("Price"));
+		
+		setGrossAmtFromNet((BigDecimal)po.get_Value("TotalLines"));
+	}
+	
+	/**
+	 * 	Set product value, name and taxation type, or clear them if there is no product
+	 * 	@param product product (ID 0 if the line has none)
+	 * 	@param name product name in the fiscal document
+	 */
+	private void setProductData(MProduct product, String name) {
+		if (product.get_ID() > 0) {
+			setProductValue(product.getValue());
+			setProductName(name);
+			
+			if (product.getProductType().equals(MProduct.PRODUCTTYPE_Service))
+				setLBR_TaxationType(LBR_TAXATIONTYPE_ISSQN);
+			else
+				setLBR_TaxationType(LBR_TAXATIONTYPE_ICMS);
+		} else {
+			setProductValue(null);
+			setProductName(null);
+			setLBR_TaxationType(null);
+		}
+	}
+	
+	/**
+	 * 	Set NCM and UPC of the product, or clear them if there is no product
+	 * 	@param product product (ID 0 if the line has none)
+	 */
+	private void setProductClassification(MProduct product) {
+		if (product.get_ID() > 0) {
+			setLBR_NCM_ID(POWrapper.create(product, I_W_M_Product.class).getLBR_NCM_ID());
+			setLBR_UPCTax(product.getUPC());
+		} else {
+			setLBR_NCM_ID(0);
+			setLBR_UPCTax(null);
+		}
+	}
+	
+	/**
+	 * 	Calculate gross amount
+	 * 	@param lineNetAmt line amount, net of discount
+	 */
+	private void setGrossAmtFromNet(BigDecimal lineNetAmt) {
+		setLBR_GrossAmt(lineNetAmt.add(getDiscountAmt()));
+	}
+	
+	/**
+	 * 	Determine if PO prints discount
+	 * 	@param po persistent object (doc line)
+	 * 	@return true if is printed
+	 */
+	public boolean isDiscountPrinted(PO po) {
+		if (po instanceof MOrderLine) {
+			MOrder order = ((MOrderLine)po).getParent();
+			return order.isDiscountPrinted();
+		} else if (po instanceof MInvoiceLine) {
+			MInvoice invoice = ((MInvoiceLine)po).getParent();
+			return invoice.isDiscountPrinted();
+		}
+		
+		return false;
+	}
+	
+	/**
+	 * 	Calculate brazilian taxes
+	 * 	@param po document (order, invoice, RMA, Nota Fiscal or NFS-e); null to use the parent of the line
+	 * 	@param poLine line to be processed; the document itself for NFS-e
+	 * 	@return error message or null
+	 */
+	public String calculateTaxes (PO po, PO poLine) {
+		if (getLBR_Tax_ID() <= 0)
+			return null;
+		
+		if (MOrderLine.Table_Name.equals(poLine.get_TableName())) {
+			MOrder order = po != null ? (MOrder) po : ((MOrderLine) poLine).getParent();
+			calculateTaxes(order.isTaxIncluded(), order.getDateOrdered(),
+					order.get_ValueAsString("LBR_TransactionType"), false);
+		} else if (MInvoiceLine.Table_Name.equals(poLine.get_TableName())) {
+			MInvoice invoice = po != null ? (MInvoice) po : ((MInvoiceLine) poLine).getParent();
+			calculateTaxes(invoice.isTaxIncluded(), invoice.getDateInvoiced(),
+					invoice.get_ValueAsString("LBR_TransactionType"), true);
+		} else if (MRMALine.Table_Name.equals(poLine.get_TableName())) {
+			MRMA rma = po != null ? (MRMA) po : ((MRMALine) poLine).getParent();
+			
+			// default re-sale
+			String transactionType = "RES";
+			
+			// get from order
+			if (rma.getInOut() != null && rma.getInOut().getC_Order_ID() > 0) {
+				MOrder order = new MOrder(getCtx(), rma.getInOut().getC_Order_ID(), get_TrxName());
+				if (!order.get_ValueAsString("LBR_TransactionType").isEmpty())
+					transactionType = order.get_ValueAsString("LBR_TransactionType");
+			}
+			
+			calculateTaxes(rma.isTaxIncluded(), rma.getInOut().getMovementDate(), transactionType, true);
+		} else if (MLBRNotaFiscalLine.Table_Name.equals(poLine.get_TableName())) {
+			MLBRNotaFiscal nf = po != null ? (MLBRNotaFiscal) po : ((MLBRNotaFiscalLine) poLine).getParent();
+			calculateTaxes(nf.isTaxIncluded(), nf.getDateDoc(), nf.get_ValueAsString("LBR_TransactionType"), false);
+			
+			MLBRDILine diLine = getDILine();
+			if (diLine != null)
+				applyDITaxes(diLine);
+		} else if (MLBRNFS.Table_Name.equals(poLine.get_TableName())) {
+			MLBRNFS nfs = (MLBRNFS) poLine;
+			calculateTaxes(nfs.isTaxIncluded(), nfs.getDateDoc(), nfs.getLBR_TransactionType(), false);
+		}
+		
+		return null;
+	}
+	
+	/**
+	 * 	Calculate the tax transaction of the line with the amounts of these details
+	 * 	@param isTaxIncluded price list with tax included
+	 * 	@param dateDoc document date
+	 * 	@param transactionType LBR_TransactionType
+	 * 	@param isSignedCharges freight, insurance and other charges follow the sign of the quantity
+	 * 		(reversal of invoice and RMA)
+	 */
+	private void calculateTaxes (boolean isTaxIncluded, Timestamp dateDoc, String transactionType, boolean isSignedCharges) {
+		BigDecimal sign = isSignedCharges && getLBR_QtyTax().signum() < 0 ? Env.ONE.negate() : Env.ONE;
+		
+		Map<String, BigDecimal> params = new HashMap<String, BigDecimal>();
+		params.put(MLBRTax.SISCOMEX, getLBR_SiscomexAmt().multiply(sign));
+		params.put(MLBRTax.INSURANCE, getInsuredAmount().multiply(sign));
+		params.put(MLBRTax.FREIGHT, getFreightAmt().multiply(sign));
+		params.put(MLBRTax.OTHERCHARGES, getSurcharges().multiply(sign));
+		params.put(MLBRTax.QTY, getLBR_QtyTax());
+		params.put(MLBRTax.AMT, getLBR_GrossAmt().subtract(getDiscountAmt()));
+		
+		MLBRTax tax = new MLBRTax (getCtx(), getLBR_Tax_ID(), get_TrxName());
+		setIBSCBSParams(params);
+		tax.calculate (isTaxIncluded, dateDoc, params, transactionType);
+	}
+	
+	/**
+	 * 	Item da declaração de importação (DUIMP) que originou a linha da Nota Fiscal destes
+	 * 	detalhes. Quando existe, o II, o IPI, o PIS, a COFINS, o IBS e a CBS são os da declaração, e
+	 * 	só o ICMS é calculado aqui.
+	 * 	@return item, ou null se a linha não veio de uma declaração de importação
+	 */
+	public MLBRDILine getDILine() {
+		if (getLBR_NotaFiscalLine_ID() <= 0)
+			return null;
+
+		int LBR_DI_Line_ID = new MLBRNotaFiscalLine(getCtx(), getLBR_NotaFiscalLine_ID(), get_TrxName())
+				.getLBR_DI_Line_ID();
+		return LBR_DI_Line_ID > 0 ? new MLBRDILine(getCtx(), LBR_DI_Line_ID, get_TrxName()) : null;
+	}
+
+	/**
+	 * 	Troca, nas linhas de imposto da transação, os valores calculados pelas fórmulas pelos da
+	 * 	declaração de importação, e calcula o ICMS sobre a soma deles ({@link ICMSImportacao}). O
+	 * 	IBS e a CBS são tratados no {@link #calculateIBSCBS}.
+	 * 	<p>
+	 * 	O II e o IPI somam ao total da nota. PIS, COFINS e ICMS não: o vNF só aceita vProd, vFrete,
+	 * 	vSeg, vOutro, vII e vIPI (rejeição 610), e eles não vão no vOutro.
+	 */
+	private void applyDITaxes(MLBRDILine diLine) {
+		MLBRTaxLine icms = null;
+
+		for (MLBRTaxLine tl : new MLBRTax(getCtx(), getLBR_Tax_ID(), get_TrxName()).getLines()) {
+			String taxName = tl.getLBR_TaxName().getName().trim();
+			if ("ICMSPROD".equalsIgnoreCase(taxName)) {
+				icms = tl;
+				continue;
+			}
+
+			String taxType = MLBRDILineTax.getTaxTypeOfTaxName(taxName);
+			if (taxType == null || MLBRDILineTax.isIBSCBS(taxType))
+				continue;
+
+			MLBRDILineTax diTax = diLine.getTax(taxType);
+			tl.setIsTaxIncluded(!MLBRDILineTax.LBR_DI_TAXTYPE_ImpostoDeImportaçãoII.equals(taxType)
+					&& !MLBRDILineTax.LBR_DI_TAXTYPE_IPI.equals(taxType));
+			tl.setLBR_TaxRate(diTax != null ? diTax.getLBR_TaxRate() : Env.ZERO);
+			tl.setLBR_TaxBaseAmt(diTax != null ? diTax.getLBR_TaxBaseAmt() : Env.ZERO);
+			tl.setLBR_TaxAmt(diTax != null ? diTax.getTaxAmt() : Env.ZERO);
+			tl.saveEx();
+		}
+
+		if (icms == null)
+			return;
+
+		BigDecimal sum = diLine.getICMSBaseSum();
+		if (m_icmsBaseIBSCBS != null)
+			sum = sum.add(m_icmsBaseIBSCBS);
+
+		BigDecimal base = ICMSImportacao.calcularBase(sum, icms.getLBR_TaxRate(), icms.getLBR_TaxBase());
+		icms.setIsTaxIncluded(true);
+		icms.setLBR_TaxBaseAmt(base);
+		icms.setLBR_TaxAmt(ICMSImportacao.calcularValor(base, icms.getLBR_TaxRate()));
+		icms.saveEx();
+	}
+
+	/**
+	 * 	Descrição do produto no documento fiscal: o nome do produto ou, com a SysConfig
+	 * 	LBR_PRODUCT_FISCAL_NAME_SIMPLIFIED, o da categoria dele.
+	 * 	@param product produto
+	 * 	@param po linha do documento
+	 * 	@return descrição
+	 */
+	protected static String getFiscalProductName(MProduct product, PO po) {
+		if (MSysConfig.getBooleanValue("LBR_PRODUCT_FISCAL_NAME_SIMPLIFIED", false, po.getAD_Client_ID(), po.getAD_Org_ID()))
+			return product.getM_Product_Category().getName();
+		
+		return product.getName();
+	}
+	
+	/**
 	 * 	Ajusta os parâmetros do cálculo dos impostos da linha ({@link MLBRTax#calculate}) ao passe
 	 * 	atual do {@link #calculateChildren}. Com o IBS/CBS/IS extraído do preço, o valor da linha,
 	 * 	o frete, o seguro e as outras despesas saem sem ele. Com o IBS e a CBS na base do ICMS,
@@ -1007,10 +1369,20 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details
 		boolean included = getIBSCBSTotalMode() != TotalIBSCBS.Modo.POR_FORA;
 		// Optante do Simples (CRT 1): sem o IBS/CBS do regime regular, só a CST e a cClassTrib
 		boolean simples = isSimplesNacionalIssuer();
+		// Linha de uma declaração de importação: o IBS/CBS é o que ela calculou
+		MLBRDILine diLine = simples ? null : getDILine();
 
 		for (Map.Entry<MLBRTaxLine, Integer> entry : ibscbsLines.entrySet()) {
 			MLBRTaxLine tl = entry.getKey();
-			IBSCBSCalculator.Resultado r = simples ? null : calc.calculate(tl, entry.getValue(), base);
+			MLBRDILineTax diTax = diLine != null
+					? diLine.getTax(MLBRDILineTax.getTaxTypeOfTaxName(tl.getLBR_TaxName().getName())) : null;
+			if (diTax != null && diTax.getLBR_CST_IBSCBS_ID() > 0 && diTax.getLBR_ClassTrib_IBSCBS_ID() > 0) {
+				tl.set_ValueOfColumn(I_LBR_DocLine_IBSCBS.COLUMNNAME_LBR_CST_IBSCBS_ID, diTax.getLBR_CST_IBSCBS_ID());
+				tl.set_ValueOfColumn(I_LBR_DocLine_IBSCBS.COLUMNNAME_LBR_ClassTrib_IBSCBS_ID,
+						diTax.getLBR_ClassTrib_IBSCBS_ID());
+			}
+			IBSCBSCalculator.Resultado r = simples ? null
+					: calc.calculate(tl, entry.getValue(), diTax != null ? diTax.getLBR_TaxBaseAmt() : base);
 
 			// A linha de imposto guarda a CST e a cClassTrib; alíquota, reduções e valores vêm do motor
 			tl.setIsTaxIncluded(included);
@@ -1023,6 +1395,8 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details
 			tl.saveEx();
 
 			createIBSCBS(tl, entry.getValue(), r, sign);
+			if (diTax != null && r != null)
+				applyDIIBSCBS(diTax, tl);
 		}
 
 		if (simples)
@@ -1042,6 +1416,45 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details
 		}
 		if (!warnings.isEmpty())
 			log.saveWarning("Warning", "IBS/CBS: " + String.join(" ", warnings));
+	}
+
+	/**
+	 * 	Grava no filho de IBS/CBS e na linha de imposto a alíquota e o valor do tributo na declaração
+	 * 	de importação. O motor já calculou sobre a base dela: o que sobra aqui é a diferença de
+	 * 	arredondamento ou de alíquota. Com redução, a alíquota da declaração é a efetiva.
+	 */
+	private void applyDIIBSCBS(MLBRDILineTax diTax, MLBRTaxLine tl) {
+		MLBRDocLineIBSCBS ibscbs = MLBRDocLineIBSCBS.getOfDetails(this)[0];
+		BigDecimal rate = diTax.getLBR_TaxRate();
+		BigDecimal amt = diTax.getTaxAmt();
+
+		switch (diTax.getLBR_DI_TaxType()) {
+			case MLBRDILineTax.LBR_DI_TAXTYPE_IBSEstadual:
+				if (ibscbs.get_Value(MLBRDocLineIBSCBS.COLUMNNAME_LBR_IBS_UF_TaxRedEfetRate) != null)
+					ibscbs.setLBR_IBS_UF_TaxRedEfetRate(rate);
+				else
+					ibscbs.setLBR_IBS_UF_TaxRate(rate);
+				ibscbs.setLBR_IBS_UF_TaxAmt(amt);
+				break;
+			case MLBRDILineTax.LBR_DI_TAXTYPE_IBSMunicipal:
+				if (ibscbs.get_Value(MLBRDocLineIBSCBS.COLUMNNAME_LBR_IBS_Mun_TaxRedEfetRate) != null)
+					ibscbs.setLBR_IBS_Mun_TaxRedEfetRate(rate);
+				else
+					ibscbs.setLBR_IBS_Mun_TaxRate(rate);
+				ibscbs.setLBR_IBS_Mun_TaxAmt(amt);
+				break;
+			default:
+				if (ibscbs.get_Value(MLBRDocLineIBSCBS.COLUMNNAME_LBR_CBS_TaxRedEfetRate) != null)
+					ibscbs.setLBR_CBS_TaxRedEfetRate(rate);
+				else
+					ibscbs.setLBR_CBS_TaxRate(rate);
+				ibscbs.setLBR_CBS_TaxAmt(amt);
+				break;
+		}
+		ibscbs.saveEx();
+
+		tl.setLBR_TaxAmt(amt);
+		tl.saveEx();
 	}
 
 	/**
@@ -1606,6 +2019,10 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details
 			ipi.setLBR_TaxBaseAmt(tl.getLBR_TaxBaseAmt());
 			ipi.setLBR_TaxRate(tl.getLBR_TaxRate());
 			ipi.setLBR_TaxAmt(tl.getLBR_TaxAmt());
+			
+			// Item tributado de uma declaração de importação, sem código específico: tributação normal
+			if (ipi.getLBR_IPI_RegardingCode() <= 0 && getDILine() != null)
+				ipi.setLBR_IPI_RegardingCode(IPI_REGARDINGCODE_NORMAL);
 		}
 		
 		ipi.saveEx();
@@ -1730,6 +2147,13 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details
 		ii.setIsTaxIncluded(tl.isTaxIncluded());
 		ii.setLBR_TaxBaseAmt(tl.getLBR_TaxBaseAmt());
 		ii.setLBR_TaxAmt(tl.getLBR_TaxAmt());
+		
+		// Despesas aduaneiras (vDespAdu): a taxa de utilização do Siscomex, como na declaração
+		MLBRDILine diLine = getDILine();
+		if (diLine != null) {
+			ii.setCustomsValue(diLine.getLBR_SiscomexAmt());
+			ii.setLBR_IOFAmt(Env.ZERO);
+		}
 		ii.saveEx();
 	}	
 

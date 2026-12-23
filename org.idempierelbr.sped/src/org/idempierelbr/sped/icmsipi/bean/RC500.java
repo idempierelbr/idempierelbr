@@ -51,7 +51,7 @@ public class RC500 extends RegSped implements Comparable<Object> {
 	@XMLFieldProperties(id = "COD_SIT", minSize = 2, maxSize = 2)
 	private String COD_SIT;
 	
-	@XMLFieldProperties(id = "COD_SIT", isMandatory = false, maxSize = 4)
+	@XMLFieldProperties(id = "SER", isMandatory = false, maxSize = 4)
 	private String SER;
 	
 	@XMLFieldProperties(id = "SUB", isMandatory = false, maxSize = 3)
@@ -93,7 +93,7 @@ public class RC500 extends RegSped implements Comparable<Object> {
 	@XMLFieldProperties(id = "VL_ICMS", isMandatory = false)
 	private BigDecimal VL_ICMS;
 	
-	@XMLFieldProperties(id = "VL_ICMS", isMandatory = false)
+	@XMLFieldProperties(id = "VL_BC_ICMS_ST", isMandatory = false)
 	private BigDecimal VL_BC_ICMS_ST;
 	
 	@XMLFieldProperties(id = "VL_ICMS_ST", isMandatory = false)
@@ -113,14 +113,66 @@ public class RC500 extends RegSped implements Comparable<Object> {
 	
 	@XMLFieldProperties(id = "COD_GRUPO_TENSAO", isMandatory = false, maxSize = 2)
 	private String COD_GRUPO_TENSAO;
+
+	@XMLFieldProperties(id = "CHV_DOCe", maxSize = 44, isMandatory = false)
+	private String CHV_DOCe;
+
+	@XMLFieldProperties(id = "FIN_DOCe", maxSize = 1, isMandatory = false)
+	private String FIN_DOCe;
+
+	@XMLFieldProperties(id = "CHV_DOCe_REF", maxSize = 44, isMandatory = false)
+	private String CHV_DOCe_REF;
+
+	@XMLFieldProperties(id = "IND_DEST", maxSize = 1, isMandatory = false)
+	private String IND_DEST;
+
+	@XMLFieldProperties(id = "COD_MUN_DEST", maxSize = 7, isMandatory = false)
+	private String COD_MUN_DEST;
+
+	@XMLFieldProperties(id = "COD_CTA", isMandatory = false)
+	private String COD_CTA;
+
+	@XMLFieldProperties(id = "COD_MOD_DOC_REF", maxSize = 2, isMandatory = false)
+	private String COD_MOD_DOC_REF;
+
+	@XMLFieldProperties(id = "HASH_DOC_REF", maxSize = 32, isMandatory = false)
+	private String HASH_DOC_REF;
+
+	@XMLFieldProperties(id = "SER_DOC_REF", maxSize = 4, isMandatory = false)
+	private String SER_DOC_REF;
+
+	@XMLFieldProperties(id = "NUM_DOC_REF", maxSize = 9, isMandatory = false)
+	private String NUM_DOC_REF;
+
+	@XMLFieldProperties(id = "MES_DOC_REF", maxSize = 6, isMandatory = false)
+	private String MES_DOC_REF;
+
+	@XMLFieldProperties(id = "ENER_INJET", isMandatory = false)
+	private BigDecimal ENER_INJET;
+
+	@XMLFieldProperties(id = "OUTRAS_DED", isMandatory = false)
+	private BigDecimal OUTRAS_DED;
 	
 	@XMLFieldProperties(needsValidation = true, id = "RC590", isSPEDField = false)
 	private List<RC590> rC590 = new ArrayList<RC590>();
 
 	
+	/**
+	 * Acrescentar o registro analítico: um por combinação de CST, CFOP e alíquota. Os totais de ICMS do
+	 * documento são a soma dos registros analíticos.
+	 */
 	public void addrC590(RC590 rC590) {
-		// add linha
-		this.rC590.add(rC590);
+		int index = this.rC590.indexOf(rC590);
+		if (index < 0)
+			this.rC590.add(rC590);
+		else
+			this.rC590.get(index).addValues(rC590);
+
+		setVL_BC_ICMS(getVL_BC_ICMS().add(rC590.getVL_BC_ICMS()));
+		setVL_ICMS(getVL_ICMS().add(rC590.getVL_ICMS()));
+		setVL_BC_ICMS_ST(getVL_BC_ICMS_ST().add(rC590.getVL_BC_ICMS_ST()));
+		setVL_ICMS_ST(getVL_ICMS_ST().add(rC590.getVL_ICMS_ST()));
+		setVL_SERV_NT(getVL_DOC().subtract(getVL_BC_ICMS()).max(BigDecimal.ZERO));
 	}
 
 	/**
@@ -444,6 +496,110 @@ public class RC500 extends RegSped implements Comparable<Object> {
 	 */
 	public int compareTo(Object o) {
 		return compare(this, o);
+	}
+
+	public String getCHV_DOCe() {
+		return CHV_DOCe;
+	}
+
+	public void setCHV_DOCe(String cHV_DOCe) {
+		CHV_DOCe = cHV_DOCe;
+	}
+
+	public String getFIN_DOCe() {
+		return FIN_DOCe;
+	}
+
+	public void setFIN_DOCe(String fIN_DOCe) {
+		FIN_DOCe = fIN_DOCe;
+	}
+
+	public String getCHV_DOCe_REF() {
+		return CHV_DOCe_REF;
+	}
+
+	public void setCHV_DOCe_REF(String cHV_DOCe_REF) {
+		CHV_DOCe_REF = cHV_DOCe_REF;
+	}
+
+	public String getIND_DEST() {
+		return IND_DEST;
+	}
+
+	public void setIND_DEST(String iND_DEST) {
+		IND_DEST = iND_DEST;
+	}
+
+	public String getCOD_MUN_DEST() {
+		return COD_MUN_DEST;
+	}
+
+	public void setCOD_MUN_DEST(String cOD_MUN_DEST) {
+		COD_MUN_DEST = cOD_MUN_DEST;
+	}
+
+	public String getCOD_CTA() {
+		return COD_CTA;
+	}
+
+	public void setCOD_CTA(String cOD_CTA) {
+		COD_CTA = cOD_CTA;
+	}
+
+	public String getCOD_MOD_DOC_REF() {
+		return COD_MOD_DOC_REF;
+	}
+
+	public void setCOD_MOD_DOC_REF(String cOD_MOD_DOC_REF) {
+		COD_MOD_DOC_REF = cOD_MOD_DOC_REF;
+	}
+
+	public String getHASH_DOC_REF() {
+		return HASH_DOC_REF;
+	}
+
+	public void setHASH_DOC_REF(String hASH_DOC_REF) {
+		HASH_DOC_REF = hASH_DOC_REF;
+	}
+
+	public String getSER_DOC_REF() {
+		return SER_DOC_REF;
+	}
+
+	public void setSER_DOC_REF(String sER_DOC_REF) {
+		SER_DOC_REF = sER_DOC_REF;
+	}
+
+	public String getNUM_DOC_REF() {
+		return NUM_DOC_REF;
+	}
+
+	public void setNUM_DOC_REF(String nUM_DOC_REF) {
+		NUM_DOC_REF = nUM_DOC_REF;
+	}
+
+	public String getMES_DOC_REF() {
+		return MES_DOC_REF;
+	}
+
+	public void setMES_DOC_REF(String mES_DOC_REF) {
+		MES_DOC_REF = mES_DOC_REF;
+	}
+
+	public BigDecimal getENER_INJET() {
+		return ENER_INJET;
+	}
+
+	public void setENER_INJET(BigDecimal eNER_INJET) {
+		ENER_INJET = eNER_INJET;
+	}
+
+	public BigDecimal getOUTRAS_DED() {
+		return OUTRAS_DED;
+	}
+
+	public void setOUTRAS_DED(BigDecimal oUTRAS_DED) {
+		OUTRAS_DED = oUTRAS_DED;
 	}
 
 } // RC500

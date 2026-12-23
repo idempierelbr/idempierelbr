@@ -27,7 +27,7 @@ import org.compiere.util.KeyNamePair;
 
 /** Generated Model for LBR_DI
  *  @author iDempiere (generated)
- *  @version Release 11 - $Id$ */
+ *  @version Release 13 - $Id$ */
 @org.adempiere.base.Model(table="LBR_DI")
 public class X_LBR_DI extends PO implements I_LBR_DI, I_Persistent
 {
@@ -35,7 +35,7 @@ public class X_LBR_DI extends PO implements I_LBR_DI, I_Persistent
 	/**
 	 *
 	 */
-	private static final long serialVersionUID = 20240603L;
+	private static final long serialVersionUID = 20261222L;
 
     /** Standard Constructor */
     public X_LBR_DI (Properties ctx, int LBR_DI_ID, String trxName)
@@ -137,6 +137,7 @@ public class X_LBR_DI extends PO implements I_LBR_DI, I_Persistent
       return sb.toString();
     }
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_City getC_City() throws RuntimeException
 	{
 		return (org.compiere.model.I_C_City)MTable.get(getCtx(), org.compiere.model.I_C_City.Table_ID)
@@ -165,6 +166,7 @@ public class X_LBR_DI extends PO implements I_LBR_DI, I_Persistent
 		return ii.intValue();
 	}
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_Region getC_Region() throws RuntimeException
 	{
 		return (org.compiere.model.I_C_Region)MTable.get(getCtx(), org.compiere.model.I_C_Region.Table_ID)
@@ -251,6 +253,7 @@ public class X_LBR_DI extends PO implements I_LBR_DI, I_Persistent
 		return bd;
 	}
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_BPartner_Location getLBR_BP_BuyerLocation() throws RuntimeException
 	{
 		return (org.compiere.model.I_C_BPartner_Location)MTable.get(getCtx(), org.compiere.model.I_C_BPartner_Location.Table_ID)
@@ -279,6 +282,7 @@ public class X_LBR_DI extends PO implements I_LBR_DI, I_Persistent
 		return ii.intValue();
 	}
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_BPartner getLBR_BP_Buyer() throws RuntimeException
 	{
 		return (org.compiere.model.I_C_BPartner)MTable.get(getCtx(), org.compiere.model.I_C_BPartner.Table_ID)
@@ -307,6 +311,7 @@ public class X_LBR_DI extends PO implements I_LBR_DI, I_Persistent
 		return ii.intValue();
 	}
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_BPartner getLBR_BP_Importer() throws RuntimeException
 	{
 		return (org.compiere.model.I_C_BPartner)MTable.get(getCtx(), org.compiere.model.I_C_BPartner.Table_ID)
@@ -349,6 +354,29 @@ public class X_LBR_DI extends PO implements I_LBR_DI, I_Persistent
 	public Timestamp getLBR_ClearanceDate()
 	{
 		return (Timestamp)get_Value(COLUMNNAME_LBR_ClearanceDate);
+	}
+
+	/** LBR_DI_DocType AD_Reference_ID=800140 */
+	public static final int LBR_DI_DOCTYPE_AD_Reference_ID=800140;
+	/** DI = DI */
+	public static final String LBR_DI_DOCTYPE_DI = "DI";
+	/** DUIMP = DUIMP */
+	public static final String LBR_DI_DOCTYPE_DUIMP = "DUIMP";
+	/** Set Tipo de Declaração.
+		@param LBR_DI_DocType Tipo da declaração de importação: DUIMP ou DI
+	*/
+	public void setLBR_DI_DocType (String LBR_DI_DocType)
+	{
+
+		set_Value (COLUMNNAME_LBR_DI_DocType, LBR_DI_DocType);
+	}
+
+	/** Get Tipo de Declaração.
+		@return Tipo da declaração de importação: DUIMP ou DI
+	  */
+	public String getLBR_DI_DocType()
+	{
+		return (String)get_Value(COLUMNNAME_LBR_DI_DocType);
 	}
 
 	/** Set Import Declaration (DI).
@@ -420,6 +448,12 @@ public class X_LBR_DI extends PO implements I_LBR_DI, I_Persistent
 	public static final String LBR_DI_TRANSPTYPE_Maritima = "1";
 	/** Entrada / Saida Ficta. = 10 */
 	public static final String LBR_DI_TRANSPTYPE_EntradaSaidaFicta = "10";
+	/** Courier = 11 */
+	public static final String LBR_DI_TRANSPTYPE_Courier = "11";
+	/** Em mãos = 12 */
+	public static final String LBR_DI_TRANSPTYPE_EmMãos = "12";
+	/** Por reboque = 13 */
+	public static final String LBR_DI_TRANSPTYPE_PorReboque = "13";
 	/** Fluvial = 2 */
 	public static final String LBR_DI_TRANSPTYPE_Fluvial = "2";
 	/** Lacustre = 3 */
@@ -467,5 +501,53 @@ public class X_LBR_DI extends PO implements I_LBR_DI, I_Persistent
 	public String getLBR_DI_UU()
 	{
 		return (String)get_Value(COLUMNNAME_LBR_DI_UU);
+	}
+
+	/** Set Situação da DUIMP.
+		@param LBR_DUIMPStatus Situação da DUIMP informada pelo Portal Único
+	*/
+	public void setLBR_DUIMPStatus (String LBR_DUIMPStatus)
+	{
+		set_Value (COLUMNNAME_LBR_DUIMPStatus, LBR_DUIMPStatus);
+	}
+
+	/** Get Situação da DUIMP.
+		@return Situação da DUIMP informada pelo Portal Único
+	  */
+	public String getLBR_DUIMPStatus()
+	{
+		return (String)get_Value(COLUMNNAME_LBR_DUIMPStatus);
+	}
+
+	/** Set Versão da DUIMP.
+		@param LBR_DUIMPVersion Versão vigente da DUIMP no Portal Único no momento da importação
+	*/
+	public void setLBR_DUIMPVersion (String LBR_DUIMPVersion)
+	{
+		set_Value (COLUMNNAME_LBR_DUIMPVersion, LBR_DUIMPVersion);
+	}
+
+	/** Get Versão da DUIMP.
+		@return Versão vigente da DUIMP no Portal Único no momento da importação
+	  */
+	public String getLBR_DUIMPVersion()
+	{
+		return (String)get_Value(COLUMNNAME_LBR_DUIMPVersion);
+	}
+
+	/** Set Unidade da RFB.
+		@param LBR_RFBUnitCode Código da unidade da Receita Federal responsável pelo despacho aduaneiro
+	*/
+	public void setLBR_RFBUnitCode (String LBR_RFBUnitCode)
+	{
+		set_Value (COLUMNNAME_LBR_RFBUnitCode, LBR_RFBUnitCode);
+	}
+
+	/** Get Unidade da RFB.
+		@return Código da unidade da Receita Federal responsável pelo despacho aduaneiro
+	  */
+	public String getLBR_RFBUnitCode()
+	{
+		return (String)get_Value(COLUMNNAME_LBR_RFBUnitCode);
 	}
 }

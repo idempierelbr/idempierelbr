@@ -305,9 +305,20 @@ public class RD500 extends RegSped implements Comparable<Object> {
 		TP_ASSINANTE = tP_ASSINANTE;
 	}
 
+	/**
+	 * Acrescentar o registro analítico: um por combinação de CST, CFOP e alíquota. Os totais de ICMS do
+	 * documento são a soma dos registros analíticos.
+	 */
 	public void addrD590(RD590 rD590) {
-		// add linha
-		this.rD590.add(rD590);
+		int index = this.rD590.indexOf(rD590);
+		if (index < 0)
+			this.rD590.add(rD590);
+		else
+			this.rD590.get(index).addValues(rD590);
+
+		setVL_BC_ICMS(getVL_BC_ICMS().add(rD590.getVL_BC_ICMS()));
+		setVL_ICMS(getVL_ICMS().add(rD590.getVL_ICMS()));
+		setVL_SERV_NT(getVL_SERV().subtract(getVL_BC_ICMS()).max(BigDecimal.ZERO));
 	}
 						
 	@Override

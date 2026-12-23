@@ -124,6 +124,8 @@ import org.idempierelbr.nfe.beans.ValoresICMS;
 import org.idempierelbr.nfe.beans.ValoresRetTrib;
 import org.idempierelbr.nfe.util.AssinaturaDigital;
 import org.idempierelbr.nfe.util.BPartnerUtilNfe;
+import org.idempierelbr.nfe.util.NFeIBSCBSTotUtil;
+import org.idempierelbr.nfe.util.NFeICMSTotAccumulator;
 import org.idempierelbr.nfe.util.NFeLineUtil;
 import org.idempierelbr.nfe.util.NFeUtil;
 import org.idempierelbr.nfe.util.ValidaXML;
@@ -815,7 +817,8 @@ public class NFeXMLGenerator {
 			// CNPJ padrão (181) e, com o CNPJ real de um contribuinte, exigem a IE (232).
 			// Com LBR_NFE_HOMOLOG_REAL_DEST=Y, o destinatário vai como em produção, só com o nome trocado
 			boolean realDest = MSysConfig.getBooleanValue("LBR_NFE_HOMOLOG_REAL_DEST", false, nf.getAD_Client_ID(), nf.getAD_Org_ID());
-			if (uf != null && !realDest){
+			// Destinatário no exterior vai só com o idEstrangeiro: o XSD não aceita os dois
+			if (uf != null && !realDest && bpLoc.getC_Country_ID() == BPartnerUtil.BRASIL){
 				destinatario.setCPF(null);
 				destinatario.setCNPJ("99999999000191");
 			}
@@ -1394,7 +1397,9 @@ public class NFeXMLGenerator {
 		// Retenções (grupo retTrib): não entram nos totais dos tributos próprios
 		BigDecimal vRetPIS = Env.ZERO, vRetCOFINS = Env.ZERO, vRetCSLL = Env.ZERO;
 		BigDecimal vBCIRRF = Env.ZERO, vIRRF = Env.ZERO, vBCRetPrev = Env.ZERO, vRetPrev = Env.ZERO;
-		
+		// Totais do ICMSTot: somados por grupo, que pode ter mais de um imposto (ex.: ICMSST e IVA)
+		NFeICMSTotAccumulator icmsTot = new NFeICMSTotAccumulator();
+
 		for (MLBRNotaFiscalTax nfTax : nfTaxes){
 			MTax tax = new MTax(ctx, nfTax.getC_Tax_ID(), trxName);
 			
@@ -1424,34 +1429,10 @@ public class NFeXMLGenerator {
 				continue;
 			
 			X_LBR_TaxGroup taxGroup = new X_LBR_TaxGroup(ctx, tax.get_ValueAsInt("LBR_TaxGroup_ID"), null);
-			
-			if (taxGroup.getName().toUpperCase().equals("ICMSST")) {
-				valoresicms.setvBCST(TextUtil.bigdecimalToString(nfTax.getTaxBaseAmt())); // vBCST - BC do ICMS ST
-				valoresicms.setvST(TextUtil.bigdecimalToString(nfTax.getTaxAmt())); // vST - Valor Total do ICMS ST
-			}
-
-			if (taxGroup.getName().toUpperCase().equals("ICMS")) {
-				valoresicms.setvBC(TextUtil.bigdecimalToString(nfTax.getTaxBaseAmt())); // vBC - BC do ICMS
-				valoresicms.setvICMS(TextUtil.bigdecimalToString(nfTax.getTaxAmt())); // vICMS - Valor Total do ICMS
-			}
-
-			if (taxGroup.getName().toUpperCase().equals("PIS")) {
-				valoresicms.setvPIS(TextUtil.bigdecimalToString(nfTax.getTaxAmt())); // vPIS - Valor do PIS
-			}
-
-			if (taxGroup.getName().toUpperCase().equals("COFINS")) {
-				valoresicms.setvCOFINS(TextUtil.bigdecimalToString(nfTax.getTaxAmt())); // vCOFINS - Valor do COFINS
-			}
-
-			if (taxGroup.getName().toUpperCase().equals("IPI")) {
-				valoresicms.setvIPI(TextUtil.bigdecimalToString(nfTax.getTaxAmt())); // vIPI - Valor Total do IPI
-			}
-
-			if (taxGroup.getName().toUpperCase().equals("II")) {
-				valoresicms.setvII(TextUtil.bigdecimalToString(nfTax.getTaxAmt())); // vII - Valor Total do II
-			}
+			icmsTot.add(taxGroup.getName(), nfTax.getTaxBaseAmt(), nfTax.getTaxAmt());
 		}
 
+		icmsTot.applyTo(valoresicms);
 		valores.setICMSTot(valoresicms);
 		
 		// Retenção de tributos federais. Informativo: o vNF continua sendo o valor bruto
@@ -1741,6 +1722,9 @@ public class NFeXMLGenerator {
 			snTot.setvCBSSN(TextUtil.bigdecimalToString(vCBSSN != null ? vCBSSN : Env.ZERO));
 			ibsCbsTot.setgTribSN(snTot);
 		}
+		
+		// W34-20 (rejeição 1119): com o IBSCBS em algum item, o total vai mesmo sem o gIBSCBS (CST 410)
+		NFeIBSCBSTotUtil.ensureIBSCBSTot(valores, dados.getContent(), vBCIBSCBS);
 		
 		// vNFTot - Valor total com o IBS, a CBS e o IS por fora: a partir de 2027, no regime regular, é
 		// o total da nota, e a soma dos vItem fecha com ele (NT 2025.002-RTC, regras W60-05 e W60-10)
@@ -2032,8 +2016,13 @@ public class NFeXMLGenerator {
 		DetPag detPag = new DetPag();		
 		detPag.setIndPag(indPag);		
 	
+		// Nota gerada da DUIMP: documenta a entrada, e o pagamento é o do câmbio ao exportador
+		boolean isFromDI = false;
+		for (MLBRNotaFiscalLine line : nf.getLines())
+			isFromDI |= line.getLBR_DI_Line_ID() > 0;
+		
 		// Determina qual forma de pagamento	
-		if (FinNFE.equals("3") || FinNFE.equals("4")) {
+		if (FinNFE.equals("3") || FinNFE.equals("4") || isFromDI) {
 			detPag.settPag(NFeUtil.NFCe_TPAG_SEM_PAGAMENTO);
 			detPag.setvPag(TextUtil.bigdecimalToString(Env.ZERO));
 		} else {

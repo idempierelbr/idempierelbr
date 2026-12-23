@@ -1,22 +1,23 @@
 package org.idempierelbr.sped.process;
 
-import java.io.File;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.Calendar;
 import java.util.GregorianCalendar;
+import java.util.Map;
 import java.util.Properties;
+import java.util.TreeMap;
 import java.util.logging.Level;
 
-import org.adempiere.model.POWrapper;
+import org.adempiere.exceptions.AdempiereException;
 import org.compiere.model.MAttachment;
 import org.compiere.model.MBPartner;
 import org.compiere.model.MElementValue;
 import org.compiere.model.MOrg;
-import org.compiere.model.MOrgInfo;
 import org.compiere.model.MPeriod;
 import org.compiere.model.MProduct;
 import org.compiere.process.ProcessInfoParameter;
@@ -25,10 +26,8 @@ import org.compiere.util.DB;
 import org.compiere.util.Env;
 import org.idempierelbr.base.util.AdempiereLBR;
 import org.idempierelbr.base.util.TextUtil;
-import org.idempierelbr.base.wrapper.I_W_AD_OrgInfo;
 import org.idempierelbr.sped.icmsipi.bean.BLOCO0;
 import org.idempierelbr.sped.icmsipi.bean.BLOCO1;
-import org.idempierelbr.sped.icmsipi.bean.BLOCO9;
 import org.idempierelbr.sped.icmsipi.bean.BLOCOC;
 import org.idempierelbr.sped.icmsipi.bean.BLOCOD;
 import org.idempierelbr.sped.icmsipi.bean.BLOCOE;
@@ -37,16 +36,18 @@ import org.idempierelbr.sped.icmsipi.bean.BLOCOH;
 import org.idempierelbr.sped.icmsipi.bean.R0190;
 import org.idempierelbr.sped.icmsipi.bean.R0200;
 import org.idempierelbr.sped.icmsipi.bean.R0400;
-import org.idempierelbr.sped.icmsipi.bean.R0460;
 import org.idempierelbr.sped.icmsipi.bean.R0500;
 import org.idempierelbr.sped.icmsipi.bean.RC100;
 import org.idempierelbr.sped.icmsipi.bean.RC170;
 import org.idempierelbr.sped.icmsipi.bean.RC190;
+import org.idempierelbr.sped.icmsipi.bean.RC195;
 import org.idempierelbr.sped.icmsipi.bean.RC500;
 import org.idempierelbr.sped.icmsipi.bean.RD100;
 import org.idempierelbr.sped.icmsipi.bean.RD500;
+import org.idempierelbr.sped.icmsipi.bean.RE110;
+import org.idempierelbr.sped.icmsipi.bean.RE116;
 import org.idempierelbr.sped.icmsipi.bean.RE200;
-import org.idempierelbr.sped.icmsipi.util.CounterSped;
+import org.idempierelbr.sped.icmsipi.util.ArquivoEFD;
 import org.idempierelbr.sped.icmsipi.util.EFDUtil;
 import org.idempierelbr.sped.model.MLBRFactFiscal;
 import org.idempierelbr.sped.model.MLBRTaxAssessment;
@@ -67,11 +68,6 @@ import org.idempierelbr.sped.model.X_LBR_TaxAssessmentLine;
  */
 public class ProcGenerateEFDICMSIPI extends SvrProcess
 {
-	/** 
-	 * Arquivo   
-	 */
-	private String p_FilePath = null;
-	
 	/** 
 	 * Período   
 	 */
@@ -149,15 +145,9 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 		String fileName = "";
 
 		/*
-		 * WTF? 
-		 *
-		DB.executeUpdate("DROP TABLE LBR_FactFiscal", null);
-		DB.executeUpdate("CREATE TABLE LBR_FactFiscal AS SELECT * FROM LBR_FactFiscalBase", null);
-		
-		/*
 		 * Rodar Processo
 		 */
-		StringBuilder result = generateEFD(dateFrom,dateTo);
+		String result = generateEFD(dateFrom,dateTo);
 		
 		/*
 		 * Nome do arquivo
@@ -173,22 +163,11 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 		fileName = "EFD_" + TextUtil.removeCNPJMask(bpLinked2Org.get_ValueAsString("LBR_CNPJ")) + "_" + TextUtil.timeToString(dateFrom, "MMyyyy") + ".txt";
 		
 		/*
-		 * Gerar Arquivo no disco
+		 * Anexar o arquivo, em ISO 8859-1 como pede o Guia Prático
 		 */
-		
-		File file = new File(TextUtil.generateFile(result.toString(), fileName));
-		
-		try
-		{
-			//	Anexa o XML na NF
-			MAttachment attachNFe = SPED.createAttachment();
-			attachNFe.addEntry(file);
-			attachNFe.save(null);
-		} 
-		catch (Exception e)
-		{
-			log.log (Level.SEVERE, "Error saving SPED", e);
-		}
+		MAttachment attachment = SPED.createAttachment();
+		attachment.addEntry(fileName, result.getBytes(StandardCharsets.ISO_8859_1));
+		attachment.saveEx(get_TrxName());
 
 		/*
 		 * Tempo Final
@@ -208,22 +187,185 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 	
 	
 	/**
+	 * Apuração do período, sem a qual o bloco E não tem os registros obrigatórios
+	 */
+	private MLBRTaxAssessment getApuracao(String taxName, String name)
+	{
+		MLBRTaxAssessment assessment = MLBRTaxAssessment.get(getCtx(), p_AD_Org_ID, taxName, p_C_Period_ID, get_TrxName());
+		if (assessment == null || assessment.get_ID() <= 0)
+			throw new AdempiereException("Não há apuração de " + name + " no período. Gere a apuração antes do arquivo");
+		
+		return assessment;
+	}
+	
+	/**
+	 * Escriturar os documentos fiscais nos blocos C e D e os cadastros deles no bloco 0
+	 * 
+	 * Obs.: Os fatos fiscais repetem de acordo com o numero de linhas da NF. 
+	 * 	Ex.: Uma NF com 6 linhas, terá 6 fatos fiscais.
+	 */
+	private void addDocumentos(MLBRFactFiscal[] factFiscals, Timestamp dateTo, BLOCO0 bloco0, BLOCOC blocoC, 
+			BLOCOD blocoD) throws Exception
+	{
+		int last_LBR_NotaFiscal_ID = 0;
+		int last_C_Invoice_ID = 0;
+		
+		RC100 rc100 = null;
+		RC500 rc500 = null;
+		RD100 rd100 = null;
+		RD500 rd500 = null;
+		
+		// documentos não escriturados, por motivo
+		Map<String, Integer> ignorados = new TreeMap<String, Integer>();
+		
+		for(MLBRFactFiscal factFiscal : factFiscals)
+		{
+			// a visão também traz os parceiros, sem documento
+			if (factFiscal.getDocumentNo() == null)
+				continue;
+			
+			/*
+			 * Detecta necessidade de gerar nova entrada (linha referente a outro documento)
+			 */
+			int thisNF_ID = factFiscal.getLBR_NotaFiscal_ID();
+			boolean isNewDocument = thisNF_ID > 0 ? last_LBR_NotaFiscal_ID != thisNF_ID 
+					: last_C_Invoice_ID != factFiscal.getC_Invoice_ID();
+			last_LBR_NotaFiscal_ID = thisNF_ID;
+			last_C_Invoice_ID = factFiscal.getC_Invoice_ID();
+			
+			String COD_MOD = EFDUtil.getCOD_MOD(factFiscal);
+			String REG = EFDUtil.getBlocoNFModel(COD_MOD);
+			String motivo = null;
+			
+			if (!REG.equals("C100") && !REG.equals("C500") && !REG.equals("D100") && !REG.equals("D500"))
+				motivo = "modelo " + COD_MOD + ", que o gerador não trata";
+			else if (COD_MOD.equals("65") && !(factFiscal.isLBR_IsDocIssuedByOrg() && "1".equals(factFiscal.getLBR_NFE_OperationType())))
+				motivo = "NFC-e de entrada, que não é escriturada";
+			else if (EFDUtil.getCOD_SIT(factFiscal) == null)
+				motivo = "sem autorização na SEFAZ";
+			
+			if (motivo != null)
+			{
+				if (isNewDocument)
+					ignorados.merge(motivo, 1, Integer::sum);
+				continue;
+			}
+			
+			/*
+			 * Cadastros. Cada um só é criado se o documento o referencia
+			 */
+			bloco0.addr0150(EFDUtil.createR0150(factFiscal));
+			bloco0.addr0190(EFDUtil.createR0190(factFiscal));
+			bloco0.addr0200(EFDUtil.createR0200(factFiscal));
+			
+			switch (REG)
+			{
+				/*
+				 * C100 - NFs
+				 */
+				case "C100":
+					if (isNewDocument)
+					{
+						rc100 = EFDUtil.createRC100(factFiscal, dateTo);
+						blocoC.addrC100(rc100);
+						
+						// C120 - DI
+						if (factFiscal.getLBR_DI_No() != null)
+							rc100.setrC120(EFDUtil.createRC120(factFiscal));
+					}
+					
+					RC170 rc170 = EFDUtil.createRC170(factFiscal, rc100.getrC170().size() + 1);
+					
+					// 0400 - natureza da operação dos documentos de terceiros, que têm C170
+					R0400 r0400 = EFDUtil.createR0400(factFiscal);
+					if (r0400 != null)
+					{
+						bloco0.addr0400(r0400);
+						rc170.setCOD_NAT(r0400.getCOD_NAT());
+					}
+					
+					rc100.addrC170(rc170);
+					break;
+				
+				/*
+				 * C500 - Nota Fiscal de Energia
+				 */
+				case "C500":
+					if (isNewDocument)
+					{
+						rc500 = EFDUtil.createRC500(factFiscal);
+						blocoC.addrC500(rc500);
+					}
+					
+					rc500.setVL_DESC(rc500.getVL_DESC().add(factFiscal.getLineAmounts().getvDesc()));
+					rc500.addrC590(EFDUtil.createRC590(factFiscal));
+					break;
+				
+				/*
+				 * D100 - Conhecimentos de Transportes
+				 */
+				case "D100":
+					if (isNewDocument)
+					{
+						rd100 = EFDUtil.createRD100(factFiscal);
+						blocoD.addrD100(rd100);
+					}
+					
+					rd100.setVL_DESC(rd100.getVL_DESC().add(factFiscal.getLineAmounts().getvDesc()));
+					if (COD_MOD.equals("07"))
+						rd100.addrD110(EFDUtil.createRD110(factFiscal, rd100.getrD110().size() + 1));
+					rd100.addrD190(EFDUtil.createRD190(factFiscal));
+					break;
+				
+				/*
+				 * D500 - Nota Fiscal de Telefonia
+				 */
+				case "D500":
+					if (isNewDocument)
+					{
+						rd500 = EFDUtil.createRD500(factFiscal);
+						blocoD.addrD500(rd500);
+					}
+					
+					rd500.setVL_DESC(rd500.getVL_DESC().add(factFiscal.getLineAmounts().getvDesc()));
+					rd500.addrD590(EFDUtil.createRD590(factFiscal));
+					break;
+			}
+		}
+		
+		for (Map.Entry<String, Integer> ignorado : ignorados.entrySet())
+			addLog("Documentos não escriturados: " + ignorado.getValue() + " (" + ignorado.getKey() + ")");
+		
+		// obrigatórios no CT-e, também nas entradas
+		long semMunicipio = blocoD.getrD100().stream()
+				.filter(reg -> "57".equals(reg.getCOD_MOD()) && (reg.getCOD_MUN_ORIG() == null || reg.getCOD_MUN_DEST() == null)).count();
+		if (semMunicipio > 0)
+			addLog("D100: informe as cidades de origem e de destino nos Detalhes Fiscais da fatura de " + semMunicipio + " CT-e");
+		
+		blocoC.checkException();
+		blocoD.checkException();
+		
+		// C195 e 0460 - ICMS ST e IPI das entradas sem direito a crédito
+		for (RC100 reg : blocoC.getrC100())
+		{
+			RC195 rc195 = EFDUtil.createRC195(reg);
+			if (rc195 == null)
+				continue;
+			
+			reg.addrC195(rc195);
+			bloco0.addr0460(EFDUtil.createR0460());
+		}
+	}
+	
+	/**
 	 * @param ctx
 	 * @return
 	 * @throws Exception
 	 */
-	private StringBuilder generateEFD(Timestamp dateFrom, Timestamp dateTo) throws Exception
+	private String generateEFD(Timestamp dateFrom, Timestamp dateTo) throws Exception
 	{
-		
-//		try
-//		{
-			
-			// Zerar Contadores (estaticos)
-			CounterSped.clear();
-
-			
 			// Fatos Fiscais
-			MLBRFactFiscal[] factFiscals = MLBRFactFiscal.get(getCtx(), dateFrom, dateTo, p_AD_Org_ID, null, null); 
+			MLBRFactFiscal[] factFiscals = MLBRFactFiscal.get(getCtx(), dateFrom, dateTo, p_AD_Org_ID, null, get_TrxName());
 
 //			// Vendas com cartão de crédito
 //			MLBRSalesCardTotal[] cards = MLBRSalesCardTotal.get(getCtx(), p_C_Period_ID, null);
@@ -236,236 +378,28 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 			BLOCOG blocoG = new BLOCOG();
 			BLOCOH blocoH = new BLOCOH();
 			BLOCO1 bloco1 = new BLOCO1();
-			BLOCO9 bloco9 = new BLOCO9();
 			
 			
 			// 0000 - dados da empresa
-			bloco0.setR0000(EFDUtil.createR0000(getCtx(), dateFrom, dateTo, p_AD_Org_ID, null));
+			bloco0.setR0000(EFDUtil.createR0000(getCtx(), dateFrom, dateTo, p_AD_Org_ID, get_TrxName()));
+			
+			// Apurações, obrigatórias no bloco E: o ICMS sempre e o IPI na indústria ou equiparado
+			MLBRTaxAssessment icmsAssessment = getApuracao("ICMSPROD", "ICMS");
+			MLBRTaxAssessment ipiAssessment = "0".equals(bloco0.getR0000().getIND_ATIV()) ? getApuracao("IPI", "IPI") : null;
+			
+			// 0002 - classificação do estabelecimento industrial
+			bloco0.setR0002(EFDUtil.createR0002(getCtx(), p_AD_Org_ID, get_TrxName()));
+			if ("0".equals(bloco0.getR0000().getIND_ATIV()) && bloco0.getR0002() == null)
+				addLog("0002: informe a classificação do estabelecimento industrial na Configuração do SPED");
 			
 			// 0005 - dados adicionais da org
-			bloco0.setR0005(EFDUtil.createR0005(getCtx(), p_AD_Org_ID, null));
+			bloco0.setR0005(EFDUtil.createR0005(getCtx(), p_AD_Org_ID, get_TrxName()));
 					 		
 			// 0100 - contator
-			bloco0.setR0100(EFDUtil.createR0100(getCtx(), p_AD_Org_ID, null));
+			bloco0.setR0100(EFDUtil.createR0100(getCtx(), p_AD_Org_ID, get_TrxName()));
 			
-			// ultima nota fiscal do loop de fatos fiscais (somente auxiliar)
-			int last_LBR_NotaFiscal_ID = 0;
-			int last_C_Invoice_ID = 0;
-			
-			// Headers
-			RC100 rc100 = null;
-			RC500 rc500 = null;
-			RD100 rd100 = null;
-			RD500 rd500 = null;
-			
-//			for(MLBRSalesCardTotal card : cards)
-//			{
-//				bloco1.addR1600(EFDUtil.createR1600(card));
-//			}
-			
-			/**
-			 * Loop de Fatos Fiscais. 
-			 * 
-			 * 	Obs.: Os fatos fiscais repetem de acordo com o numero de linhas da NF. 
-			 * 		Ex.: Uma NF com 6 linhas, terá 6 fatos fiscais.
-			 * 
-			 * 	Devido a observação acima, deve-se tomar cuidado para tratar os registros agrupados, 
-			 * 	como dados do corpo da NF 
-			 */
-			for(MLBRFactFiscal factFiscal : factFiscals)
-			{
-	
-				//
-				String REG = EFDUtil.getBlocoNFModel(EFDUtil.getCOD_MOD(factFiscal)); 
-				
-				if (factFiscal.getDocumentNo()==null)
-					REG="C999"; //para não criar os blocos, apagar depois!
-				
-				/*
-				 * Gerar somente dos blocos C(produtos) e D(servicos).
-				 */
-				if(!(REG.startsWith("C") || REG.startsWith("D")))
-					continue;
-
-				/*
-				 * Gerar apenas se for COD_SIT válido
-				 */
-				if(EFDUtil.getCOD_SIT(factFiscal)==null)
-					continue;
-				
-				/*
-				 * R0150 - Parceiros de Negócios
-				 */
-				bloco0.addr0150(EFDUtil.createR0150(factFiscal));
-				
-				/*
-				 * Detecta necessidade de gerar nova entrada (linha referente a outro documento)
-				 */
-				int thisNF_ID = factFiscal.getLBR_NotaFiscal_ID();
-				if( ( thisNF_ID > 0 && last_LBR_NotaFiscal_ID != thisNF_ID ) 
-						|| ( thisNF_ID == 0 && last_C_Invoice_ID != factFiscal.getC_Invoice_ID() ) ) 
-				{
-					
-					// 
-					rc100 = null;
-					rd100 = null;
-
-					/*
-					 * C100 - NFs
-					 */
-					if(REG.startsWith("C100"))
-					{
-						// C100 - NF
-						rc100 = EFDUtil.createRC100(factFiscal);
-						if (rc100.getNUM_DOC() != null)
-						{
-							blocoC.addrC100(rc100);
-
-							// C120 - DI
-							if( factFiscal.getLBR_DI_No() != null )
-								rc100.setrC120(EFDUtil.createRC120(factFiscal));
-							
-							/*
-							 *  0460 - Obs do Lançamento Fiscal
-							 *  
-							 *  Se não for industria e for entrada, gerar a Obs do Lançamento Fiscal 
-							 *  de acordo com a descrição no método addrC170
-							 */
-							if(rc100.getIND_ATIV().equals("1") && rc100.getIND_OPER().equals("0"))
-							{						
-								//
-								R0460 r0460 = EFDUtil.createR0460(rc100, bloco0.getR0460().size());
-								bloco0.addr0460(r0460);
-							
-								// C195 - Associar a Obs do Lançamento Fiscal à NF
-								rc100.addrC195(EFDUtil.createRC195(r0460));
-							}
-						}
-					}
-					
-					/*
-					 * D100 - Conhecimentos de Transportes
-					 */
-					else if(REG.startsWith("D100"))
-					{
-						// D100
-						rd100 = EFDUtil.createRD100(factFiscal);
-						blocoD.addrD100(rd100);
-					}
-					
-					/*
-					 * D500 - Nota Fiscal de Telefonia
-					 */
-					else if(REG.startsWith("D500"))
-					{
-						// D500
-						rd500 = EFDUtil.createRD500(factFiscal);
-						blocoD.addrD500(rd500);
-					}
-					
-					/*
-					 * C500 - Nota Fiscal de Energia
-					 */
-					else if(REG.startsWith("C500"))
-					{
-						// C500
-						rc500 = EFDUtil.createRC500(factFiscal);
-						blocoC.addrC500(rc500);
-					}
-							
-				}
-				
-				/*
-				 * Unidades
-				 */
-				if(REG.startsWith("C100"))
-				bloco0.addr0190(EFDUtil.createR0190(factFiscal));
-				
-				/*
-				 * Produtos
-				 */;
-				 if(REG.startsWith("C100") || REG.startsWith("D100"))
-					bloco0.addr0200(EFDUtil.createR0200(factFiscal));
-				
-				/*
-				 * Add C170 ao C100
-				 */
-				if(REG.startsWith("C100"))
-				{
-
-					/*
-					 * Create C170
-					 */
-					RC170 rc170 = EFDUtil.createRC170(factFiscal, blocoC.getrC100().
-							get(blocoC.getrC100().indexOf(rc100)).getrC170().size() + 1);
-
-					/*
-					 * Add 0400 for documents not issued by us
-					 */
-					if ( !factFiscal.isLBR_IsDocIssuedByOrg() )
-					{
-						R0400 r0400 = EFDUtil.createR0400(factFiscal);
-						bloco0.addr0400( r0400 );
-						rc170.setCOD_NAT(r0400.getCOD_NAT());
-					}
-
-					/*
-					 * Add to C100
-					 */
-					blocoC.getrC100().get(blocoC.getrC100().indexOf(rc100)).
-						addrC170( rc170 );
-
-				}
-
-				/*
-				 * Add C590 ao C500
-				 */
-				if(REG.startsWith("C500"))
-					blocoC.getrC500().get(blocoC.getrC500().indexOf(rc500))
-						.addrC590(EFDUtil.createRC590(factFiscal, blocoC.getrC500().
-								get(blocoC.getrC500().indexOf(rc500)).getrC590().size() + 1));
-
-				/*
-				 * Add D110 ao D100
-				 */
-				if(REG.startsWith("D100") && factFiscal.getLBR_NFeModel().equals("07"))
-					blocoD.getrD100().get(blocoD.getrD100().indexOf(rd100))
-						.addrD110(EFDUtil.createRD110(factFiscal, blocoD.getrD100().
-								get(blocoD.getrD100().indexOf(rd100)).getrD110().size() + 1));
-				
-				/*
-				 * Add D590 ao D500
-				 */
-				if(REG.startsWith("D500"))
-					blocoD.getrD500().get(blocoD.getrD500().indexOf(rd500))
-						.addrD590(EFDUtil.createRD590(factFiscal, blocoD.getrD500().
-								get(blocoD.getrD500().indexOf(rd500)).getrD590().size() + 1));
-				
-				/*
-				 * Add D190 ao D100
-				 */
-				if(REG.startsWith("D100"))
-					blocoD.getrD100().get(blocoD.getrD100().indexOf(rd100))
-						.addrD190(EFDUtil.createRD190(factFiscal, blocoD.getrD100().
-								get(blocoD.getrD100().indexOf(rd100)).getrD110().size() + 1));
-				
-				
-				/*
-				 * Preencher com o ID da NF do fato fiscal
-				 * para no próximo loop verificar se o próximo 
-				 * fato pertence a esta mesma nota
-				 */
-				last_LBR_NotaFiscal_ID = factFiscal.getLBR_NotaFiscal_ID();
-				last_C_Invoice_ID = factFiscal.getC_Invoice_ID();
-				
-			} // loop fatos fiscais
-			
-			
-			/**
-			 * VERIFICAR EXCEÇÕES
-			 */
-			blocoC.checkException();
-			blocoD.checkException();
+			// Documentos fiscais - blocos C e D
+			addDocumentos(factFiscals, dateTo, bloco0, blocoC, blocoD);
 			
 			
 			
@@ -476,26 +410,22 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 			/**
 			 * ICMS
 			 */
-			MLBRTaxAssessment m_taxAssessment = MLBRTaxAssessment.get(getCtx(), p_AD_Org_ID, "ICMSPROD", p_C_Period_ID, null);
-			if(m_taxAssessment != null && m_taxAssessment.get_ID() > 0)
-			{				
-				// E100 - ICMS
-				blocoE.setrE100(EFDUtil.createRE100(dateFrom, dateTo));
-				
-				// E110 - gerar baseado nos blocos C e D
-				blocoE.getrE100().setrE110(EFDUtil.createRE110(m_taxAssessment));
-				blocoE.getrE100().setrE116(EFDUtil.createRE116(m_taxAssessment));
-				
-	 			// Adicionar detalhes dos ajustes do E110
-				if(blocoE.getrE100().getrE110() != null)
-				{
-					
-					// linhas de ajustes da apuração
-					for (X_LBR_TaxAssessmentLine line : m_taxAssessment.getLines())
-						blocoE.getrE100().addrE111(EFDUtil.createRE111(bloco0.getR0000().getUF(), true, line));
-				}
-				
-			}
+			// E100 - ICMS
+			blocoE.setrE100(EFDUtil.createRE100(dateFrom, dateTo));
+			
+			// E110 - valores da apuração
+			RE110 re110 = EFDUtil.createRE110(icmsAssessment);
+			blocoE.getrE100().setrE110(re110);
+			
+			// E111 - linhas de ajustes da apuração
+			for (X_LBR_TaxAssessmentLine line : icmsAssessment.getLines())
+				blocoE.getrE100().addrE111(EFDUtil.createRE111(line, bloco0.getR0000().getCOD_VER()));
+			
+			// E116 - ICMS a recolher
+			RE116 re116 = EFDUtil.createRE116(icmsAssessment, re110.getVL_ICMS_RECOLHER());
+			blocoE.getrE100().setrE116(re116);
+			if (re116 != null && (re116.getDT_VCTO() == null || re116.getCOD_REC() == null))
+				addLog("E116: informe o vencimento e o código da receita na apuração de ICMS");
 			
 			
 			/**
@@ -507,22 +437,6 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 				// somente gerar registros se a NF tiver ST
 				if(aux_rc100.getVL_ICMS_ST() != null  && aux_rc100.getVL_ICMS_ST().signum() == 1)
 				{
-					
-					// RE200 - criar registro da UF no período
-					RE200 re200 = EFDUtil.createRE200(aux_rc100.getUF(), dateFrom, dateTo);
-					
-					
-					//
-					if(blocoE.getrE200().contains(re200))
-						re200.subtractCounter();
-					else 
-						blocoE.getrE200().add(re200);
-					
-					
-					// criar o registro necessário da apuração, se já não existir
-					if(blocoE.getrE200().get(blocoE.getrE200().indexOf(re200)).getrE210() == null)
-						blocoE.getrE200().get(blocoE.getrE200().indexOf(re200)).setrE210(EFDUtil.createRE210());
-	
 					
 					// Vlr Débito, Vlr Devolução de ST
 					BigDecimal VL_DEVOL_ST = Env.ZERO; 
@@ -544,15 +458,30 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 					} // for RC190s
 					
 					
+					// entrada com ST destacado pelo fornecedor não entra na apuração da ST
+					if (VL_DEVOL_ST.signum() == 0 && VL_RETENCAO_ST.signum() == 0)
+						continue;
+					
+					// RE200 - registro da UF no período, um por UF
+					RE200 re200 = EFDUtil.createRE200(aux_rc100.getUF(), dateFrom, dateTo);
+					int index = blocoE.getrE200().indexOf(re200);
+					if (index >= 0)
+						re200 = blocoE.getrE200().get(index);
+					else
+					{
+						re200.setrE210(EFDUtil.createRE210());
+						blocoE.getrE200().add(re200);
+					}
+					
 					// somar valores apurados no totalizador da NF
-					blocoE.getrE200().get(blocoE.getrE200().indexOf(re200)).addValuesE210(VL_DEVOL_ST, VL_RETENCAO_ST);
+					re200.addValuesE210(VL_DEVOL_ST, VL_RETENCAO_ST);
 					
 					
 					// criar registro 250 e adicionar ao RE210, um por NF para discriminar o lançamento que gera o débido/ajuste
 					if(VL_RETENCAO_ST.signum() == 1)
 					{
 						// adicionar o RE250 ao RE210
-						blocoE.getrE200().get(blocoE.getrE200().indexOf(re200)).getrE210().addrE250(
+						re200.getrE210().addrE250(
 								EFDUtil.createRE250(bloco0.getR0000().getUF().equals(aux_rc100.getUF()), 
 										aux_rc100.getDT_DOC(), VL_RETENCAO_ST, dateTo, aux_rc100.getNUM_DOC()));
 						
@@ -571,11 +500,8 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 			/** 
 			 * IPI
 			 */
-			m_taxAssessment = MLBRTaxAssessment.get(getCtx(), p_AD_Org_ID, "IPI", p_C_Period_ID, null);
-			if(m_taxAssessment != null && m_taxAssessment.get_ID() > 0)
+			if(ipiAssessment != null)
 			{				
-				
-				System.out.println("Apurou IPI");
 				
 				// E500
 				blocoE.setrE500(EFDUtil.createRE500(dateFrom, dateTo));
@@ -591,7 +517,7 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 					}
 				}
 				
-				blocoE.getrE500().setrE520(EFDUtil.createRE520(m_taxAssessment, blocoE.getrE500().getrE510()));
+				blocoE.getrE500().setrE520(EFDUtil.createRE520(ipiAssessment, blocoE.getrE500().getrE510()));
 			}
 			
 
@@ -603,7 +529,6 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 			 */
 			GregorianCalendar calendar = new GregorianCalendar();
 			calendar.setTime(dateFrom);
-			System.out.println("Mês: " + calendar.get(Calendar.MONTH));
 			
 			if(calendar.get(Calendar.MONTH) == 1) // (indice do calendar: 0(mês 1), 1(mês 2), 2(mês 3)...)
 			{
@@ -628,7 +553,7 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 				try
 				{
 					// carregar informações do inventário
-					pstmt = DB.prepareStatement (EFDUtil.getSQLInv(), null);
+					pstmt = DB.prepareStatement (EFDUtil.getSQLInv(), get_TrxName());
 					// params
 					pstmt.setInt(1, p_C_Period_ID);
 					pstmt.setInt(2, Env.getAD_Client_ID(getCtx()));
@@ -644,7 +569,7 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 					while (rs.next())
 					{
 						// carregar produto
-						MProduct m_product = new MProduct(getCtx(), rs.getInt("M_Product_ID"), null);
+						MProduct m_product = new MProduct(getCtx(), rs.getInt("M_Product_ID"), get_TrxName());
 	
 						// criar R0190
 						R0190 r0190 = EFDUtil.createR0190(m_product);
@@ -656,10 +581,10 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 				
 						// conta contábil
 						String COD_CTA = "";
-						int C_ElementValue_ID = EFDUtil.getProductAsseAcct(m_product.getM_Product_ID(), null);
+						int C_ElementValue_ID = EFDUtil.getProductAsseAcct(m_product.getM_Product_ID(), get_TrxName());
 						if(C_ElementValue_ID > 0)
 						{
-							R0500 r0500 = EFDUtil.createR0500(new MElementValue(getCtx(), C_ElementValue_ID, null), dateTo);
+							R0500 r0500 = EFDUtil.createR0500(new MElementValue(getCtx(), C_ElementValue_ID, get_TrxName()), dateTo);
 							bloco0.addr0500(r0500);
 							COD_CTA = r0500.getCOD_CTA();
 						}
@@ -670,14 +595,19 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 						//		rs.getString("lbr_WarehouseType").equals("3WN") ? "1" : "0"; 					
 						 
 						String IND_PROP = "0";
+						
+						// produto sem custo no período
+						BigDecimal cost = rs.getBigDecimal("CurrentCostPrice");
+						if (cost == null)
+							cost = Env.ZERO;
 								
 						// criar registro RH010 e adicionar ao RH005
 						blocoH.getrH005().addrH010(EFDUtil.createRH010(
 								r0200.getCOD_ITEM(), 
 								r0190.getUNID(), 
 								rs.getBigDecimal("QtyOnHand"),
-								rs.getBigDecimal("CurrentCostPrice"), 
-								rs.getBigDecimal("CurrentCostPrice").multiply(rs.getBigDecimal("QtyOnHand")), 
+								cost, 
+								cost.multiply(rs.getBigDecimal("QtyOnHand")), 
 								IND_PROP, 
 								COD_CTA));
 						
@@ -685,8 +615,7 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 				} // fim Bloco H
 				catch (SQLException e)
 				{
-					log.log(Level.SEVERE, EFDUtil.getSQLInv(), e);
-					return null;
+					throw new AdempiereException("Falha ao ler o inventário do bloco H", e);
 				}
 				finally{
 				       DB.close(rs, pstmt);
@@ -698,99 +627,28 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 			/*
 			 * Inicialização dos Blocos 
 			 */
-			bloco0.setR0001(EFDUtil.createR0001(bloco0.getR0150().size() > 0)); // init bloco 0
-			blocoC.setrC001(EFDUtil.createRC001(blocoC.getrC100().size() > 0)); // init bloco C
+			bloco0.setR0001(EFDUtil.createR0001()); // init bloco 0
+			blocoC.setrC001(EFDUtil.createRC001(blocoC.getrC100().size() > 0 || blocoC.getrC500().size() > 0)); // init bloco C
 			blocoD.setrD001(EFDUtil.createRD001(blocoD.getrD100().size() > 0 || blocoD.getrD500().size() > 0)); // init bloco D
 			blocoH.setrH001(EFDUtil.createRH001(blocoH.getrH005() != null 		// init bloco H
 					&& blocoH.getrH005().getrH010().size() > 0));
-			blocoE.setrE001(EFDUtil.createRE001(false));						    // init bloco E
+			blocoE.setrE001(EFDUtil.createRE001());						    // init bloco E
 			blocoG.setrG001(EFDUtil.createRG001(false));						// init bloco G
 			bloco1.setR1001(EFDUtil.createR1001(true));						// init bloco 1
 			bloco1.setR1010(EFDUtil.createR1010());
-			bloco9.setR9001(EFDUtil.createR9001(true));							// init bloco 9 (sempre true)
 
-			/*
-			 * Registros Totalizadores dos Blocos
-			 */
-			bloco0.setR0990(EFDUtil.createR0990()); // fim do 0
-			blocoC.setrC990(EFDUtil.createRC990()); // fim do C
-			blocoD.setrD990(EFDUtil.createRD990()); // fim do D
-			blocoE.setrE990(EFDUtil.createRE990()); // fim do E
-			blocoG.setrG990(EFDUtil.createRG990()); // fim do G
-			blocoH.setrH990(EFDUtil.createRH990()); // fim do H
-			bloco1.setR1990(EFDUtil.createR1990()); // fim do 1
-			bloco9.setR9990(EFDUtil.createR9990()); // fim do 9
-			
-			
-			// REGISTROS DE FIM DE ARQUIVO - BLOCO 9
-			bloco9.setR9900(EFDUtil.createR9900());
-			
-			
-			// totalizador final do arquivo, criado depois que todos os outros registros já foram feitos
-			bloco9.setR9999(EFDUtil.createR9999()); // fim do arquivo
-			
-			
-			// atualizar totalizador dos R9990
-			bloco9.getR9990().setQTD_LIN_9(String.valueOf(CounterSped.getBlockCounter(bloco9.getR9990().getReg())));
-			
-			
-			// Montar resultado			 
-			StringBuilder result = new StringBuilder();
-			result.append(bloco0.toString());
-			result.append(blocoC.toString());
-			result.append(blocoD.toString());
-			result.append(blocoE.toString());
-			result.append(blocoG.toString());
-			result.append(blocoH.toString());
-			result.append(bloco1.toString());
-			result.append(bloco9.toString());
-			
-			
-			// 
-			return result;
-			
-//		}
-//		catch (Exception e) 
-//		{
-			
-			// mapear ultimo erro para facilitar o reconhecimento
-//			String className = e.getStackTrace()[0].getClassName();
-//			String methodName = e.getStackTrace()[0].getMethodName();
-//			int lineNumber = e.getStackTrace()[0].getLineNumber();
-//			String errorMsg = e.getLocalizedMessage();
-//			String error = "[" + className + "." + methodName + " Linha:" + lineNumber + " Erro: " + errorMsg + " ]";
-//			
-//			// mapear penultimo erro para facilitar o reconhecimento
-//			className = e.getStackTrace()[1].getClassName();
-//			methodName = e.getStackTrace()[1].getMethodName();
-//			lineNumber = e.getStackTrace()[1].getLineNumber();
-//			
-//			// 
-//			error = className + "." + methodName + " Linha:" + lineNumber + " Erro: " + errorMsg + " <BR> " + error;
-//			
-//			e.printStackTrace();
-//			
-//			// lançar exception para retornar ao usuário
-//			throw new Exception("Falha ao gerar o EFD! " + error);
-//		}
-		
-		// return bloco0;
+			// Montar o arquivo, com os encerramentos dos blocos e o bloco 9
+			ArquivoEFD arquivo = new ArquivoEFD();
+			arquivo.addBloco("0", bloco0.toString());
+			arquivo.addBloco("B", EFDUtil.createRB001(false).toString());
+			arquivo.addBloco("C", blocoC.toString());
+			arquivo.addBloco("D", blocoD.toString());
+			arquivo.addBloco("E", blocoE.toString());
+			arquivo.addBloco("G", blocoG.toString());
+			arquivo.addBloco("H", blocoH.toString());
+			arquivo.addBloco("K", EFDUtil.createRK001(false).toString());
+			arquivo.addBloco("1", bloco1.toString());
+			return arquivo.close();
 	}
 	
-	
-	
-	
-	public static void main(String args[])
-	{
-		GregorianCalendar calendar = new GregorianCalendar();
-		calendar.setTime(new Timestamp(System.currentTimeMillis()));
-		calendar.set(Calendar.DAY_OF_MONTH, 31);
-		calendar.set(Calendar.MONTH, 11);
-		calendar.add(Calendar.YEAR, -1);
-		
-		System.out.println(new Timestamp(calendar.getTimeInMillis()));
-		
-		
-	}
-	
-}	//	ProcGenerateEF
+}	//	ProcGenerateEFDICMSIPI

@@ -14,6 +14,7 @@ import org.compiere.util.Env;
 import org.idempierelbr.base.ibscbs.ArredondamentoUtils;
 import org.idempierelbr.base.model.IBSCBSDocLineCalculator;
 import org.idempierelbr.base.model.I_LBR_DI;
+import org.idempierelbr.base.model.MLBRDILine;
 import org.idempierelbr.base.model.MLBRDocLineCOFINS;
 import org.idempierelbr.base.model.MLBRDocLineDetailsNfe;
 import org.idempierelbr.base.model.MLBRDocLineIBSCBS;
@@ -1329,6 +1330,12 @@ public class NFeLineUtil {
 		I_LBR_DI currentDI = null;
 		DeclaracaoDI diBean = null;
 		List<DeclaracaoDI> diList = new ArrayList<DeclaracaoDI>();
+
+		// Linha gerada a partir do item da DUIMP
+		if (line.getLBR_DI_Line_ID() > 0) {
+			diList.add(NFeDIUtil.getDIBean(new MLBRDILine(line.getCtx(), line.getLBR_DI_Line_ID(), line.get_TrxName())));
+			return diList;
+		}
 
 		for ( MLBRNotaFiscalDI item: additionItems ) {
 			NFeDIUtil diUtil = new NFeDIUtil(item);

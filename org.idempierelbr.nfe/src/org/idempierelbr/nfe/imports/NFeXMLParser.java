@@ -68,6 +68,7 @@ public class NFeXMLParser {
 		parseTotal(nfe, doc);
 		parseBilling(nfe, doc);
 		parsePayment(nfe, doc);
+		parseIntermed(nfe, doc);
 		parseInfAdic(nfe, doc);
 		parseProtocol(nfe, doc);
 
@@ -340,6 +341,20 @@ public class NFeXMLParser {
 		// na 4.00 a indicação de à vista/a prazo desceu para o detPag
 		if (nfe.indPag == null && !nfe.payments.isEmpty())
 			nfe.indPag = nfe.payments.get(0).indPag;
+	}
+
+	/**
+	 * Grupo {@code infIntermed} (NT 2020.006): a plataforma ou o marketplace por
+	 * onde a venda foi feita, quando {@code indIntermed} é 1.
+	 */
+	private static void parseIntermed(NFeImportDocument nfe, Document doc) {
+		Element infIntermed = element(doc, "infIntermed");
+
+		if (infIntermed == null)
+			return;
+
+		nfe.intermedCNPJ = childValue(infIntermed, "CNPJ");
+		nfe.idCadIntTran = childValue(infIntermed, "idCadIntTran");
 	}
 
 	private static void parseInfAdic(NFeImportDocument nfe, Document doc) {

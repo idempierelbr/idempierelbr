@@ -66,6 +66,9 @@ public class R0200 extends RegSped {
 	
 	@XMLFieldProperties( maxSize = 4, isMandatory = false, id = "ALIQ_ICMS")
 	private BigDecimal ALIQ_ICMS;
+
+	@XMLFieldProperties(id = "CEST", maxSize = 7, isMandatory = false, isNumber = true)
+	private String CEST;
 	
 	/**
 	 * Constructor
@@ -197,4 +200,13 @@ public class R0200 extends RegSped {
 	{
 		return 0;
 	}
+
+	public String getCEST() {
+		return CEST;
+	}
+
+	public void setCEST(String cEST) {
+		CEST = cEST;
+	}
+
 } // R0200

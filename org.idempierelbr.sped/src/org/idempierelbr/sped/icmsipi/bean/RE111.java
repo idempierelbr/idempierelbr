@@ -40,6 +40,9 @@ public class RE111 extends RegSped {
 	@XMLFieldProperties(id = "VL_AJ_APUR")
 	private BigDecimal VL_AJ_APUR;
 
+	@XMLFieldProperties(id = "IND_BENEFICIO", maxSize = 1, leiaute = 21)
+	private String IND_BENEFICIO;
+
 	/**
 	 * Constructor
 	 * 
@@ -79,6 +82,14 @@ public class RE111 extends RegSped {
 	public int compareTo(Object o) {
 		// TODO Auto-generated method stub
 		return 0;
+	}
+
+	public String getIND_BENEFICIO() {
+		return IND_BENEFICIO;
+	}
+
+	public void setIND_BENEFICIO(String iND_BENEFICIO) {
+		IND_BENEFICIO = iND_BENEFICIO;
 	}
 
 } // RE111
