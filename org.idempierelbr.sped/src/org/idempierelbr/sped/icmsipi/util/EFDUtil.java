@@ -15,6 +15,7 @@ import org.compiere.model.I_C_Location;
 import org.compiere.model.MBPartner;
 import org.compiere.model.MBPartnerLocation;
 import org.compiere.model.MCity;
+import org.compiere.model.MCountry;
 import org.compiere.model.MElementValue;
 import org.compiere.model.MLocation;
 import org.compiere.model.MOrg;
@@ -36,6 +37,7 @@ import org.idempierelbr.base.util.TextUtil;
 import org.idempierelbr.base.wrapper.I_W_AD_OrgInfo;
 import org.idempierelbr.sped.icmsipi.bean.R0000;
 import org.idempierelbr.sped.icmsipi.bean.R0001;
+import org.idempierelbr.sped.icmsipi.bean.R0002;
 import org.idempierelbr.sped.icmsipi.bean.R0005;
 import org.idempierelbr.sped.icmsipi.bean.R0100;
 import org.idempierelbr.sped.icmsipi.bean.R0150;
@@ -110,6 +112,7 @@ public class EFDUtil {
 	private static final String COD_DOC_IMP = "0"; 	// Declaração de Importacao
 	private static final String COD_DOC_IMP_DUIMP = "2"; 	// Declaração Única de Importação (DUIMP)
 	private static final String IND_APUR = "0"; 	// Mensal (IPI - RC170)
+	private static final String COD_MUN_EXTERIOR = "9999999"; 	// Município no exterior
 	private static final String COD_OBS_SEM_CREDITO = "1"; 	// ICMS ST e IPI sem direito a crédito
 
 	// Situações de NF-e cancelada na SEFAZ
@@ -595,6 +598,23 @@ public class EFDUtil {
 	{
 		R0001 reg = new R0001();
 		reg.setIND_MOV("0");
+		
+		return reg;
+	}
+	
+	/**
+	 * REGISTRO 0002: CLASSIFICAÇÃO DO ESTABELECIMENTO INDUSTRIAL OU EQUIPARADO A INDUSTRIAL
+	 * 
+	 * @return registro ou null quando a atividade não é industrial ou falta a classificação
+	 */
+	public static R0002 createR0002(Properties ctx, int AD_Org_ID, String trxName) throws Exception
+	{
+		MLBRSPEDOptions spedOptions = MLBRSPEDOptions.getFromOrg(ctx, AD_Org_ID, trxName);
+		if (!"0".equals(spedOptions.getLBR_SPED_Activity()) || spedOptions.getLBR_SPED_IndustrialClass() == null)
+			return null;
+		
+		R0002 reg = new R0002();
+		reg.setCLAS_ESTAB_IND(spedOptions.getLBR_SPED_IndustrialClass());
 		
 		return reg;
 	}
@@ -1312,6 +1332,21 @@ public class EFDUtil {
 		return fiscalDoc != null ? fiscalDoc : new MLBRFiscalDoc(factFiscal.getCtx(), 0, factFiscal.get_TrxName());
 	}
 	
+	/**
+	 * @return código do município no IBGE, 9999999 no exterior ou null sem a cidade
+	 */
+	private static String getCOD_MUN(Properties ctx, int C_City_ID, String trxName)
+	{
+		if (C_City_ID <= 0)
+			return null;
+		
+		MCity city = new MCity(ctx, C_City_ID, trxName);
+		if (!"BR".equals(MCountry.get(ctx, city.getC_Country_ID()).getCountryCode()))
+			return COD_MUN_EXTERIOR;
+		
+		return (String) city.get_Value("LBR_CityCode");
+	}
+	
 	
 	/**
 	 * REGISTRO D100: NOTA FISCAL DE SERVIÇO DE TRANSPORTE (CÓDIGO 07) E 
@@ -1368,6 +1403,10 @@ public class EFDUtil {
 		// 
 		reg.setCOD_INF(null);
 		reg.setCOD_CTA(null);
+		
+		// início e fim da prestação
+		reg.setCOD_MUN_ORIG(getCOD_MUN(factFiscal.getCtx(), fiscalDoc.getLBR_From_City_ID(), factFiscal.get_TrxName()));
+		reg.setCOD_MUN_DEST(getCOD_MUN(factFiscal.getCtx(), fiscalDoc.getLBR_To_City_ID(), factFiscal.get_TrxName()));
 		
 		//
 		return reg;
@@ -1834,8 +1873,8 @@ public class EFDUtil {
 		reg.setDESCR_COMPL_AJ(line.getDescription());
 		reg.setVL_AJ_APUR(line.getAmt().abs());
 		
-		// Não compõe o cálculo da repercussão econômica dos benefícios onerosos (LC 214/2025, art. 385)
-		reg.setIND_BENEFICIO("0");
+		// repercussão econômica dos benefícios onerosos (LC 214/2025, art. 385): sem o indicador, não compõe o cálculo
+		reg.setIND_BENEFICIO(line.getLBR_SPED_BenefitIndicator() != null ? line.getLBR_SPED_BenefitIndicator() : "0");
 		
 		return reg;
 	}

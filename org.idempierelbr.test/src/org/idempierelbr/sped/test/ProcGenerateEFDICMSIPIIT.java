@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.compiere.model.MAttachment;
+import org.compiere.model.MCity;
 import org.compiere.model.MProcess;
 import org.compiere.model.MTable;
 import org.compiere.model.PO;
@@ -88,6 +89,7 @@ class ProcGenerateEFDICMSIPIIT extends AbstractLBRTestCase {
 		assertThat(only(arquivo, "E110")[2]).as("VL_TOT_DEBITOS").isEqualTo("300,00");
 		assertThat(only(arquivo, "E110")[9]).as("VL_ESTORNOS_DEB").isEqualTo("7,50");
 		assertThat(only(arquivo, "E110")[13]).as("VL_ICMS_RECOLHER").isEqualTo("192,50");
+		assertThat(only(arquivo, "E111")[5]).as("IND_BENEFICIO sem o indicador na linha").isEqualTo("0");
 		assertThat(only(arquivo, "E116")[2]).as("COD_OR: ICMS a recolher").isEqualTo("000");
 		assertThat(only(arquivo, "E116")[3]).as("VL_OR igual ao ICMS a recolher").isEqualTo("192,50");
 		assertThat(regs(arquivo, "E500")).as("comércio não apura o IPI").isEmpty();
@@ -100,7 +102,9 @@ class ProcGenerateEFDICMSIPIIT extends AbstractLBRTestCase {
 
 	@Test
 	void arquivoDaIndustriaComInventario() {
-		createSPEDOptions("0", true);
+		PO options = createSPEDOptions("0", true);
+		options.set_ValueOfColumn("LBR_SPED_IndustrialClass", "04");
+		options.saveEx();
 		createAssessment("ICMSPROD", FEVEREIRO, "0", "0");
 		PO ipi = createAssessment("IPI", FEVEREIRO, "50.00", "0");
 		addAjuste(ipi, "2", "4.00"); // outros créditos
@@ -112,7 +116,8 @@ class ProcGenerateEFDICMSIPIIT extends AbstractLBRTestCase {
 		assertThat(pi.isError()).as(pi.getSummary()).isFalse();
 		List<String[]> arquivo = arquivo(pi);
 		assertEstrutura(arquivo);
-		assertThat(pi.getLogInfo()).contains("0002");
+		assertThat(arquivo.get(2)).as("0002 logo depois da abertura do bloco 0").containsExactly("", "0002", "04", "");
+		assertThat(pi.getLogInfo()).doesNotContain("0002");
 		assertThat(only(arquivo, "E520")[6]).as("VL_OC_IPI").isEqualTo("4,00");
 		assertThat(regs(arquivo, "E530")).hasSize(1);
 		assertThat(regs(arquivo, "E116")).as("sem ICMS a recolher").isEmpty();
@@ -121,13 +126,60 @@ class ProcGenerateEFDICMSIPIIT extends AbstractLBRTestCase {
 		assertThat(regs(arquivo, "0500")).as("conta do esquema contábil principal").isNotEmpty();
 	}
 
+	@Test
+	void industriaSemClassificacaoAvisa() {
+		createSPEDOptions("0", true);
+		createAssessment("ICMSPROD", JANEIRO, "0", "0");
+		createAssessment("IPI", JANEIRO, "0", "0");
+
+		ProcessInfo pi = generate(JANEIRO);
+
+		assertThat(pi.isError()).as(pi.getSummary()).isFalse();
+		assertThat(regs(arquivo(pi), "0002")).isEmpty();
+		assertThat(pi.getLogInfo()).contains("0002");
+	}
+
+	@Test
+	void ajusteComIndicadorDeBeneficio() {
+		createSPEDOptions("2", true);
+		PO ajuste = addAjuste(createAssessment("ICMSPROD", JANEIRO, "10.00", "0"), "2", "1.00");
+		ajuste.set_ValueOfColumn("LBR_SPED_BenefitIndicator", "3");
+		ajuste.saveEx();
+
+		ProcessInfo pi = generate(JANEIRO);
+
+		assertThat(pi.isError()).as(pi.getSummary()).isFalse();
+		assertThat(only(arquivo(pi), "E111")[5]).as("IND_BENEFICIO").isEqualTo("3");
+	}
+
+	/** Conhecimento lançado pela fatura, com as cidades nos Detalhes Fiscais */
+	@Test
+	void municipiosDoConhecimentoDeTransporte() {
+		createSPEDOptions("2", true);
+		createAssessment("ICMSPROD", JANEIRO, "0", "0");
+		int origem = getC_City_ID("3550308");
+		addCidades(addFatura("57", "1.353", "111", "100.00"), origem, getC_City_ID("4106902"));
+		addCidades(addFatura("57", "1.353", "222", "100.00"), origem, createCidadeNoExterior());
+		addCidades(addFatura("57", "1.353", "333", "100.00"), origem, 0);
+
+		ProcessInfo pi = generate(JANEIRO);
+
+		assertThat(pi.isError()).as(pi.getSummary()).isFalse();
+		List<String[]> arquivo = arquivo(pi);
+		assertEstrutura(arquivo);
+		assertThat(regs(arquivo, "D100").stream().map(r -> r[9] + " " + r[24] + " " + r[25]).toList())
+				.as("NUM_DOC, COD_MUN_ORIG e COD_MUN_DEST")
+				.containsExactlyInAnyOrder("111 3550308 4106902", "222 3550308 9999999", "333 3550308 ");
+		assertThat(pi.getLogInfo()).as("só o que está sem a cidade de destino").contains("1 CT-e");
+	}
+
 	/** Energia lançada só pela fatura, com o documento fiscal em LBR_FiscalDoc e sem Nota Fiscal */
 	@Test
 	void contasDeEnergiaLancadasPelaFatura() {
 		createSPEDOptions("2", true);
 		createAssessment("ICMSPROD", JANEIRO, "0", "0");
-		addFaturaDeEnergia("111", "100.00", "50.00");
-		addFaturaDeEnergia("222", "30.00", "20.00");
+		addFatura("06", "1.253", "111", "100.00", "50.00");
+		addFatura("06", "1.253", "222", "30.00", "20.00");
 
 		ProcessInfo pi = generate(JANEIRO);
 
@@ -271,7 +323,7 @@ class ProcGenerateEFDICMSIPIIT extends AbstractLBRTestCase {
 		return C_Period_ID;
 	}
 
-	private void createSPEDOptions(String atividade, boolean contador) {
+	private PO createSPEDOptions(String atividade, boolean contador) {
 		PO options = MTable.get(Env.getCtx(), "LBR_SPEDOptions").getPO(0, getTrxName());
 		options.setAD_Org_ID(ORG);
 		options.set_ValueOfColumn("LBR_SPED_Activity", atividade);
@@ -285,6 +337,7 @@ class ProcGenerateEFDICMSIPIIT extends AbstractLBRTestCase {
 		// a visão só lista documentos de organização ligada a um parceiro. CNPJ fictício
 		DB.executeUpdateEx("UPDATE C_BPartner SET AD_OrgBP_ID=?, LBR_CNPJ='11222333000181' WHERE C_BPartner_ID=?",
 				new Object[] { ORG, DictionaryIDs.C_BPartner.SEED_FARM.id }, getTrxName());
+		return options;
 	}
 
 	private PO createAssessment(String taxName, Timestamp inicio, String debitos, String creditos) {
@@ -302,7 +355,7 @@ class ProcGenerateEFDICMSIPIIT extends AbstractLBRTestCase {
 		return assessment;
 	}
 
-	private void addAjuste(PO assessment, String type, String amt) {
+	private PO addAjuste(PO assessment, String type, String amt) {
 		PO line = MTable.get(Env.getCtx(), "LBR_TaxAssessmentLine").getPO(0, getTrxName());
 		line.setAD_Org_ID(ORG);
 		line.set_ValueOfColumn("LBR_TaxAssessment_ID", assessment.get_ID());
@@ -310,10 +363,30 @@ class ProcGenerateEFDICMSIPIIT extends AbstractLBRTestCase {
 		line.set_ValueOfColumn("Amt", new BigDecimal(amt));
 		line.set_ValueOfColumn("Description", "Ajuste de teste");
 		line.saveEx();
+		return line;
 	}
 
-	/** Fatura de compra com duas linhas de ICMS a 18%, no dia 10/01/2027 */
-	private void addFaturaDeEnergia(String numero, String... valores) {
+	private int getC_City_ID(String codigo) {
+		return DB.getSQLValueEx(getTrxName(), "SELECT C_City_ID FROM C_City WHERE LBR_CityCode=?", codigo);
+	}
+
+	private int createCidadeNoExterior() {
+		MCity city = new MCity(Env.getCtx(), 0, getTrxName());
+		city.setName("Montevideo");
+		city.setC_Country_ID(DB.getSQLValueEx(getTrxName(), "SELECT C_Country_ID FROM C_Country WHERE CountryCode='UY'"));
+		city.saveEx();
+		return city.get_ID();
+	}
+
+	private void addCidades(PO fiscalDoc, int origem, int destino) {
+		fiscalDoc.set_ValueOfColumn("LBR_From_City_ID", origem);
+		if (destino > 0)
+			fiscalDoc.set_ValueOfColumn("LBR_To_City_ID", destino);
+		fiscalDoc.saveEx();
+	}
+
+	/** Fatura de compra com uma linha por valor, de ICMS a 18%, no dia 10/01/2027 */
+	private PO addFatura(String modelo, String cfop, String numero, String... valores) {
 		int client = getAD_Client_ID();
 		Timestamp dia = Timestamp.valueOf("2027-01-10 00:00:00");
 		int invoice = DB.getNextID(client, "C_Invoice", getTrxName());
@@ -336,11 +409,11 @@ class ProcGenerateEFDICMSIPIIT extends AbstractLBRTestCase {
 		PO fiscalDoc = MTable.get(Env.getCtx(), "LBR_FiscalDoc").getPO(0, getTrxName());
 		fiscalDoc.setAD_Org_ID(ORG);
 		fiscalDoc.set_ValueOfColumn("C_Invoice_ID", invoice);
-		fiscalDoc.set_ValueOfColumn("LBR_NFeModel", "06");
+		fiscalDoc.set_ValueOfColumn("LBR_NFeModel", modelo);
 		fiscalDoc.set_ValueOfColumn("LBR_NFNo", numero);
 		fiscalDoc.saveEx();
 
-		int cfopId = DB.getSQLValueEx(getTrxName(), "SELECT LBR_CFOP_ID FROM LBR_CFOP WHERE Value='1.253'");
+		int cfopId = DB.getSQLValueEx(getTrxName(), "SELECT LBR_CFOP_ID FROM LBR_CFOP WHERE Value=?", cfop);
 		for (int i = 0; i < valores.length; i++) {
 			BigDecimal valor = new BigDecimal(valores[i]);
 			int line = DB.getNextID(client, "C_InvoiceLine", getTrxName());
@@ -360,6 +433,7 @@ class ProcGenerateEFDICMSIPIIT extends AbstractLBRTestCase {
 							valor.multiply(new BigDecimal("0.18")) },
 					getTrxName());
 		}
+		return fiscalDoc;
 	}
 
 	/** Direto nas tabelas: os validadores da Nota Fiscal precisam de uma configuração fiscal que o GardenWorld não tem */

@@ -336,11 +336,11 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 		for (Map.Entry<String, Integer> ignorado : ignorados.entrySet())
 			addLog("Documentos não escriturados: " + ignorado.getValue() + " (" + ignorado.getKey() + ")");
 		
-		// TODO: LBR_FiscalDoc ainda não tem os municípios
+		// obrigatórios no CT-e, também nas entradas
 		long semMunicipio = blocoD.getrD100().stream()
-				.filter(reg -> "57".equals(reg.getCOD_MOD()) && reg.getCOD_MUN_ORIG() == null).count();
+				.filter(reg -> "57".equals(reg.getCOD_MOD()) && (reg.getCOD_MUN_ORIG() == null || reg.getCOD_MUN_DEST() == null)).count();
 		if (semMunicipio > 0)
-			addLog("D100: complete no PVA os municípios de origem e de destino de " + semMunicipio + " CT-e");
+			addLog("D100: informe as cidades de origem e de destino nos Detalhes Fiscais da fatura de " + semMunicipio + " CT-e");
 		
 		blocoC.checkException();
 		blocoD.checkException();
@@ -387,9 +387,10 @@ public class ProcGenerateEFDICMSIPI extends SvrProcess
 			MLBRTaxAssessment icmsAssessment = getApuracao("ICMSPROD", "ICMS");
 			MLBRTaxAssessment ipiAssessment = "0".equals(bloco0.getR0000().getIND_ATIV()) ? getApuracao("IPI", "IPI") : null;
 			
-			// TODO: LBR_SPEDOptions ainda não tem a classificação do estabelecimento industrial (tabela 4.5.5)
-			if ("0".equals(bloco0.getR0000().getIND_ATIV()))
-				addLog("0002: complete no PVA a classificação do estabelecimento industrial");
+			// 0002 - classificação do estabelecimento industrial
+			bloco0.setR0002(EFDUtil.createR0002(getCtx(), p_AD_Org_ID, get_TrxName()));
+			if ("0".equals(bloco0.getR0000().getIND_ATIV()) && bloco0.getR0002() == null)
+				addLog("0002: informe a classificação do estabelecimento industrial na Configuração do SPED");
 			
 			// 0005 - dados adicionais da org
 			bloco0.setR0005(EFDUtil.createR0005(getCtx(), p_AD_Org_ID, get_TrxName()));
