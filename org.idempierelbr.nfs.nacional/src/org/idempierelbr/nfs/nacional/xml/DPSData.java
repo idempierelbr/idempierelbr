@@ -33,7 +33,7 @@ public class DPSData {
 	public String prestCPF;
 	public String prestIM;
 	public String opSimpNac;      // 1 - Não optante; 2 - MEI; 3 - ME/EPP
-	public String regApTribSN;    // so quando opSimpNac = 3
+	public String regApTribSN;    // só quando opSimpNac = 3
 	public String regEspTrib;     // 0 - Nenhum ...
 
 	// --- toma (opcional) ---

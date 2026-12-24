@@ -32,7 +32,7 @@ import org.idempierelbr.nfe.util.SefazHttpClient;
  * Mensagens em JSON. O XML (DPS/NFS-e) trafega compactado em GZip e
  * codificado em Base64, nos campos dpsXmlGZipB64 (envio) e nfseXmlGZipB64
  * (retorno). Esses nomes de campo NÃO estão no manual em PDF: vem do
- * Swagger oficial (copias publicas do JSON e várias bibliotecas abertas
+ * Swagger oficial (cópias públicas do JSON e várias bibliotecas abertas
  * concordam) e devem ser conferidos no Swagger de homologação.
  *
  * {base} é o valor de LBR_NFSeWS.URL (sem barra final, SEM "/nfse" no
@@ -43,7 +43,7 @@ import org.idempierelbr.nfe.util.SefazHttpClient;
  *   - Produção:                        https://sefin.nfse.gov.br/SefinNacional
  * Repare que homologação tem um "/API" a mais no meio que produção não tem.
  *
- * Autenticacao: certificado digital (mTLS), o mesmo do NF-e.
+ * Autenticação: certificado digital (mTLS), o mesmo do NF-e.
  */
 public class AdnHttpClient {
 
