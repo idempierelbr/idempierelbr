@@ -17,12 +17,12 @@ import org.osgi.framework.BundleContext;
 import org.osgi.framework.FrameworkUtil;
 
 import net.sf.jasperreports.engine.JREmptyDataSource;
-import net.sf.jasperreports.engine.JasperCompileManager;
 import net.sf.jasperreports.engine.JasperExportManager;
 import net.sf.jasperreports.engine.JasperFillManager;
 import net.sf.jasperreports.engine.JasperPrint;
 import net.sf.jasperreports.engine.JasperReport;
 
+import org.idempierelbr.base.model.X_LBR_NFS;
 import org.idempierelbr.nfs.nacional.report.DanfeNacionalUtil;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,7 +33,7 @@ class DanfeNacionalPdfTest {
     private static Bundle nacional;
 
     private static final String REPORT =
-        "org/idempierelbr/nfs/nacional/report/DANFSe.jrxml";
+        "org/idempierelbr/nfs/nacional/report/DANFSe.jasper";
 
     private static final String XML =
         "resources/test/nfs-nacional/exemplo-NFSe-sintetica-teste.xml";
@@ -72,7 +72,21 @@ class DanfeNacionalPdfTest {
 
 
     @Test
-    void compilaPreencheEExportaDanfePdf() throws Exception {
+    void carregaPreencheEExportaDanfePdf() throws Exception {
+        validarDanfe(X_LBR_NFS.LBR_NFSESTATUS_Normal, null);
+    }
+
+    @Test
+    void exibeMarcaDaNotaSubstituida() throws Exception {
+        validarDanfe(X_LBR_NFS.LBR_NFSESTATUS_Substituída, "SUBSTITUÍDA");
+    }
+
+    @Test
+    void preservaMarcaDaNotaCancelada() throws Exception {
+        validarDanfe(X_LBR_NFS.LBR_NFSESTATUS_Cancelado, "CANCELADA");
+    }
+
+    private void validarDanfe(String status, String marca) throws Exception {
 
         // 1. Carrega XML anonimizado
         String xml;
@@ -89,26 +103,35 @@ class DanfeNacionalPdfTest {
             "org.idempierelbr.nfs.nacional.report.DanfeNacionalUtil");
 
         Method method = util.getDeclaredMethod(
-            "buildParams", String.class, String.class);
+            "buildParams", String.class, String.class, String.class);
 
         method.setAccessible(true);
 
         @SuppressWarnings("unchecked")
         Map<String, Object> params =
-            (Map<String, Object>) method.invoke(null, xml, null);
+            (Map<String, Object>) method.invoke(null, xml, null, status);
+
+        if (marca == null) {
+            assertThat(params).doesNotContainKey("watermark");
+        } else {
+            Method gerar = util.getDeclaredMethod("generateWatermark", String.class);
+            gerar.setAccessible(true);
+            InputStream imagem = (InputStream) params.get("watermark");
+            assertThat(imagem).isNotNull();
+            assertThat(imagem.readAllBytes()).isEqualTo((byte[]) gerar.invoke(null, marca));
+            imagem.reset();
+        }
 
         params.put("REPORT_LOCALE", new Locale("pt", "BR"));
 
         assertThat(params).containsKeys(
             "f1", "f2", "f11", "f14", "f32", "f42", "f46");
 
-        // 3. Compila o JRXML
-        JasperReport report;
-
-        try (InputStream jrxml =
-                nacional.getEntry(REPORT).openStream()) {
-            report = JasperCompileManager.compileReport(jrxml);
-        }
+        // Carrega o mesmo artefato compilado que será usado no servidor.
+        assertThat(nacional.getEntry(REPORT)).isNotNull();
+        Method carregar = util.getDeclaredMethod("getCompiledReport");
+        carregar.setAccessible(true);
+        JasperReport report = (JasperReport) carregar.invoke(null);
 
         assertThat(report).isNotNull();
 

@@ -3,7 +3,6 @@ package org.idempierelbr.nfs.nacional.report;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
-import java.io.StringReader;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.text.NumberFormat;
@@ -16,18 +15,16 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
 
-import javax.xml.parsers.DocumentBuilderFactory;
-import javax.xml.xpath.XPath;
-import javax.xml.xpath.XPathFactory;
-
 import org.compiere.util.CLogger;
 import org.compiere.util.DB;
 import org.idempierelbr.base.model.MLBRNFS;
 import org.idempierelbr.base.model.X_LBR_NFS;
-import org.idempierelbr.nfs.nacional.NFSeNacional;
 import org.idempierelbr.nfs.nacional.util.AttachmentUtil;
+import org.idempierelbr.nfs.nacional.xml.DPSXmlWriter;
+import org.idempierelbr.nfs.nacional.xml.NFSeAutorizada;
 import org.w3c.dom.Document;
-import org.xml.sax.InputSource;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
 
 import net.sf.jasperreports.engine.JREmptyDataSource;
 import net.sf.jasperreports.engine.JasperExportManager;
@@ -45,7 +42,7 @@ import com.google.zxing.qrcode.QRCodeWriter;
  * Gera o DANFSe (Documento Auxiliar da NFS-e) em PDF, conforme a Nota
  * Técnica no 008 - Especificações Técnicas do DANFSe (SE/CGNFS-e, v1.0).
  *
- * Os valores são lidos do XML autorizado da NFS-e aqui em Java (XPath),
+ * Os valores são lidos do XML autorizado da NFS-e aqui em Java (DOM),
  * já formatados (máscaras de CNPJ/CPF/CEP, datas, moeda) e com os códigos
  * traduzidos, e passados ao DANFSe.jrxml como parâmetros (f1..f50, tpAmb).
  * O relatório não lê o XML diretamente: o XML da NFS-e usa namespace
@@ -84,7 +81,7 @@ public class DanfeNacionalUtil {
 	 * Gera o PDF do DANFSe a partir do XML da NFS-e já autorizada, anexado ao
 	 * registro por {@code NFSeNacional.sendNFSe} (entrada "NFSe-<chave>.xml").
 	 *
-	 * @return bytes do PDF, ou lança exceção se a NFS-e não tiver o XML anexado.
+ * @return bytes do PDF, ou lança exceção se a NFS-e não tiver o XML anexado.
 	 */
 	public static byte[] gerarDanfePdf(MLBRNFS m_nfs) throws Exception {
 
@@ -93,42 +90,36 @@ public class DanfeNacionalUtil {
 			throw new Exception("XML da NFS-e não encontrado nos anexos (a nota foi transmitida com sucesso? "
 					+ "Se foi, use a consulta da NFS-e para baixar o XML)");
 
-		Map<String, Object> params = buildParams(new String(nfseXml, StandardCharsets.UTF_8), m_nfs.getLBR_NFSeID());
+		Map<String, Object> params = buildParams(new String(nfseXml, StandardCharsets.UTF_8), m_nfs.getLBR_NFSeID(),
+				m_nfs.getLBR_NFSeStatus());
 		params.put("REPORT_LOCALE", PT_BR);
 
 		byte[] qr = generateQrCode((String) params.get("chave"));
 		if (qr != null)
 			params.put("qrcode", new ByteArrayInputStream(qr));
 
-		// Marca d'água (NT-008, itens 2.5.1 e 2.5.2)
-		String status = m_nfs.getLBR_NFSeStatus();
-		String marca = null;
-		if (X_LBR_NFS.LBR_NFSESTATUS_Cancelado.equals(status))
-			marca = "CANCELADA";
-		else if (NFSeNacional.STATUS_SUBSTITUIDA.equals(status))
-			marca = "SUBSTITU\u00CDDA"; // SUBSTITUÍDA (escape unicode: independe do encoding do fonte)
-		if (marca != null)
-			params.put("watermark", new ByteArrayInputStream(generateWatermark(marca)));
-
 		JasperPrint print = JasperFillManager.fillReport(getCompiledReport(), params, new JREmptyDataSource(1));
 		return JasperExportManager.exportReportToPdf(print);
 	}
 
 	/**
-	 * Lê o XML da NFS-e e monta os parâmetros do relatório. Campos ausentes
+ * Lê o XML da NFS-e e monta os parâmetros do relatório. Campos ausentes
 	 * ficam vazios (o relatório mostra "-").
 	 */
-	static Map<String, Object> buildParams(String xml, String chaveFallback) throws Exception {
+	static Map<String, Object> buildParams(String xml, String chaveFallback, String status) throws Exception {
 
-		// Remove declarações de namespace padrão (NFS-e e assinatura) para o
-		// XPath poder usar nomes simples
-		String plain = xml.replaceAll("\\sxmlns=\"[^\"]*\"", "");
-		DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
-		dbf.setNamespaceAware(true);
-		Document doc = dbf.newDocumentBuilder().parse(new InputSource(new StringReader(plain)));
-		XmlFields r = new XmlFields(doc);
+		XmlFields r = new XmlFields(NFSeAutorizada.lerXml(xml));
 
 		Map<String, Object> p = new HashMap<>();
+
+		// Marca d'água (NT-008, itens 2.5.1 e 2.5.2)
+		String marca = null;
+		if (X_LBR_NFS.LBR_NFSESTATUS_Cancelado.equals(status))
+			marca = "CANCELADA";
+		else if (X_LBR_NFS.LBR_NFSESTATUS_Substituída.equals(status))
+			marca = "SUBSTITU\u00CDDA"; // SUBSTITUÍDA (escape unicode: independe do encoding do fonte)
+		if (marca != null)
+			p.put("watermark", new ByteArrayInputStream(generateWatermark(marca)));
 
 		String chave = r.get(NFSE + "@Id").replaceFirst("^NFS", "");
 		if (chave.isEmpty() && chaveFallback != null)
@@ -234,21 +225,21 @@ public class DanfeNacionalUtil {
 	// ------------------------------------------------------------------
 	// Formatacao
 
-	private static class XmlFields {
-		private final Document doc;
-		private final XPath xpath = XPathFactory.newInstance().newXPath();
-
-		XmlFields(Document doc) {
-			this.doc = doc;
-		}
-
+	private record XmlFields(Document doc) {
 		String get(String path) {
-			try {
-				String v = xpath.evaluate(path, doc);
-				return v == null ? "" : v.trim();
-			} catch (Exception e) {
-				return "";
+			Node atual = doc;
+			for (String nome : path.substring(1).split("/")) {
+				if (nome.startsWith("@"))
+					return ((Element) atual).getAttribute(nome.substring(1));
+				Node filho = atual.getFirstChild();
+				while (filho != null && (!nome.equals(filho.getLocalName())
+						|| !DPSXmlWriter.NAMESPACE.equals(filho.getNamespaceURI())))
+					filho = filho.getNextSibling();
+				if (filho == null)
+					return "";
+				atual = filho;
 			}
+			return atual.getTextContent().trim();
 		}
 	}
 
