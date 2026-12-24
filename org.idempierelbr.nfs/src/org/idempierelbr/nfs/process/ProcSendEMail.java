@@ -15,6 +15,7 @@ import org.compiere.process.ProcessInfoParameter;
 import org.compiere.process.SvrProcess;
 import org.compiere.util.EMail;
 import org.idempierelbr.base.model.MLBRNFS;
+import org.idempierelbr.base.model.MLBRNFSConfig;
 import org.idempierelbr.nfs.factory.INFSe;
 import org.idempierelbr.nfs.util.NFSUtils;
 
@@ -132,20 +133,28 @@ public class ProcSendEMail extends SvrProcess {
 	}
 
 	private static PdfAttachment findDanfe(MLBRNFS nfs) throws Exception {
+		MLBRNFSConfig config = nfs.getNFSConfig();
+		boolean nacional = config != null && MLBRNFSConfig.NFS_MODEL_NACIONAL.equals(config.getLBR_NFSModel());
+		String esperado = "DANFSe-" + nfs.getLBR_NFSeID() + ".pdf";
 		MAttachment attachment = nfs.getAttachment();
 		if (attachment != null) {
 			for (int i = attachment.getEntryCount() - 1; i >= 0; i--) {
 				MAttachmentEntry entry = attachment.getEntry(i);
 				String name = entry.getName();
 				String upperName = name == null ? "" : name.toUpperCase(Locale.ROOT);
-				if (!upperName.startsWith("DANFE") && !upperName.startsWith("DANFSE"))
+				boolean nomeValido = nacional ? esperado.equals(name) : upperName.endsWith(".PDF")
+						&& (upperName.startsWith("DANFE") || upperName.startsWith("DANFSE"));
+				if (!nomeValido)
 					continue;
 				try (InputStream input = entry.getInputStream(); ByteArrayOutputStream output = new ByteArrayOutputStream()) {
 					byte[] buffer = new byte[4096];
 					int read;
 					while ((read = input.read(buffer)) != -1)
 						output.write(buffer, 0, read);
-					return new PdfAttachment(name, output.toByteArray());
+					byte[] pdf = output.toByteArray();
+					if (pdf.length > 5 && pdf[0] == '%' && pdf[1] == 'P' && pdf[2] == 'D'
+							&& pdf[3] == 'F' && pdf[4] == '-')
+						return new PdfAttachment(name, pdf);
 				}
 			}
 		}
