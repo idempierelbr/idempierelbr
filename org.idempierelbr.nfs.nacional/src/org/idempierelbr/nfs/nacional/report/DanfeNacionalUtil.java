@@ -47,7 +47,7 @@ import com.google.zxing.qrcode.QRCodeWriter;
  *
  * Os valores são lidos do XML autorizado da NFS-e aqui em Java (XPath),
  * já formatados (máscaras de CNPJ/CPF/CEP, datas, moeda) e com os códigos
- * traduzidos, e passados ao DANFSe.jrxml como parametros (f1..f50, tpAmb).
+ * traduzidos, e passados ao DANFSe.jrxml como parâmetros (f1..f50, tpAmb).
  * O relatório não lê o XML diretamente: o XML da NFS-e usa namespace
  * padrão, que o datasource XPath do Jasper não resolve sem prefixos.
  *
@@ -59,7 +59,7 @@ import com.google.zxing.qrcode.QRCodeWriter;
  *     Aproximados dos Tributos" (Lei 12.741/2012), que o LBR não calcula hoje.
  *
  *  2. O relatório é carregado do DANFSe.jasper versionado junto ao fonte.
- *     O .jasper deve ser compilado com a mesma versao do JasperReports do
+ *     O .jasper deve ser compilado com a mesma versão do JasperReports do
  *     target platform do iDempiere (6.21.0 no target platform release-13).
  *
  *  3. O QR Code (item 2.4.3, apontando para
@@ -84,7 +84,7 @@ public class DanfeNacionalUtil {
 	 * Gera o PDF do DANFSe a partir do XML da NFS-e já autorizada, anexado ao
 	 * registro por {@code NFSeNacional.sendNFSe} (entrada "NFSe-<chave>.xml").
 	 *
-	 * @return bytes do PDF, ou lanca exceção se a NFS-e não tiver o XML anexado.
+	 * @return bytes do PDF, ou lança exceção se a NFS-e não tiver o XML anexado.
 	 */
 	public static byte[] gerarDanfePdf(MLBRNFS m_nfs) throws Exception {
 
@@ -115,7 +115,7 @@ public class DanfeNacionalUtil {
 	}
 
 	/**
-	 * Lê o XML da NFS-e e monta os parametros do relatório. Campos ausentes
+	 * Lê o XML da NFS-e e monta os parâmetros do relatório. Campos ausentes
 	 * ficam vazios (o relatório mostra "-").
 	 */
 	static Map<String, Object> buildParams(String xml, String chaveFallback) throws Exception {

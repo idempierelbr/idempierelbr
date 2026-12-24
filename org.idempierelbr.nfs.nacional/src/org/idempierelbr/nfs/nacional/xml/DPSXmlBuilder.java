@@ -26,13 +26,13 @@ import org.idempierelbr.base.model.X_LBR_DocLine_ISSQN;
  * v1.01 (DPS_v1.01.xsd / tiposComplexos_v1.01.xsd). O XML em si é gerado por
  * {@link DPSXmlWriter}, que já foi validado contra os XSDs oficiais.
  *
- * Convencoes do LBR usadas no mapeamento (as mesmas do módulo NF-e):
+ * Convenções do LBR usadas no mapeamento (as mesmas do módulo NF-e):
  *  - C_Location: Address1 = logradouro, Address2 = número, Address3 = bairro,
  *    Address4 = complemento; município via C_City.LBR_CityCode (IBGE)
  *  - CNPJ/CPF: colunas LBR_CNPJ / LBR_CPF do C_BPartner
  *  - Inscrição municipal: LBR_CCM do C_BPartner
  *  - Regime: MSysConfig LBR_ICMS_REGIME (SN = Simples, TN = normal), com
- *    ajustes especificos do padrão nacional (todos opcionais, por org):
+ *    ajustes específicos do padrão nacional (todos opcionais, por org):
  *      LBR_NFSE_NAC_OPSIMPNAC   1 não optante, 2 MEI, 3 ME/EPP (sobrepõe o LBR_ICMS_REGIME)
  *      LBR_NFSE_NAC_REGAPTRIBSN 1, 2 ou 3 (só para ME/EPP; padrão 1)
  *      LBR_NFSE_NAC_REGESPTRIB  0 a 6 ou 9 (regime especial de tributação; padrão 0)
