@@ -162,7 +162,7 @@ public class DPSXmlBuilder {
 		else if (cpf.length() == 11)
 			d.tomaCPF = cpf;
 		else
-			return; // tomador sem documento: bloco toma é opcional no schema
+			throw new AdempiereException("Informe o CNPJ ou CPF do tomador antes de emitir a DPS.");
 
 		d.tomaNome = bp.getName();
 
@@ -216,10 +216,7 @@ public class DPSXmlBuilder {
 		// -- local da prestação: município de incidência, ou o do prestador
 		d.cLocPrestacao = d.cLocEmi;
 		if (issqn.getLBR_IncidenceCity_ID() > 0) {
-			String code = new MCity(nfs.getCtx(), issqn.getLBR_IncidenceCity_ID(), nfs.get_TrxName())
-					.get_ValueAsString("LBR_CityCode");
-			if (code != null && !code.trim().isEmpty())
-				d.cLocPrestacao = leftPad(digits(code), 7);
+			d.cLocPrestacao = codigoMunicipio(issqn.getLBR_IncidenceCity_ID(), "Município de incidência");
 		}
 
 		// -- código de tributação nacional (6 dígitos)
@@ -360,11 +357,15 @@ public class DPSXmlBuilder {
 	private String cityCode(MLocation loc, String quem) {
 		if (loc.getC_City_ID() <= 0)
 			throw new AdempiereException(quem + ": cidade (C_City) não definida no endereço");
-		String code = digits(new MCity(nfs.getCtx(), loc.getC_City_ID(), nfs.get_TrxName())
+		return codigoMunicipio(loc.getC_City_ID(), quem);
+	}
+
+	private String codigoMunicipio(int cidade, String quem) {
+		String code = digits(new MCity(nfs.getCtx(), cidade, nfs.get_TrxName())
 				.get_ValueAsString("LBR_CityCode"));
-		if (code.isEmpty())
-			throw new AdempiereException(quem + ": cidade sem código IBGE (LBR_CityCode)");
-		return leftPad(code, 7);
+		if (!code.matches("[0-9]{7}") || code.equals("0000000"))
+			throw new AdempiereException(quem + ": informe um código IBGE válido de 7 dígitos (LBR_CityCode)");
+		return code;
 	}
 
 	private static String required(String s, String campo) {
@@ -380,12 +381,4 @@ public class DPSXmlBuilder {
 	public static String digits(String s) {
 		return s == null ? "" : s.replaceAll("[^0-9]", "");
 	}
-
-	private static String leftPad(String s, int size) {
-		StringBuilder sb = new StringBuilder();
-		for (int i = s.length(); i < size; i++)
-			sb.append('0');
-		return sb.append(s).toString();
-	}
-
 }

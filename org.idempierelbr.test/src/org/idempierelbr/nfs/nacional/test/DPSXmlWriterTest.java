@@ -3,6 +3,7 @@ package org.idempierelbr.nfs.nacional.test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.mockStatic;
 
@@ -15,6 +16,8 @@ import javax.xml.validation.SchemaFactory;
 import javax.xml.validation.Validator;
 
 import org.adempiere.exceptions.AdempiereException;
+import org.compiere.model.MBPartner;
+import org.compiere.model.MCity;
 import org.compiere.model.MSysConfig;
 import org.idempierelbr.base.model.MLBRNFS;
 import org.idempierelbr.nfs.nacional.xml.DPSData;
@@ -275,6 +278,28 @@ class DPSXmlWriterTest {
 		when(nota.getLBR_NFSeSubstJustificativa()).thenReturn("Correção do serviço");
 		assertThatThrownBy(() -> preencher(nota, "preencherSubstituicao"))
 				.hasCauseInstanceOf(AdempiereException.class);
+	}
+
+	@Test
+	void bloqueiaTomadorSemDocumento() {
+		MLBRNFS nota = mock(MLBRNFS.class);
+		try (var parceiros = mockConstruction(MBPartner.class)) {
+			assertThatThrownBy(() -> preencher(nota, "fillTomador")).hasRootCauseMessage(
+					"Informe o CNPJ ou CPF do tomador antes de emitir a DPS.");
+			assertThat(parceiros.constructed()).hasSize(1);
+		}
+	}
+
+	@Test
+	void bloqueiaMunicipioDeIncidenciaSemIbge() throws Exception {
+		var builder = new DPSXmlBuilder(mock(MLBRNFS.class));
+		var metodo = DPSXmlBuilder.class.getDeclaredMethod("codigoMunicipio", int.class, String.class);
+		metodo.setAccessible(true);
+		try (var cidades = mockConstruction(MCity.class)) {
+			assertThatThrownBy(() -> metodo.invoke(builder, 1, "Município de incidência"))
+					.hasCauseInstanceOf(AdempiereException.class);
+			assertThat(cidades.constructed()).hasSize(1);
+		}
 	}
 
 	private static DPSData preencher(MLBRNFS nota, String metodo) throws Exception {
