@@ -10,17 +10,17 @@ import org.compiere.model.MAcctSchema;
 import org.compiere.util.Env;
 import org.idempierelbr.base.model.MLBRNFS;
 
-/**
- * Constructor
- *
- * @param as
- *            accounting schema
- * @param rs
- *            record
- * @param trxName
- *            trx
- */
 public class Doc_NFS extends Doc {
+	/**
+	 * Constructor
+	 * 
+	 * @param as
+	 *            accounting schema
+	 * @param rs
+	 *            record
+	 * @param trxName
+	 *            trx
+	 */
 	public Doc_NFS(MAcctSchema as, ResultSet rs, String trxName) {
 		super(as, MLBRNFS.class, rs, null, trxName);
 	}
