@@ -1,6 +1,10 @@
 package org.idempierelbr.nfs.nacional.test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.mockStatic;
 
 import java.io.StringReader;
 import java.net.URL;
@@ -10,17 +14,25 @@ import javax.xml.validation.Schema;
 import javax.xml.validation.SchemaFactory;
 import javax.xml.validation.Validator;
 
+import org.adempiere.exceptions.AdempiereException;
+import org.compiere.model.MSysConfig;
+import org.idempierelbr.base.model.MLBRNFS;
 import org.idempierelbr.nfs.nacional.xml.DPSData;
+import org.idempierelbr.nfs.nacional.xml.DPSXmlBuilder;
 import org.idempierelbr.nfs.nacional.xml.DPSXmlWriter;
+import org.idempierelbr.nfs.nacional.xml.NFSeAutorizada;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.MockedStatic;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.FrameworkUtil;
 
 /**
  * Valida os cenários essenciais do DPSXmlWriter diretamente contra o XSD
- * oficial v1.01, sem inicializar o iDempiere ou acessar banco de dados.
+ * v1.01 com a adaptação da série documentada em SchemaTestSupport.
  */
 class DPSXmlWriterTest {
 
@@ -35,7 +47,8 @@ class DPSXmlWriterTest {
 		URL schemaUrl = bundle.getEntry(XSD_PATH);
 		assertThat(schemaUrl).as("XSD oficial da DPS v1.01").isNotNull();
 
-		SchemaFactory factory = SchemaTestSupport.novaFabrica();
+		SchemaFactory factory = SchemaTestSupport.novaFabrica(
+				bundle.getEntry(XSD_PATH.replace("DPS_v1.01", "tiposSimples_v1.01")));
 		schema = factory.newSchema(schemaUrl);
 	}
 
@@ -115,7 +128,114 @@ class DPSXmlWriterTest {
 		validar(xml);
 	}
 
-	private static DPSData dadosBasicos() {
+	@ParameterizedTest
+	@CsvSource({
+		"AUTO, SN, 3, 1, 0",
+		"AUTO, TN, 1, , 0",
+		"'', SN, 3, 1, 0",
+		"'', TN, 1, , 0",
+		"1, SN, 1, , 9",
+		"2, SN, 2, , 0",
+		"3, TN, 3, 2, 6"
+	})
+	void aplicaRegimeDoPrestador(String opcao, String icms, String esperado, String apuracao,
+			String especial) throws Exception {
+		DPSData d = dadosBasicos();
+		MLBRNFS nota = mock(MLBRNFS.class);
+		try (MockedStatic<MSysConfig> config = mockStatic(MSysConfig.class)) {
+			config.when(() -> MSysConfig.getValue("LBR_NFSE_NAC_OPSIMPNAC", "AUTO", 0, 0)).thenReturn(opcao);
+			config.when(() -> MSysConfig.getValue("LBR_ICMS_REGIME", "TN", 0, 0)).thenReturn(icms);
+			config.when(() -> MSysConfig.getValue("LBR_NFSE_NAC_REGAPTRIBSN", "1", 0, 0)).thenReturn(apuracao);
+			config.when(() -> MSysConfig.getValue("LBR_NFSE_NAC_REGESPTRIB", "0", 0, 0)).thenReturn(especial);
+
+			var preencher = DPSXmlBuilder.class.getDeclaredMethod("fillRegime", DPSData.class);
+			preencher.setAccessible(true);
+			preencher.invoke(new DPSXmlBuilder(nota), d);
+		}
+
+		assertThat(d.opSimpNac).isEqualTo(esperado);
+		assertThat(d.regApTribSN).isEqualTo(apuracao);
+		assertThat(d.regEspTrib).isEqualTo(especial);
+		String xml = DPSXmlWriter.toXml(d);
+		assertThat(xml).contains("<opSimpNac>" + esperado + "</opSimpNac>").doesNotContain("AUTO");
+		validar(xml);
+	}
+
+	@Test
+	void confereDpsRecuperadaMesmoComPrefixoEHoraDeEnvioDiferente() {
+		DPSData dados = dadosBasicos();
+		String xml = retorno(dados).replace("<infDPS ", "<n:infDPS xmlns:n=\"" + DPSXmlWriter.NAMESPACE + "\" ")
+				.replace("</infDPS>", "</n:infDPS>");
+		dados.dhEmi = "2026-12-14T10:05:00-03:00";
+		assertThat(NFSeAutorizada.conferir(xml, "2".repeat(50), dados).numero()).isEqualTo("1");
+	}
+
+	@Test
+	void rejeitaAutorizacaoDeOutraNotaOuConteudo() {
+		DPSData dados = dadosBasicos();
+		String xml = retorno(dados);
+		assertThatThrownBy(() -> NFSeAutorizada.conferir(xml, "3".repeat(50), dados))
+				.isInstanceOf(AdempiereException.class);
+		dados.vServ = "101.00";
+		assertThatThrownBy(() -> NFSeAutorizada.conferir(xml, "2".repeat(50), dados))
+				.isInstanceOf(AdempiereException.class);
+		dados.vServ = "100.00";
+		dados.id = "DPS" + "9".repeat(42);
+		assertThatThrownBy(() -> NFSeAutorizada.conferir(xml, "2".repeat(50), dados))
+				.isInstanceOf(AdempiereException.class);
+	}
+
+	@Test
+	void rejeitaDocumentoComDtd() {
+		assertThatThrownBy(() -> NFSeAutorizada.lerXml("<!DOCTYPE NFSe><NFSe/>"))
+				.isInstanceOf(AdempiereException.class);
+	}
+
+	static String retorno(DPSData dados) {
+		String dps = DPSXmlWriter.toXml(dados);
+		return "<NFSe xmlns=\"" + DPSXmlWriter.NAMESPACE + "\"><infNFSe Id=\"NFS" + "2".repeat(50)
+				+ "\"><nNFSe>1</nNFSe>" + dps.substring(dps.indexOf("<DPS")) + "</infNFSe></NFSe>";
+	}
+
+	@ParameterizedTest
+	@CsvSource({"A1, 123", "1, RPS123", "1, 000", "123456, 1", "1, 1234567890123456"})
+	void rejeitaIdentificacaoQuePoderiaColidir(String serie, String numero) {
+		MLBRNFS nota = mock(MLBRNFS.class);
+		when(nota.getLBR_RPSSerie()).thenReturn(serie);
+		when(nota.getLBR_RPSNumero()).thenReturn(numero);
+		assertThatThrownBy(() -> preencher(nota, "preencherIdentificacao"))
+				.hasCauseInstanceOf(AdempiereException.class);
+	}
+
+	@Test
+	void exigeChaveMotivoEJustificativaPropriosDaSubstituicao() throws Exception {
+		MLBRNFS nota = mock(MLBRNFS.class);
+		when(nota.getLBR_MotivoCancelamentoNFS()).thenReturn("Texto que não pertence à substituição");
+		when(nota.getLBR_NFSeSubstituida()).thenReturn("abc");
+		assertThatThrownBy(() -> preencher(nota, "preencherSubstituicao")).hasCauseInstanceOf(AdempiereException.class);
+		when(nota.getLBR_NFSeSubstituida()).thenReturn("1".repeat(50));
+		when(nota.getLBR_NFSeSubstJustificativa()).thenReturn("Correção do serviço");
+		assertThatThrownBy(() -> preencher(nota, "preencherSubstituicao")).hasCauseInstanceOf(AdempiereException.class);
+		when(nota.getLBR_NFSeSubstMotivo()).thenReturn("01");
+		for (String invalida : new String[] {null, "curta", "a".repeat(256), "Texto com quebra\nde linha"}) {
+			when(nota.getLBR_NFSeSubstJustificativa()).thenReturn(invalida);
+			assertThatThrownBy(() -> preencher(nota, "preencherSubstituicao")).hasCauseInstanceOf(AdempiereException.class);
+		}
+		when(nota.getLBR_NFSeSubstJustificativa()).thenReturn("Correção do serviço");
+		DPSData dados = preencher(nota, "preencherSubstituicao");
+		assertThat(dados.substCMotivo).isEqualTo("01");
+		validar(dados);
+	}
+
+	private static DPSData preencher(MLBRNFS nota, String metodo) throws Exception {
+		DPSData dados = dadosBasicos();
+		var preencher = DPSXmlBuilder.class.getDeclaredMethod(metodo, DPSData.class);
+		preencher.setAccessible(true);
+		preencher.invoke(new DPSXmlBuilder(nota), dados);
+		return dados;
+	}
+
+	static DPSData dadosBasicos() {
 		DPSData d = new DPSData();
 		d.id = DPSXmlWriter.buildId("3550308", "2", "12345678000195", "1", "1");
 		d.tpAmb = "2";

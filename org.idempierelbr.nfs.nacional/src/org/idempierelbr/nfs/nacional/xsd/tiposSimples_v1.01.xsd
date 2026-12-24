@@ -158,9 +158,7 @@
   <xs:simpleType name="TSSerieDPS">
     <xs:restriction base="xs:string">
       <xs:maxLength value="5"/>
-      <!-- Alterado em relacao ao XSD oficial: o padrao original era "^0{0,4}\d{1,5}$". Em XSD, ^ e $ sao
-           caracteres literais (a expressao ja e ancorada), e com eles nenhuma serie valida (ex.: "1") passava. -->
-      <xs:pattern value="0{0,4}\d{1,5}"/>
+      <xs:pattern value="^0{0,4}\d{1,5}$"/>
       <xs:whiteSpace value="preserve"/>
     </xs:restriction>
   </xs:simpleType>

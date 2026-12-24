@@ -16,15 +16,14 @@ import org.compiere.model.MOrgInfo;
 import org.compiere.model.MProduct;
 import org.compiere.model.MSysConfig;
 import org.compiere.model.PO;
-import org.idempierelbr.base.model.MLBRDocLineDetailsNFS;
+import org.idempierelbr.base.model.MLBRDocLineDetails;
 import org.idempierelbr.base.model.MLBRDocLineISSQN;
 import org.idempierelbr.base.model.MLBRNFS;
 import org.idempierelbr.base.model.X_LBR_DocLine_ISSQN;
 
 /**
  * Lê os dados de uma {@link MLBRNFS} e monta o DPS conforme o schema nacional
- * v1.01 (DPS_v1.01.xsd / tiposComplexos_v1.01.xsd). O XML em si é gerado por
- * {@link DPSXmlWriter}, que já foi validado contra os XSDs oficiais.
+ * v1.01 (DPS_v1.01.xsd e tiposComplexos_v1.01.xsd).
  *
  * Convenções do LBR usadas no mapeamento (as mesmas do módulo NF-e):
  *  - C_Location: Address1 = logradouro, Address2 = número, Address3 = bairro,
@@ -33,13 +32,11 @@ import org.idempierelbr.base.model.X_LBR_DocLine_ISSQN;
  *  - Inscrição municipal: LBR_CCM do C_BPartner
  *  - Regime: MSysConfig LBR_ICMS_REGIME (SN = Simples, TN = normal), com
  *    ajustes específicos do padrão nacional (todos opcionais, por org):
- *      LBR_NFSE_NAC_OPSIMPNAC   1 não optante, 2 MEI, 3 ME/EPP (sobrepõe o LBR_ICMS_REGIME)
+ *      LBR_NFSE_NAC_OPSIMPNAC   AUTO pelo regime de ICMS, 1 não optante, 2 MEI, 3 ME/EPP
  *      LBR_NFSE_NAC_REGAPTRIBSN 1, 2 ou 3 (só para ME/EPP; padrão 1)
  *      LBR_NFSE_NAC_REGESPTRIB  0 a 6 ou 9 (regime especial de tributação; padrão 0)
  *  - Ambiente: coluna LBR_NFeEnv do tipo de documento (1 = produção, 2 = homologação)
- *  - Substituição: colunas opcionais do LBR_NFS, lidas só se existirem:
- *      LBR_NFSeSubstMotivo        código da justificativa (01-05, 99; padrão 99)
- *      LBR_NFSeSubstJustificativa texto (na falta, usa LBR_MotivoCancelamentoNFS)
+ *  - Substituição: chave de 50 dígitos, motivo e justificativa próprios da nota.
  *  - Serviço/ISSQN: MLBRDocLineISSQN da linha (LBR_DocLine_Details)
  */
 public class DPSXmlBuilder {
@@ -68,12 +65,7 @@ public class DPSXmlBuilder {
 		// Data/hora recuada 1 minuto para evitar rejeicao por relogio local adiantado
 		d.dhEmi = OffsetDateTime.now().withNano(0).minusMinutes(1).format(DH_EMI);
 		d.verAplic = "idempierelbr-1.0";
-		d.serie = digits(nfs.getLBR_RPSSerie());
-		if (d.serie.isEmpty() || d.serie.length() > 5)
-			throw new AdempiereException("Série do DPS (LBR_RPSSerie) deve ter de 1 a 5 dígitos");
-		d.nDPS = digits(nfs.getLBR_RPSNumero()).replaceFirst("^0+", "");
-		if (!d.nDPS.matches("[1-9][0-9]{0,14}"))
-			throw new AdempiereException("Número do DPS (LBR_RPSNumero) inválido: deve ser numérico, sem zeros à esquerda, até 15 dígitos");
+		preencherIdentificacao(d);
 		d.dCompet = nfs.getDateDoc().toLocalDateTime().toLocalDate().toString();
 		d.tpEmit = "1"; // emitido pelo prestador
 
@@ -109,33 +101,7 @@ public class DPSXmlBuilder {
 
 		d.id = DPSXmlWriter.buildId(d.cLocEmi, tipoInscricao, inscricaoPrestador, d.serie, d.nDPS);
 
-		// ---- substituição (se a nota indicar qual NFS-e está substituindo) ----
-		String chSubstda = digits(nfs.getLBR_NFSeSubstituida());
-		if (!chSubstda.isEmpty() && chSubstda.length() != 50)
-			throw new AdempiereException("Chave da NFS-e substituída (LBR_NFSeSubstituida) deve ter 50 dígitos");
-		if (chSubstda.length() == 50) {
-			d.chSubstda = chSubstda;
-
-			// Código da justificativa: coluna opcional; sem ela, "99 - Outros"
-			String cMotivo = digits(optionalColumn(nfs, "LBR_NFSeSubstMotivo"));
-			if (cMotivo.isEmpty())
-				cMotivo = "99";
-			else if (cMotivo.length() == 1)
-				cMotivo = "0" + cMotivo;
-			if (!cMotivo.matches("0[1-5]|99"))
-				throw new AdempiereException("Código da justificativa de substituição (LBR_NFSeSubstMotivo) deve ser 01 a 05 ou 99");
-			d.substCMotivo = cMotivo;
-
-			// Texto: coluna opcional; sem ela, reaproveita LBR_MotivoCancelamentoNFS
-			String motivo = optionalColumn(nfs, "LBR_NFSeSubstJustificativa");
-			if (motivo == null || motivo.trim().isEmpty())
-				motivo = nfs.getLBR_MotivoCancelamentoNFS();
-			if (motivo == null || motivo.trim().length() < 15)
-				throw new AdempiereException(
-						"Substituição de NFS-e: informe uma justificativa com pelo menos 15 caracteres (LBR_NFSeSubstJustificativa ou LBR_MotivoCancelamentoNFS)");
-			motivo = motivo.trim();
-			d.substXMotivo = motivo.length() > 255 ? motivo.substring(0, 255) : motivo;
-		}
+		preencherSubstituicao(d);
 
 		// ---- tomador ----
 		fillTomador(d);
@@ -144,6 +110,36 @@ public class DPSXmlBuilder {
 		fillServicoValores(d);
 
 		return d;
+	}
+
+	private void preencherIdentificacao(DPSData d) {
+		String serie = nfs.getLBR_RPSSerie();
+		String numero = nfs.getLBR_RPSNumero();
+		if (serie == null || !serie.matches("[0-9]{1,5}"))
+			throw new AdempiereException("Informe uma série de DPS com 1 a 5 dígitos.");
+		if (numero == null || !numero.matches("[0-9]{1,15}") || numero.matches("0+"))
+			throw new AdempiereException("Informe um número de DPS positivo com até 15 dígitos.");
+		d.serie = serie;
+		d.nDPS = numero.replaceFirst("^0+", "");
+	}
+
+	/** TSChaveNFSe, TSCodJustSubst e TSMotivo de tiposSimples_v1.01.xsd. */
+	private void preencherSubstituicao(DPSData d) {
+		String chave = nfs.getLBR_NFSeSubstituida();
+		String codigo = nfs.getLBR_NFSeSubstMotivo();
+		String texto = nfs.getLBR_NFSeSubstJustificativa();
+		if ((chave == null || chave.isEmpty()) && (codigo == null || codigo.isEmpty())
+				&& (texto == null || texto.isBlank()))
+			return;
+		if (chave == null || !chave.matches("[0-9]{50}"))
+			throw new AdempiereException("Informe os 50 dígitos da chave da NFS-e a substituir.");
+		if (codigo == null || !codigo.matches("0[1-5]|99"))
+			throw new AdempiereException("Selecione o motivo da substituição (01 a 05 ou 99).");
+		if (texto == null || !texto.trim().matches("[ -ÿ]{15,255}"))
+			throw new AdempiereException("Informe a justificativa da substituição com 15 a 255 caracteres, sem quebras de linha.");
+		d.chSubstda = chave;
+		d.substCMotivo = codigo;
+		d.substXMotivo = texto.trim();
 	}
 
 	private void fillTomador(DPSData d) {
@@ -183,7 +179,7 @@ public class DPSXmlBuilder {
 
 	private void fillServicoValores(DPSData d) {
 
-		MLBRDocLineDetailsNFS details = MLBRDocLineDetailsNFS.getOfPO(nfs);
+		MLBRDocLineDetails details = MLBRDocLineDetails.getOfPO(nfs);
 		if (details == null)
 			throw new AdempiereException("NFS sem detalhes de linha (LBR_DocLine_Details)");
 		MLBRDocLineISSQN[] issqns = MLBRDocLineISSQN.getOfDetails(details);
@@ -194,7 +190,9 @@ public class DPSXmlBuilder {
 		MLBRDocLineISSQN issqn = issqns[0];
 		for (int i = 1; i < issqns.length; i++) {
 			MLBRDocLineISSQN o = issqns[i];
-			if (!Objects.equals(o.getLBR_ServiceCode(), issqn.getLBR_ServiceCode())
+			if (!Objects.equals(o.getLBR_ServiceCodeOfCity(), issqn.getLBR_ServiceCodeOfCity())
+					|| !Objects.equals(o.getLBR_CodigoNBS(), issqn.getLBR_CodigoNBS())
+					|| !Objects.equals(o.getLBR_ServiceCode(), issqn.getLBR_ServiceCode())
 					|| !Objects.equals(o.getLBR_ServiceType(), issqn.getLBR_ServiceType())
 					|| !Objects.equals(o.getLBR_ISS_Chargeability(), issqn.getLBR_ISS_Chargeability())
 					|| o.isLBR_HasWithHold() != issqn.isLBR_HasWithHold()
@@ -202,7 +200,7 @@ public class DPSXmlBuilder {
 					|| o.getLBR_IncidenceCity_ID() != issqn.getLBR_IncidenceCity_ID()
 					|| compare(o.getLBR_TaxRate(), issqn.getLBR_TaxRate()) != 0)
 				throw new AdempiereException("O DPS do padrão nacional comporta um único serviço, mas as linhas de ISSQN "
-						+ "desta NFS tem tributações diferentes (código de serviço, exigibilidade, retenção, município de "
+						+ "desta NFS tem tributações diferentes (código de serviço, código municipal, NBS, exigibilidade, retenção, município de "
 						+ "incidência ou alíquota). Emita uma NFS-e para cada serviço.");
 		}
 
@@ -296,13 +294,14 @@ public class DPSXmlBuilder {
 		int client = nfs.getAD_Client_ID();
 		int org = nfs.getAD_Org_ID();
 
-		String opSimpNac = MSysConfig.getValue("LBR_NFSE_NAC_OPSIMPNAC", "", client, org).trim();
-		if (opSimpNac.isEmpty()) {
+		// AUTO é interno. TSOpSimpNac (v1.01) aceita apenas 1, 2 e 3 na DPS.
+		String opSimpNac = MSysConfig.getValue("LBR_NFSE_NAC_OPSIMPNAC", "AUTO", client, org).trim();
+		if (opSimpNac.isEmpty() || "AUTO".equalsIgnoreCase(opSimpNac)) {
 			String regime = MSysConfig.getValue("LBR_ICMS_REGIME", "TN", client, org);
 			opSimpNac = "SN".equals(regime) ? "3" : "1"; // ME/EPP ou não optante
 		}
 		if (!opSimpNac.matches("[123]"))
-			throw new AdempiereException("LBR_NFSE_NAC_OPSIMPNAC deve ser 1 (não optante), 2 (MEI) ou 3 (ME/EPP)");
+			throw new AdempiereException("Informe AUTO, 1 (não optante), 2 (MEI) ou 3 (ME/EPP) em LBR_NFSE_NAC_OPSIMPNAC.");
 		d.opSimpNac = opSimpNac;
 
 		if ("3".equals(opSimpNac)) {
@@ -346,6 +345,7 @@ public class DPSXmlBuilder {
 	}
 
 	/** Valor de uma coluna que pode não existir na tabela (null se não existir) */
+	@Deprecated
 	public static String optionalColumn(PO po, String columnName) {
 		if (po.get_ColumnIndex(columnName) < 0)
 			return null;
