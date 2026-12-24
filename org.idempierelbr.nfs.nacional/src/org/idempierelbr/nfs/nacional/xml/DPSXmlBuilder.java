@@ -5,6 +5,7 @@ import java.math.RoundingMode;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Objects;
+import java.util.Set;
 
 import org.adempiere.exceptions.AdempiereException;
 import org.compiere.model.MBPartner;
@@ -15,11 +16,11 @@ import org.compiere.model.MLocation;
 import org.compiere.model.MOrgInfo;
 import org.compiere.model.MProduct;
 import org.compiere.model.MSysConfig;
-import org.compiere.model.PO;
 import org.idempierelbr.base.model.MLBRDocLineDetails;
 import org.idempierelbr.base.model.MLBRDocLineISSQN;
 import org.idempierelbr.base.model.MLBRNFS;
 import org.idempierelbr.base.model.X_LBR_DocLine_ISSQN;
+import org.idempierelbr.base.model.X_LBR_NFS;
 
 /**
  * Lê os dados de uma {@link MLBRNFS} e monta o DPS conforme o schema nacional
@@ -42,6 +43,14 @@ import org.idempierelbr.base.model.X_LBR_DocLine_ISSQN;
 public class DPSXmlBuilder {
 
 	private static final DateTimeFormatter DH_EMI = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssxxx");
+
+	private static final Set<String> MOTIVOS_SUBSTITUICAO = Set.of(
+			X_LBR_NFS.LBR_NFSESUBSTMOTIVO_DesenquadramentoDeNFS_EDoSimplesNacional,
+			X_LBR_NFS.LBR_NFSESUBSTMOTIVO_EnquadramentoDeNFS_ENoSimplesNacional,
+			X_LBR_NFS.LBR_NFSESUBSTMOTIVO_InclusãoRetroativaDeImunidadeIsençãoParaNFS_E,
+			X_LBR_NFS.LBR_NFSESUBSTMOTIVO_ExclusãoRetroativaDeImunidadeIsençãoParaNFS_E,
+			X_LBR_NFS.LBR_NFSESUBSTMOTIVO_RejeiçãoDeNFS_EPeloTomadorOuPeloIntermediárioSeResponsávelPeloRecolhimentoDoTributo,
+			X_LBR_NFS.LBR_NFSESUBSTMOTIVO_Outros);
 
 	private final MLBRNFS nfs;
 
@@ -133,7 +142,7 @@ public class DPSXmlBuilder {
 			return;
 		if (chave == null || !chave.matches("[0-9]{50}"))
 			throw new AdempiereException("Informe os 50 dígitos da chave da NFS-e a substituir.");
-		if (codigo == null || !codigo.matches("0[1-5]|99"))
+		if (codigo == null || !MOTIVOS_SUBSTITUICAO.contains(codigo))
 			throw new AdempiereException("Selecione o motivo da substituição (01 a 05 ou 99).");
 		if (texto == null || !texto.trim().matches("[ -ÿ]{15,255}"))
 			throw new AdempiereException("Informe a justificativa da substituição com 15 a 255 caracteres, sem quebras de linha.");
@@ -342,15 +351,6 @@ public class DPSXmlBuilder {
 			throw new AdempiereException("Organização sem parceiro de negócio vinculado (prestador). "
 					+ "Vincule um parceiro a organização para emitir a NFS-e.");
 		return prestador;
-	}
-
-	/** Valor de uma coluna que pode não existir na tabela (null se não existir) */
-	@Deprecated
-	public static String optionalColumn(PO po, String columnName) {
-		if (po.get_ColumnIndex(columnName) < 0)
-			return null;
-		Object v = po.get_Value(columnName);
-		return v == null ? null : v.toString();
 	}
 
 	private static int compare(BigDecimal a, BigDecimal b) {

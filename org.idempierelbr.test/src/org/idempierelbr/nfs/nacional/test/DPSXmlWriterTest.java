@@ -63,6 +63,33 @@ class DPSXmlWriterTest {
 	}
 
 	@Test
+	void buildIdComCnpjAtendeAoPadraoTSIdDPS() throws Exception {
+		DPSData dados = dadosBasicos();
+		dados.prestCNPJ = "11111111111111";
+		dados.serie = "7";
+		dados.nDPS = "42";
+		dados.id = DPSXmlWriter.buildId(dados.cLocEmi, "2", dados.prestCNPJ, dados.serie, dados.nDPS);
+
+		assertThat(dados.id).hasSize(45).matches("DPS[0-9]{42}")
+				.isEqualTo("DPS" + "3550308" + "2" + "11111111111111" + "00007" + "000000000000042");
+		validar(dados);
+	}
+
+	@Test
+	void buildIdComCpfCompletaInscricaoComTresZeros() throws Exception {
+		DPSData dados = dadosBasicos();
+		dados.prestCNPJ = null;
+		dados.prestCPF = "11111111111";
+		dados.serie = "7";
+		dados.nDPS = "42";
+		dados.id = DPSXmlWriter.buildId(dados.cLocEmi, "1", dados.prestCPF, dados.serie, dados.nDPS);
+
+		assertThat(dados.id).hasSize(45).matches("DPS[0-9]{42}")
+				.isEqualTo("DPS" + "3550308" + "1" + "00011111111111" + "00007" + "000000000000042");
+		validar(dados);
+	}
+
+	@Test
 	void validaTomadorCpf() throws Exception {
 		DPSData d = dadosBasicos();
 		d.tomaCPF = "12345678909";
@@ -225,6 +252,29 @@ class DPSXmlWriterTest {
 		DPSData dados = preencher(nota, "preencherSubstituicao");
 		assertThat(dados.substCMotivo).isEqualTo("01");
 		validar(dados);
+	}
+
+	@ParameterizedTest
+	@CsvSource({"01", "02", "03", "04", "05", "99"})
+	void aceitaTodosOsMotivosDeSubstituicaoDoDicionario(String codigo) throws Exception {
+		MLBRNFS nota = mock(MLBRNFS.class);
+		when(nota.getLBR_NFSeSubstituida()).thenReturn("1".repeat(50));
+		when(nota.getLBR_NFSeSubstMotivo()).thenReturn(codigo);
+		when(nota.getLBR_NFSeSubstJustificativa()).thenReturn("Correção do serviço");
+		DPSData dados = preencher(nota, "preencherSubstituicao");
+		assertThat(dados.substCMotivo).isEqualTo(codigo);
+		validar(dados);
+	}
+
+	@ParameterizedTest
+	@CsvSource({"00", "06", "09", "98", "1", "99x"})
+	void rejeitaMotivosForaDoDicionario(String codigo) {
+		MLBRNFS nota = mock(MLBRNFS.class);
+		when(nota.getLBR_NFSeSubstituida()).thenReturn("1".repeat(50));
+		when(nota.getLBR_NFSeSubstMotivo()).thenReturn(codigo);
+		when(nota.getLBR_NFSeSubstJustificativa()).thenReturn("Correção do serviço");
+		assertThatThrownBy(() -> preencher(nota, "preencherSubstituicao"))
+				.hasCauseInstanceOf(AdempiereException.class);
 	}
 
 	private static DPSData preencher(MLBRNFS nota, String metodo) throws Exception {
