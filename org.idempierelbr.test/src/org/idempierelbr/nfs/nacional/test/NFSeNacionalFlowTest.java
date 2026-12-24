@@ -1,6 +1,7 @@
 package org.idempierelbr.nfs.nacional.test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -27,6 +28,7 @@ import org.idempierelbr.nfs.nacional.util.AttachmentUtil;
 import org.idempierelbr.nfs.nacional.xml.DPSData;
 import org.idempierelbr.nfs.nacional.xml.DPSXmlBuilder;
 import org.idempierelbr.nfs.nacional.xml.DPSXmlWriter;
+import org.idempierelbr.nfs.nacional.xml.EventoRegistrado;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedConstruction;
@@ -103,7 +105,7 @@ class NFSeNacionalFlowTest {
 		when(ws.getURL()).thenReturn(URL);
 		when(prestador.get_ValueAsString("LBR_CNPJ")).thenReturn("12345678000195");
 
-		AdnHttpClient.Response resposta = new AdnHttpClient.Response(200, "{}");
+		AdnHttpClient.Response resposta = new AdnHttpClient.Response(200, evento("101101"));
 		try (MockedStatic<MLBRNFSeWS> webservices = mockStatic(MLBRNFSeWS.class);
 				MockedStatic<DPSXmlBuilder> dadosDps = mockStatic(DPSXmlBuilder.class);
 				MockedStatic<MOrgInfo> orgs = mockStatic(MOrgInfo.class);
@@ -134,8 +136,72 @@ class NFSeNacionalFlowTest {
 			verify(clientes.constructed().get(0)).postEvento(URL, CHAVE, "<PEDIDO_ASSINADO/>");
 			verify(nota).setLBR_NFSeStatus(X_LBR_NFS.LBR_NFSESTATUS_Cancelado);
 			verify(nota).saveEx();
-			anexos.verifyNoInteractions();
+			anexos.verify(() -> AttachmentUtil.put(eq(nota), eq("Evento-Cancelamento-" + CHAVE + ".xml"), any(byte[].class)));
 		}
+	}
+
+	@Test
+	void rejeitaEventoAusenteOuDivergente() throws Exception {
+		String resposta = evento("101101");
+		assertThatThrownBy(() -> EventoRegistrado.conferir("{}", CHAVE, "101101", "2")).hasMessageContaining("Evento");
+		assertThatThrownBy(() -> EventoRegistrado.conferir(resposta, "3".repeat(50), "101101", "2"))
+				.hasMessageContaining("Evento");
+		assertThatThrownBy(() -> EventoRegistrado.conferir(resposta, CHAVE, "105102", "2")).hasMessageContaining("Evento");
+		assertThatThrownBy(() -> EventoRegistrado.conferir(resposta, CHAVE, "101101", "1")).hasMessageContaining("Evento");
+	}
+
+	@Test
+	void consultaReconheceSubstituicaoExterna() throws Exception {
+		MLBRNFS nota = mock(MLBRNFS.class);
+		MLBRNFSConfig config = mock(MLBRNFSConfig.class);
+		MLBRNFSeWS ws = mock(MLBRNFSeWS.class);
+		when(nota.getNFSConfig()).thenReturn(config);
+		when(nota.getLBR_NFSeID()).thenReturn(CHAVE);
+		when(ws.getURL()).thenReturn(URL);
+		String xml = DPSXmlWriterTest.retorno(DPSXmlWriterTest.dadosBasicos());
+		var autorizacao = new AdnHttpClient.Response(200, "{\"nfseXmlGZipB64\":\"" + AdnHttpClient.gzipBase64(xml) + "\"}");
+		var substituicao = new AdnHttpClient.Response(200, evento("105102"));
+		try (var webservices = mockStatic(MLBRNFSeWS.class);
+				var dados = mockStatic(DPSXmlBuilder.class);
+				var anexos = mockStatic(AttachmentUtil.class);
+				var clientes = mockConstruction(AdnHttpClient.class, (cliente, contexto) -> {
+					when(cliente.getNfse(URL, CHAVE)).thenReturn(autorizacao);
+					when(cliente.getEvento(URL, CHAVE, "105102", 1)).thenReturn(substituicao);
+				})) {
+			dados.when(() -> DPSXmlBuilder.getAmbiente(nota)).thenReturn("2");
+			webservices.when(() -> MLBRNFSeWS.getWS(nullable(Properties.class), eq(config), eq("2"),
+					nullable(String.class))).thenReturn(ws);
+			invocar("queryNFSeByRPS", nota);
+			verify(nota).setLBR_NFSeStatus(X_LBR_NFS.LBR_NFSESTATUS_Substituída);
+			verify(clientes.constructed().get(0)).getEvento(URL, CHAVE, "105102", 1);
+			anexos.verify(() -> AttachmentUtil.put(eq(nota), eq("Evento-Cancelamento-" + CHAVE + ".xml"), any(byte[].class)));
+		}
+	}
+
+	// Assinatura estrutural sintética para validar o envelope contra o XSD.
+	private static String evento(String tipo) throws Exception {
+		String detalhe = tipo.equals("101101")
+				? "<xDesc>Cancelamento de NFS-e</xDesc><cMotivo>1</cMotivo><xMotivo>Erro na emissão do documento fiscal</xMotivo>"
+				: "<xDesc>Cancelamento de NFS-e por Substituição</xDesc><cMotivo>01</cMotivo><chSubstituta>"
+						+ "3".repeat(50) + "</chSubstituta>";
+		String xml = """
+				<evento xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.01">
+				  <infEvento Id="EVT%1$s%2$s001">
+				    <verAplic>teste</verAplic><ambGer>2</ambGer><nSeqEvento>001</nSeqEvento>
+				    <dhProc>2026-01-10T11:00:00-03:00</dhProc><nDFSe>1</nDFSe>
+				    <pedRegEvento versao="1.01"><infPedReg Id="PRE%1$s%2$s">
+				      <tpAmb>2</tpAmb><verAplic>teste</verAplic><dhEvento>2026-01-10T11:00:00-03:00</dhEvento>
+				      <CNPJAutor>22222222222222</CNPJAutor><chNFSe>%1$s</chNFSe><e%2$s>%3$s</e%2$s>
+				    </infPedReg></pedRegEvento>
+				  </infEvento>
+				  <Signature xmlns="http://www.w3.org/2000/09/xmldsig#">
+				    <SignedInfo><CanonicalizationMethod Algorithm="urn:teste"/><SignatureMethod Algorithm="urn:teste"/>
+				      <Reference><DigestMethod Algorithm="urn:teste"/><DigestValue>AA==</DigestValue></Reference>
+				    </SignedInfo><SignatureValue>AA==</SignatureValue>
+				  </Signature>
+				</evento>
+				""".formatted(CHAVE, tipo, detalhe);
+		return "{\"eventoXmlGZipB64\":\"" + AdnHttpClient.gzipBase64(xml) + "\"}";
 	}
 
 	private static void invocar(String metodo, MLBRNFS nota) throws Exception {

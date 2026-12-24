@@ -18,6 +18,9 @@ import javax.net.ssl.SSLContext;
 import org.idempierelbr.nfe.util.DigitalCertificateUtil;
 import org.idempierelbr.nfe.util.SefazHttpClient;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
+
 /**
  * Cliente da API Sefin Nacional NFS-e (Emissor Público Nacional).
  *
@@ -61,6 +64,27 @@ public class AdnHttpClient {
 		public Response(int status, String body) {
 			this.status = status;
 			this.body = body;
+		}
+
+		/** Mostra os códigos de rejeição sem expor dados fiscais do complemento ou do XML. */
+		public String diagnostico() {
+			String http = "HTTP " + status;
+			try {
+				var resposta = JsonParser.parseString(body).getAsJsonObject();
+				var erros = resposta.getAsJsonArray("erros");
+				if (erros == null)
+					return http;
+				var codigos = new java.util.LinkedHashSet<String>();
+				for (JsonElement erro : erros) {
+					var objeto = erro.getAsJsonObject();
+					JsonElement campo = objeto.has("Codigo") ? objeto.get("Codigo") : objeto.get("codigo");
+					if (campo != null && campo.getAsString().matches("[A-Za-z]{1,5}[0-9]{1,8}"))
+						codigos.add(campo.getAsString());
+				}
+				return codigos.isEmpty() ? http : http + ", rejeição " + String.join(", ", codigos);
+			} catch (RuntimeException e) {
+				return http;
+			}
 		}
 
 		public boolean isSuccess() {

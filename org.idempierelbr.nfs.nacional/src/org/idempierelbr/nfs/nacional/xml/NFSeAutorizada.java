@@ -53,7 +53,7 @@ public record NFSeAutorizada(String numero, String substituida) {
 		return new NFSeAutorizada(numero, original);
 	}
 
-	private static Element filho(Element pai, String nome, boolean obrigatorio) {
+	static Element filho(Element pai, String nome, boolean obrigatorio) {
 		Element encontrado = null;
 		for (Element e : elementos(pai)) {
 			if (nome.equals(e.getLocalName())) {

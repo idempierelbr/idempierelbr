@@ -12,6 +12,14 @@ import org.junit.jupiter.api.Test;
 class AdnHttpClientTest {
 
     @Test
+    void informaCodigosSemExporConteudoFiscal() {
+        var resposta = new AdnHttpClient.Response(400,
+                "{\"erros\":[{\"Codigo\":\"E001\",\"Complemento\":\"privado\"},{\"codigo\":\"E002\"}]}");
+        assertThat(resposta.diagnostico()).isEqualTo("HTTP 400, rejeição E001, E002");
+        assertThat(new AdnHttpClient.Response(502, "<html>").diagnostico()).isEqualTo("HTTP 502");
+    }
+
+    @Test
     void gzipBase64EGunzipBase64DevemPreservarXmlNaIdaEVolta() throws Exception {
         String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
                 + "<DPS><xNome>Garça &amp; região</xNome>"

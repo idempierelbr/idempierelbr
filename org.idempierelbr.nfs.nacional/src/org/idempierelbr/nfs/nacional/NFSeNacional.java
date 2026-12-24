@@ -25,6 +25,7 @@ import org.idempierelbr.nfs.nacional.xml.CancelamentoData;
 import org.idempierelbr.nfs.nacional.xml.DPSData;
 import org.idempierelbr.nfs.nacional.xml.DPSXmlBuilder;
 import org.idempierelbr.nfs.nacional.xml.DPSXmlWriter;
+import org.idempierelbr.nfs.nacional.xml.EventoRegistrado;
 import org.idempierelbr.nfs.nacional.xml.EventoXmlWriter;
 import org.idempierelbr.nfs.nacional.xml.NFSeAutorizada;
 
@@ -96,7 +97,7 @@ public class NFSeNacional implements INFSe {
 			if ((resp.status == 408 || resp.status == 409 || resp.status >= 500)
 					&& recoverByDpsId(m_nfs, client, ws.getURL(), dps))
 				return;
-			throw new Exception("Falha no envio da DPS (HTTP " + resp.status + "). Consulte a nota antes de reenviar.");
+			throw new Exception("Falha no envio da DPS (" + resp.diagnostico() + "). Consulte a nota antes de reenviar.");
 		}
 
 		String chave = AdnHttpClient.jsonString(resp.body, "chaveAcesso");
@@ -148,21 +149,12 @@ public class NFSeNacional implements INFSe {
 		AdnHttpClient.Response resp = client.postEvento(ws.getURL(), chave, signed);
 
 		if (!resp.isSuccess())
-			throw new Exception("Sefin Nacional rejeitou o cancelamento (HTTP " + resp.status + ").");
+			throw new Exception("Sefin Nacional rejeitou o cancelamento (" + resp.diagnostico() + ").");
 
+		String evento = EventoRegistrado.conferir(resp.body, chave, EventoXmlWriter.COD_EVENTO_CANCELAMENTO, d.tpAmb);
 		m_nfs.setLBR_NFSeStatus(X_LBR_NFS.LBR_NFSESTATUS_Cancelado);
 		m_nfs.saveEx();
-
-		// Guarda o evento registrado (devolvido pela Sefin) junto da nota
-		String eventoB64 = AdnHttpClient.jsonString(resp.body, "eventoXmlGZipB64");
-		if (eventoB64 != null) {
-			try {
-				AttachmentUtil.put(m_nfs, "Evento-Cancelamento-" + chave + ".xml",
-						AdnHttpClient.gunzipBase64(eventoB64).getBytes(StandardCharsets.UTF_8));
-			} catch (Exception e) {
-				log.severe("Falha ao anexar o evento de cancelamento à nota " + m_nfs.get_ID());
-			}
-		}
+		anexarEvento(m_nfs, evento);
 
 		log.info("Cancelamento confirmado para a nota " + m_nfs.get_ID());
 	}
@@ -245,13 +237,14 @@ public class NFSeNacional implements INFSe {
 			DPSData dps = new DPSXmlBuilder(m_nfs).buildData();
 			if (!recoverByDpsId(m_nfs, client, ws.getURL(), dps))
 				throw new Exception("Nenhuma NFS-e encontrada para a DPS.");
+			consultarEventos(m_nfs, client, ws.getURL());
 			return;
 		}
 
 		String chave = m_nfs.getLBR_NFSeID();
 		AdnHttpClient.Response resp = client.getNfse(ws.getURL(), chave);
 		if (!resp.isSuccess())
-			throw new Exception("Consulta rejeitada (HTTP " + resp.status + ").");
+			throw new Exception("Consulta rejeitada (" + resp.diagnostico() + ").");
 
 		String nfseXml = obterXml(resp);
 		NFSeAutorizada retorno = NFSeAutorizada.conferir(nfseXml, chave, null);
@@ -259,18 +252,36 @@ public class NFSeNacional implements INFSe {
 			m_nfs.setLBR_NFSeNumero(retorno.numero());
 		AttachmentUtil.put(m_nfs, AttachmentUtil.nfseXmlName(chave), nfseXml.getBytes(StandardCharsets.UTF_8));
 
-		// Cancelamento feito fora do iDempiere (ex.: no portal nacional)
-		AdnHttpClient.Response evt = client.getEvento(ws.getURL(), chave, EventoXmlWriter.COD_EVENTO_CANCELAMENTO, 1);
-		if (evt.isSuccess()) {
-			if (!X_LBR_NFS.LBR_NFSESTATUS_Cancelado.equals(m_nfs.getLBR_NFSeStatus())) {
-				m_nfs.setLBR_NFSeStatus(X_LBR_NFS.LBR_NFSESTATUS_Cancelado);
-				log.info("Cancelamento confirmado na consulta da nota " + m_nfs.get_ID());
-			}
-		} else if (evt.status != 404)
-			log.warning("Consulta de cancelamento da nota " + m_nfs.get_ID() + " retornou HTTP " + evt.status);
-
 		m_nfs.saveEx();
 		marcarSubstituida(m_nfs, retorno.substituida());
+		consultarEventos(m_nfs, client, ws.getURL());
+	}
+
+	private void consultarEventos(MLBRNFS nota, AdnHttpClient client, String url) throws Exception {
+		String chave = nota.getLBR_NFSeID();
+		for (String tipo : new String[] { EventoXmlWriter.COD_EVENTO_SUBSTITUICAO,
+				EventoXmlWriter.COD_EVENTO_CANCELAMENTO }) {
+			AdnHttpClient.Response resposta = client.getEvento(url, chave, tipo, 1);
+			if (resposta.status == 404)
+				continue;
+			if (!resposta.isSuccess())
+				throw new Exception("Falha ao consultar evento da NFS-e (" + resposta.diagnostico() + ").");
+			String xml = EventoRegistrado.conferir(resposta.body, chave, tipo, DPSXmlBuilder.getAmbiente(nota));
+			nota.setLBR_NFSeStatus(EventoXmlWriter.COD_EVENTO_SUBSTITUICAO.equals(tipo)
+					? STATUS_SUBSTITUIDA : X_LBR_NFS.LBR_NFSESTATUS_Cancelado);
+			nota.saveEx();
+			anexarEvento(nota, xml);
+			return;
+		}
+	}
+
+	private static void anexarEvento(MLBRNFS nota, String xml) {
+		try {
+			AttachmentUtil.put(nota, "Evento-Cancelamento-" + nota.getLBR_NFSeID() + ".xml",
+					xml.getBytes(StandardCharsets.UTF_8));
+		} catch (Exception e) {
+			log.severe("Falha ao anexar o evento de cancelamento à nota " + nota.get_ID());
+		}
 	}
 
 	// -------------------------------------------------------------------
