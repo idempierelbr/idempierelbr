@@ -223,6 +223,12 @@ public class AssinaturaDigital {
 	 * @throws Exception
 	 */
 	public static StringBuilder assinarDocumento(StringBuilder xml, String docType) throws Exception {
+		return assinarDocumento(xml, docType, getChavePrivada(), cert);
+	}
+
+	/** Assina com a chave e o certificado fornecidos pelo fluxo de carregamento. */
+	private static StringBuilder assinarDocumento(StringBuilder xml, String docType,
+			PrivateKey chavePrivada, X509Certificate certificado) throws Exception {
 		log.fine("Signing document: " + xml);
 
 		// Carrega o documento
@@ -298,11 +304,11 @@ public class AssinaturaDigital {
 
 		KeyInfoFactory kif = sig.getKeyInfoFactory();
 		List<X509Certificate> x509Content = new ArrayList<X509Certificate>();
-		x509Content.add(cert);
+		x509Content.add(certificado);
 		X509Data xd = kif.newX509Data(x509Content);
 		KeyInfo ki = kif.newKeyInfo(Collections.singletonList(xd));
 		
-		DOMSignContext dsc = new DOMSignContext(getChavePrivada(), doc.getDocumentElement());
+		DOMSignContext dsc = new DOMSignContext(chavePrivada, doc.getDocumentElement());
 		
 		XMLSignature signature = sig.newXMLSignature(si, ki);
 		signature.sign(dsc);

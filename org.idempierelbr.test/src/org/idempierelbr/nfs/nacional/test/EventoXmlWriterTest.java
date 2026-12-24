@@ -3,9 +3,21 @@ package org.idempierelbr.nfs.nacional.test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.InputStream;
 import java.io.StringReader;
 import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.KeyStore;
+import java.security.PrivateKey;
+import java.security.cert.X509Certificate;
+import java.util.concurrent.TimeUnit;
 
+import javax.xml.crypto.dsig.Reference;
+import javax.xml.crypto.dsig.XMLSignature;
+import javax.xml.crypto.dsig.XMLSignatureFactory;
+import javax.xml.crypto.dsig.dom.DOMValidateContext;
+import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.transform.stream.StreamSource;
 import javax.xml.validation.Schema;
 import javax.xml.validation.SchemaFactory;
@@ -13,6 +25,7 @@ import javax.xml.validation.Validator;
 
 import org.adempiere.exceptions.AdempiereException;
 import org.idempierelbr.base.model.CancelamentoNacional;
+import org.idempierelbr.nfe.util.AssinaturaDigital;
 import org.idempierelbr.nfs.nacional.xml.CancelamentoData;
 import org.idempierelbr.nfs.nacional.xml.EventoXmlWriter;
 import org.junit.jupiter.api.BeforeAll;
@@ -20,11 +33,14 @@ import org.junit.jupiter.api.Test;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.FrameworkUtil;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.xml.sax.InputSource;
 
 /**
  * Valida o pedido de registro de cancelamento contra o XSD oficial v1.01.
- * O XSD permite omitir ds:Signature em TCPedRegEvt (minOccurs=0), portanto
- * estes testes validam o XML sem certificado ou chave privada.
+ * O XSD permite omitir ds:Signature em TCPedRegEvt (minOccurs=0), mas
+ * também validamos a assinatura real com um certificado sintético temporário.
  */
 class EventoXmlWriterTest {
 
@@ -66,6 +82,81 @@ class EventoXmlWriterTest {
         assertThat(xml).contains("<CPFAutor>12345678909</CPFAutor>")
                 .doesNotContain("<CNPJAutor>");
         validar(xml);
+    }
+
+    @Test
+    void validaPedidoAssinadoComCertificadoAutoassinado() throws Exception {
+        Path diretorio = Files.createTempDirectory("nfse-assinatura-teste-");
+        Path arquivo = diretorio.resolve("certificado-teste.p12");
+        String senhaTeste = "somente-teste";
+        try {
+            // O keytool do próprio JDK gera uma chave RSA e um certificado novos
+            // a cada execução. Nenhum certificado real ou fixture de chave privada.
+            Path keytool = Path.of(System.getProperty("java.home"), "bin", "keytool");
+            if (!Files.isExecutable(keytool))
+                keytool = keytool.resolveSibling("keytool.exe");
+            Process processo = new ProcessBuilder(keytool.toString(), "-genkeypair",
+                    "-alias", "teste", "-keyalg", "RSA", "-keysize", "2048",
+                    "-sigalg", "SHA256withRSA", "-dname", "CN=NFS-e Teste Sintético",
+                    "-validity", "2", "-storetype", "PKCS12", "-keystore", arquivo.toString(),
+                    "-storepass", senhaTeste, "-keypass", senhaTeste, "-noprompt")
+                    .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+            if (!processo.waitFor(30, TimeUnit.SECONDS)) {
+                processo.destroyForcibly().waitFor();
+                throw new AssertionError("Tempo esgotado ao gerar o certificado sintético");
+            }
+            assertThat(processo.exitValue()).as("Geração do certificado sintético").isZero();
+
+            KeyStore keystore = KeyStore.getInstance("PKCS12");
+            try (InputStream entrada = Files.newInputStream(arquivo)) {
+                keystore.load(entrada, senhaTeste.toCharArray());
+            }
+            PrivateKey chave = (PrivateKey) keystore.getKey("teste", senhaTeste.toCharArray());
+            X509Certificate certificado = (X509Certificate) keystore.getCertificate("teste");
+
+            // Exercita a implementação real de AssinaturaDigital sem depender do
+            // carregamento do certificado a partir do banco do iDempiere.
+            var assinar = AssinaturaDigital.class.getDeclaredMethod("assinarDocumento",
+                    StringBuilder.class, String.class, PrivateKey.class, X509Certificate.class);
+            assinar.setAccessible(true);
+
+            for (boolean pessoaFisica : new boolean[] {false, true}) {
+                CancelamentoData d = dadosBasicos();
+                if (pessoaFisica)
+                    d.cpfAutor = "11111111111";
+                else
+                    d.cnpjAutor = "11111111111111";
+                String xml = assinar.invoke(null, new StringBuilder(EventoXmlWriter.toXml(d)),
+                        AssinaturaDigital.PEDIDO_EVENTO_NFSE, chave, certificado).toString();
+
+                validar(xml);
+
+                DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+                factory.setNamespaceAware(true);
+                Document doc = factory.newDocumentBuilder().parse(new InputSource(new StringReader(xml)));
+                Element infPedReg = (Element) doc.getElementsByTagNameNS(
+                        EventoXmlWriter.NAMESPACE, EventoXmlWriter.TAG_ASSINADA).item(0);
+                Element assinatura = (Element) doc.getElementsByTagNameNS(XMLSignature.XMLNS, "Signature").item(0);
+                assertThat(infPedReg).isNotNull();
+                assertThat(assinatura).isNotNull();
+                assertThat(assinatura.getParentNode()).isSameAs(doc.getDocumentElement());
+                assertThat(doc.getDocumentElement().getLastChild()).isSameAs(assinatura);
+
+                DOMValidateContext contexto = new DOMValidateContext(certificado.getPublicKey(), assinatura);
+                contexto.setIdAttributeNS(infPedReg, null, "Id");
+                // O fluxo compartilhado usa RSA-SHA1. A exceção à validação
+                // segura é restrita a este XML criado pelo próprio teste.
+                contexto.setProperty("org.jcp.xml.dsig.secureValidation", false);
+                XMLSignature assinaturaXml = XMLSignatureFactory.getInstance("DOM").unmarshalXMLSignature(contexto);
+                assertThat(assinaturaXml.getSignedInfo().getReferences()).hasSize(1);
+                Reference referencia = assinaturaXml.getSignedInfo().getReferences().get(0);
+                assertThat(referencia.getURI()).isEqualTo("#" + d.idPedReg);
+                assertThat(assinaturaXml.validate(contexto)).as("Assinatura e digest de infPedReg").isTrue();
+            }
+        } finally {
+            Files.deleteIfExists(arquivo);
+            Files.deleteIfExists(diretorio);
+        }
     }
 
     @Test
