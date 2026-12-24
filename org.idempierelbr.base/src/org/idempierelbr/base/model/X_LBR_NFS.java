@@ -26,7 +26,7 @@ import org.compiere.util.Env;
 
 /** Generated Model for LBR_NFS
  *  @author iDempiere (generated)
- *  @version Release 11 - $Id$ */
+ *  @version Release 13 - $Id$ */
 @org.adempiere.base.Model(table="LBR_NFS")
 public class X_LBR_NFS extends PO implements I_LBR_NFS, I_Persistent
 {
@@ -34,7 +34,7 @@ public class X_LBR_NFS extends PO implements I_LBR_NFS, I_Persistent
 	/**
 	 *
 	 */
-	private static final long serialVersionUID = 20240603L;
+	private static final long serialVersionUID = 20261223L;
 
     /** Standard Constructor */
     public X_LBR_NFS (Properties ctx, int LBR_NFS_ID, String trxName)
@@ -220,6 +220,7 @@ public class X_LBR_NFS extends PO implements I_LBR_NFS, I_Persistent
       return sb.toString();
     }
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_AD_User getAD_User() throws RuntimeException
 	{
 		return (org.compiere.model.I_AD_User)MTable.get(getCtx(), org.compiere.model.I_AD_User.Table_ID)
@@ -248,6 +249,7 @@ public class X_LBR_NFS extends PO implements I_LBR_NFS, I_Persistent
 		return ii.intValue();
 	}
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_BPartner getC_BPartner() throws RuntimeException
 	{
 		return (org.compiere.model.I_C_BPartner)MTable.get(getCtx(), org.compiere.model.I_C_BPartner.Table_ID)
@@ -276,6 +278,7 @@ public class X_LBR_NFS extends PO implements I_LBR_NFS, I_Persistent
 		return ii.intValue();
 	}
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_BPartner_Location getC_BPartner_Location() throws RuntimeException
 	{
 		return (org.compiere.model.I_C_BPartner_Location)MTable.get(getCtx(), org.compiere.model.I_C_BPartner_Location.Table_ID)
@@ -304,6 +307,7 @@ public class X_LBR_NFS extends PO implements I_LBR_NFS, I_Persistent
 		return ii.intValue();
 	}
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_Charge getC_Charge() throws RuntimeException
 	{
 		return (org.compiere.model.I_C_Charge)MTable.get(getCtx(), org.compiere.model.I_C_Charge.Table_ID)
@@ -332,6 +336,7 @@ public class X_LBR_NFS extends PO implements I_LBR_NFS, I_Persistent
 		return ii.intValue();
 	}
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_DocType getC_DocTypeTarget() throws RuntimeException
 	{
 		return (org.compiere.model.I_C_DocType)MTable.get(getCtx(), org.compiere.model.I_C_DocType.Table_ID)
@@ -360,6 +365,7 @@ public class X_LBR_NFS extends PO implements I_LBR_NFS, I_Persistent
 		return ii.intValue();
 	}
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_DocType getC_DocType() throws RuntimeException
 	{
 		return (org.compiere.model.I_C_DocType)MTable.get(getCtx(), org.compiere.model.I_C_DocType.Table_ID)
@@ -388,6 +394,7 @@ public class X_LBR_NFS extends PO implements I_LBR_NFS, I_Persistent
 		return ii.intValue();
 	}
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_Invoice getC_InvoiceLine() throws RuntimeException
 	{
 		return (org.compiere.model.I_C_Invoice)MTable.get(getCtx(), org.compiere.model.I_C_Invoice.Table_ID)
@@ -416,6 +423,7 @@ public class X_LBR_NFS extends PO implements I_LBR_NFS, I_Persistent
 		return ii.intValue();
 	}
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_Invoice getC_Invoice() throws RuntimeException
 	{
 		return (org.compiere.model.I_C_Invoice)MTable.get(getCtx(), org.compiere.model.I_C_Invoice.Table_ID)
@@ -444,6 +452,7 @@ public class X_LBR_NFS extends PO implements I_LBR_NFS, I_Persistent
 		return ii.intValue();
 	}
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_OrderLine getC_OrderLine() throws RuntimeException
 	{
 		return (org.compiere.model.I_C_OrderLine)MTable.get(getCtx(), org.compiere.model.I_C_OrderLine.Table_ID)
@@ -472,6 +481,7 @@ public class X_LBR_NFS extends PO implements I_LBR_NFS, I_Persistent
 		return ii.intValue();
 	}
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_Order getC_Order() throws RuntimeException
 	{
 		return (org.compiere.model.I_C_Order)MTable.get(getCtx(), org.compiere.model.I_C_Order.Table_ID)
@@ -500,6 +510,7 @@ public class X_LBR_NFS extends PO implements I_LBR_NFS, I_Persistent
 		return ii.intValue();
 	}
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_PaymentTerm getC_PaymentTerm() throws RuntimeException
 	{
 		return (org.compiere.model.I_C_PaymentTerm)MTable.get(getCtx(), org.compiere.model.I_C_PaymentTerm.Table_ID)
@@ -528,6 +539,7 @@ public class X_LBR_NFS extends PO implements I_LBR_NFS, I_Persistent
 		return ii.intValue();
 	}
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_Tax getC_Tax() throws RuntimeException
 	{
 		return (org.compiere.model.I_C_Tax)MTable.get(getCtx(), org.compiere.model.I_C_Tax.Table_ID)
@@ -556,6 +568,7 @@ public class X_LBR_NFS extends PO implements I_LBR_NFS, I_Persistent
 		return ii.intValue();
 	}
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_UOM getC_UOM() throws RuntimeException
 	{
 		return (org.compiere.model.I_C_UOM)MTable.get(getCtx(), org.compiere.model.I_C_UOM.Table_ID)
@@ -803,6 +816,7 @@ public class X_LBR_NFS extends PO implements I_LBR_NFS, I_Persistent
 		return false;
 	}
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_BPartner_Location getLBR_IntermediateBPLocation() throws RuntimeException
 	{
 		return (org.compiere.model.I_C_BPartner_Location)MTable.get(getCtx(), org.compiere.model.I_C_BPartner_Location.Table_ID)
@@ -830,6 +844,7 @@ public class X_LBR_NFS extends PO implements I_LBR_NFS, I_Persistent
 		return ii.intValue();
 	}
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_BPartner getLBR_IntermediateBPartner() throws RuntimeException
 	{
 		return (org.compiere.model.I_C_BPartner)MTable.get(getCtx(), org.compiere.model.I_C_BPartner.Table_ID)
@@ -877,6 +892,21 @@ public class X_LBR_NFS extends PO implements I_LBR_NFS, I_Persistent
 			return "Y".equals(oo);
 		}
 		return false;
+	}
+
+	/** Set Justificativa do Cancelamento.
+		@param LBR_JustificativaCancelamentoNFS Justificativa do Cancelamento
+	*/
+	public void setLBR_JustificativaCancelamentoNFS (String LBR_JustificativaCancelamentoNFS)
+	{
+		set_Value (COLUMNNAME_LBR_JustificativaCancelamentoNFS, LBR_JustificativaCancelamentoNFS);
+	}
+
+	/** Get Justificativa do Cancelamento.
+		@return Justificativa do Cancelamento	  */
+	public String getLBR_JustificativaCancelamentoNFS()
+	{
+		return (String)get_Value(COLUMNNAME_LBR_JustificativaCancelamentoNFS);
 	}
 
 	/** Set Mensagens de Retorno.
@@ -974,6 +1004,30 @@ public class X_LBR_NFS extends PO implements I_LBR_NFS, I_Persistent
 		return (String)get_Value(COLUMNNAME_LBR_NFS_UU);
 	}
 
+	/** LBR_NFSeCancelMotivo AD_Reference_ID=800149 */
+	public static final int LBR_NFSECANCELMOTIVO_AD_Reference_ID=800149;
+	/** Erro na emissão = 1 */
+	public static final String LBR_NFSECANCELMOTIVO_ErroNaEmissão = "1";
+	/** Serviço não prestado = 2 */
+	public static final String LBR_NFSECANCELMOTIVO_ServiçoNãoPrestado = "2";
+	/** Outros = 9 */
+	public static final String LBR_NFSECANCELMOTIVO_Outros = "9";
+	/** Set Motivo do cancelamento nacional.
+		@param LBR_NFSeCancelMotivo Motivo do cancelamento nacional
+	*/
+	public void setLBR_NFSeCancelMotivo (String LBR_NFSeCancelMotivo)
+	{
+
+		set_Value (COLUMNNAME_LBR_NFSeCancelMotivo, LBR_NFSeCancelMotivo);
+	}
+
+	/** Get Motivo do cancelamento nacional.
+		@return Motivo do cancelamento nacional	  */
+	public String getLBR_NFSeCancelMotivo()
+	{
+		return (String)get_Value(COLUMNNAME_LBR_NFSeCancelMotivo);
+	}
+
 	/** Set Código de Verificação da NFS-e.
 		@param LBR_NFSeCodVerificacao Código de Verificação da NFS-e
 	*/
@@ -1025,6 +1079,8 @@ public class X_LBR_NFS extends PO implements I_LBR_NFS, I_Persistent
 	public static final String LBR_NFSESTATUS_Normal = "1";
 	/** Cancelado = 2 */
 	public static final String LBR_NFSESTATUS_Cancelado = "2";
+	/** Substituída = 3 */
+	public static final String LBR_NFSESTATUS_Substituída = "3";
 	/** Set Situação da NFS-e.
 		@param LBR_NFSeStatus Situação da NFS-e
 	*/
@@ -1039,6 +1095,51 @@ public class X_LBR_NFS extends PO implements I_LBR_NFS, I_Persistent
 	public String getLBR_NFSeStatus()
 	{
 		return (String)get_Value(COLUMNNAME_LBR_NFSeStatus);
+	}
+
+	/** Set Justificativa da substituição.
+		@param LBR_NFSeSubstJustificativa Justificativa da substituição
+	*/
+	public void setLBR_NFSeSubstJustificativa (String LBR_NFSeSubstJustificativa)
+	{
+		set_Value (COLUMNNAME_LBR_NFSeSubstJustificativa, LBR_NFSeSubstJustificativa);
+	}
+
+	/** Get Justificativa da substituição.
+		@return Justificativa da substituição	  */
+	public String getLBR_NFSeSubstJustificativa()
+	{
+		return (String)get_Value(COLUMNNAME_LBR_NFSeSubstJustificativa);
+	}
+
+	/** LBR_NFSeSubstMotivo AD_Reference_ID=800150 */
+	public static final int LBR_NFSESUBSTMOTIVO_AD_Reference_ID=800150;
+	/** Desenquadramento de NFS-e do Simples Nacional = 01 */
+	public static final String LBR_NFSESUBSTMOTIVO_DesenquadramentoDeNFS_EDoSimplesNacional = "01";
+	/** Enquadramento de NFS-e no Simples Nacional = 02 */
+	public static final String LBR_NFSESUBSTMOTIVO_EnquadramentoDeNFS_ENoSimplesNacional = "02";
+	/** Inclusão Retroativa de Imunidade/Isenção para NFS-e = 03 */
+	public static final String LBR_NFSESUBSTMOTIVO_InclusãoRetroativaDeImunidadeIsençãoParaNFS_E = "03";
+	/** Exclusão Retroativa de Imunidade/Isenção para NFS-e = 04 */
+	public static final String LBR_NFSESUBSTMOTIVO_ExclusãoRetroativaDeImunidadeIsençãoParaNFS_E = "04";
+	/** Rejeição de NFS-e pelo tomador ou pelo intermediário se responsável pelo recolhimento do tributo = 05 */
+	public static final String LBR_NFSESUBSTMOTIVO_RejeiçãoDeNFS_EPeloTomadorOuPeloIntermediárioSeResponsávelPeloRecolhimentoDoTributo = "05";
+	/** Outros = 99 */
+	public static final String LBR_NFSESUBSTMOTIVO_Outros = "99";
+	/** Set Motivo da substituição.
+		@param LBR_NFSeSubstMotivo Motivo da substituição
+	*/
+	public void setLBR_NFSeSubstMotivo (String LBR_NFSeSubstMotivo)
+	{
+
+		set_Value (COLUMNNAME_LBR_NFSeSubstMotivo, LBR_NFSeSubstMotivo);
+	}
+
+	/** Get Motivo da substituição.
+		@return Motivo da substituição	  */
+	public String getLBR_NFSeSubstMotivo()
+	{
+		return (String)get_Value(COLUMNNAME_LBR_NFSeSubstMotivo);
 	}
 
 	/** Set Número da NFS-e Substituída.
@@ -1197,6 +1298,8 @@ public class X_LBR_NFS extends PO implements I_LBR_NFS, I_Persistent
 	public static final String LBR_RPSSTATUS_Normal = "1";
 	/** Cancelado = 2 */
 	public static final String LBR_RPSSTATUS_Cancelado = "2";
+	/** Substituída = 3 */
+	public static final String LBR_RPSSTATUS_Substituída = "3";
 	/** Set Situação da RPS.
 		@param LBR_RPSStatus Situação da RPS
 	*/
@@ -1288,6 +1391,7 @@ public class X_LBR_NFS extends PO implements I_LBR_NFS, I_Persistent
 		return (String)get_Value(COLUMNNAME_LBR_TransactionType);
 	}
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_M_PriceList getM_PriceList() throws RuntimeException
 	{
 		return (org.compiere.model.I_M_PriceList)MTable.get(getCtx(), org.compiere.model.I_M_PriceList.Table_ID)
@@ -1316,6 +1420,7 @@ public class X_LBR_NFS extends PO implements I_LBR_NFS, I_Persistent
 		return ii.intValue();
 	}
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_M_Product getM_Product() throws RuntimeException
 	{
 		return (org.compiere.model.I_M_Product)MTable.get(getCtx(), org.compiere.model.I_M_Product.Table_ID)

@@ -1,5 +1,6 @@
 package org.idempierelbr.nfs.nacional.factory;
 
+import org.idempierelbr.base.model.MLBRNFSConfig;
 import org.idempierelbr.nfs.factory.INFSe;
 import org.idempierelbr.nfs.factory.INFSeFactory;
 import org.idempierelbr.nfs.nacional.NFSeNacional;
@@ -13,16 +14,11 @@ import org.idempierelbr.nfs.nacional.NFSeNacional;
  * Locator (org.idempierelbr.nfs.util.NFSUtils), que itera todas as
  * INFSeFactory registradas até encontrar uma que reconheça o valor de
  * LBR_NFSConfig.LBR_NFSModel configurado no C_DocType.
- *
- *
- *
- * a constante NFS_MODEL_NACIONAL vai receber o valor 04 . valor que está
- * na referência LBR_NFSModel
  */
 public class NFSeNacionalFactory implements INFSeFactory {
 
-	/** Constante para identificar o plugin org.idempierelbr.nfs.nacional  */
-	 public static final String NFS_MODEL_NACIONAL = "04";
+	/** Código da NFS-e Padrão Nacional na referência {@code LBR_NFSModel}. */
+	public static final String NFS_MODEL_NACIONAL = MLBRNFSConfig.NFS_MODEL_NACIONAL;
 
 	@Override
 	public INFSe newNFSeInstance(String nfsModel) {

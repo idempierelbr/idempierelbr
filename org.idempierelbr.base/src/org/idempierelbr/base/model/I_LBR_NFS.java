@@ -23,7 +23,7 @@ import org.compiere.util.KeyNamePair;
 
 /** Generated Interface for LBR_NFS
  *  @author iDempiere (generated) 
- *  @version Release 11
+ *  @version Release 13
  */
 @SuppressWarnings("all")
 public interface I_LBR_NFS 
@@ -77,6 +77,7 @@ public interface I_LBR_NFS
 	  */
 	public int getAD_User_ID();
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_AD_User getAD_User() throws RuntimeException;
 
     /** Column name C_BPartner_ID */
@@ -92,6 +93,7 @@ public interface I_LBR_NFS
 	  */
 	public int getC_BPartner_ID();
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_BPartner getC_BPartner() throws RuntimeException;
 
     /** Column name C_BPartner_Location_ID */
@@ -107,6 +109,7 @@ public interface I_LBR_NFS
 	  */
 	public int getC_BPartner_Location_ID();
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_BPartner_Location getC_BPartner_Location() throws RuntimeException;
 
     /** Column name C_Charge_ID */
@@ -122,6 +125,7 @@ public interface I_LBR_NFS
 	  */
 	public int getC_Charge_ID();
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_Charge getC_Charge() throws RuntimeException;
 
     /** Column name C_DocTypeTarget_ID */
@@ -137,6 +141,7 @@ public interface I_LBR_NFS
 	  */
 	public int getC_DocTypeTarget_ID();
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_DocType getC_DocTypeTarget() throws RuntimeException;
 
     /** Column name C_DocType_ID */
@@ -152,6 +157,7 @@ public interface I_LBR_NFS
 	  */
 	public int getC_DocType_ID();
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_DocType getC_DocType() throws RuntimeException;
 
     /** Column name C_InvoiceLine_ID */
@@ -167,6 +173,7 @@ public interface I_LBR_NFS
 	  */
 	public int getC_InvoiceLine_ID();
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_Invoice getC_InvoiceLine() throws RuntimeException;
 
     /** Column name C_Invoice_ID */
@@ -182,6 +189,7 @@ public interface I_LBR_NFS
 	  */
 	public int getC_Invoice_ID();
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_Invoice getC_Invoice() throws RuntimeException;
 
     /** Column name C_OrderLine_ID */
@@ -197,6 +205,7 @@ public interface I_LBR_NFS
 	  */
 	public int getC_OrderLine_ID();
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_OrderLine getC_OrderLine() throws RuntimeException;
 
     /** Column name C_Order_ID */
@@ -212,6 +221,7 @@ public interface I_LBR_NFS
 	  */
 	public int getC_Order_ID();
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_Order getC_Order() throws RuntimeException;
 
     /** Column name C_PaymentTerm_ID */
@@ -227,6 +237,7 @@ public interface I_LBR_NFS
 	  */
 	public int getC_PaymentTerm_ID();
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_PaymentTerm getC_PaymentTerm() throws RuntimeException;
 
     /** Column name C_Tax_ID */
@@ -242,6 +253,7 @@ public interface I_LBR_NFS
 	  */
 	public int getC_Tax_ID();
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_Tax getC_Tax() throws RuntimeException;
 
     /** Column name C_UOM_ID */
@@ -257,6 +269,7 @@ public interface I_LBR_NFS
 	  */
 	public int getC_UOM_ID();
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_UOM getC_UOM() throws RuntimeException;
 
     /** Column name Created */
@@ -414,6 +427,7 @@ public interface I_LBR_NFS
 	/** Get Localização do Parc. de Negócios Intermediário	  */
 	public int getLBR_IntermediateBPLocation_ID();
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_BPartner_Location getLBR_IntermediateBPLocation() throws RuntimeException;
 
     /** Column name LBR_IntermediateBPartner_ID */
@@ -425,6 +439,7 @@ public interface I_LBR_NFS
 	/** Get Parceiro de Negócios Intermediário	  */
 	public int getLBR_IntermediateBPartner_ID();
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_C_BPartner getLBR_IntermediateBPartner() throws RuntimeException;
 
     /** Column name LBR_IsDocIssuedByOrg */
@@ -435,6 +450,15 @@ public interface I_LBR_NFS
 
 	/** Get Is Document Issued by Client/Org?	  */
 	public boolean isLBR_IsDocIssuedByOrg();
+
+    /** Column name LBR_JustificativaCancelamentoNFS */
+    public static final String COLUMNNAME_LBR_JustificativaCancelamentoNFS = "LBR_JustificativaCancelamentoNFS";
+
+	/** Set Justificativa do Cancelamento	  */
+	public void setLBR_JustificativaCancelamentoNFS (String LBR_JustificativaCancelamentoNFS);
+
+	/** Get Justificativa do Cancelamento	  */
+	public String getLBR_JustificativaCancelamentoNFS();
 
     /** Column name LBR_MensagensRetorno */
     public static final String COLUMNNAME_LBR_MensagensRetorno = "LBR_MensagensRetorno";
@@ -485,6 +509,15 @@ public interface I_LBR_NFS
 	/** Get LBR_NFS_UU	  */
 	public String getLBR_NFS_UU();
 
+    /** Column name LBR_NFSeCancelMotivo */
+    public static final String COLUMNNAME_LBR_NFSeCancelMotivo = "LBR_NFSeCancelMotivo";
+
+	/** Set Motivo do cancelamento nacional	  */
+	public void setLBR_NFSeCancelMotivo (String LBR_NFSeCancelMotivo);
+
+	/** Get Motivo do cancelamento nacional	  */
+	public String getLBR_NFSeCancelMotivo();
+
     /** Column name LBR_NFSeCodVerificacao */
     public static final String COLUMNNAME_LBR_NFSeCodVerificacao = "LBR_NFSeCodVerificacao";
 
@@ -520,6 +553,24 @@ public interface I_LBR_NFS
 
 	/** Get Situação da NFS-e	  */
 	public String getLBR_NFSeStatus();
+
+    /** Column name LBR_NFSeSubstJustificativa */
+    public static final String COLUMNNAME_LBR_NFSeSubstJustificativa = "LBR_NFSeSubstJustificativa";
+
+	/** Set Justificativa da substituição	  */
+	public void setLBR_NFSeSubstJustificativa (String LBR_NFSeSubstJustificativa);
+
+	/** Get Justificativa da substituição	  */
+	public String getLBR_NFSeSubstJustificativa();
+
+    /** Column name LBR_NFSeSubstMotivo */
+    public static final String COLUMNNAME_LBR_NFSeSubstMotivo = "LBR_NFSeSubstMotivo";
+
+	/** Set Motivo da substituição	  */
+	public void setLBR_NFSeSubstMotivo (String LBR_NFSeSubstMotivo);
+
+	/** Get Motivo da substituição	  */
+	public String getLBR_NFSeSubstMotivo();
 
     /** Column name LBR_NFSeSubstituida */
     public static final String COLUMNNAME_LBR_NFSeSubstituida = "LBR_NFSeSubstituida";
@@ -664,6 +715,7 @@ public interface I_LBR_NFS
 	  */
 	public int getM_PriceList_ID();
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_M_PriceList getM_PriceList() throws RuntimeException;
 
     /** Column name M_Product_ID */
@@ -679,6 +731,7 @@ public interface I_LBR_NFS
 	  */
 	public int getM_Product_ID();
 
+	@Deprecated(since="13") // use better methods with cache
 	public org.compiere.model.I_M_Product getM_Product() throws RuntimeException;
 
     /** Column name PaymentRule */
