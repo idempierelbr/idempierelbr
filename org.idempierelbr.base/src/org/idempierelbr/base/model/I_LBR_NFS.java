@@ -536,6 +536,33 @@ public interface I_LBR_NFS
 	/** Get NFS-e ID	  */
 	public String getLBR_NFSeID();
 
+    /** Column name LBR_NFSeIndDest */
+    public static final String COLUMNNAME_LBR_NFSeIndDest = "LBR_NFSeIndDest";
+
+	/** Set Destinatário do serviço	  */
+	public void setLBR_NFSeIndDest (String LBR_NFSeIndDest);
+
+	/** Get Destinatário do serviço	  */
+	public String getLBR_NFSeIndDest();
+
+    /** Column name LBR_NFSeIndFinal */
+    public static final String COLUMNNAME_LBR_NFSeIndFinal = "LBR_NFSeIndFinal";
+
+	/** Set Uso ou consumo pessoal	  */
+	public void setLBR_NFSeIndFinal (String LBR_NFSeIndFinal);
+
+	/** Get Uso ou consumo pessoal	  */
+	public String getLBR_NFSeIndFinal();
+
+    /** Column name LBR_NFSeIndOp */
+    public static final String COLUMNNAME_LBR_NFSeIndOp = "LBR_NFSeIndOp";
+
+	/** Set Indicador da operação IBS/CBS	  */
+	public void setLBR_NFSeIndOp (String LBR_NFSeIndOp);
+
+	/** Get Indicador da operação IBS/CBS	  */
+	public String getLBR_NFSeIndOp();
+
     /** Column name LBR_NFSeNumero */
     public static final String COLUMNNAME_LBR_NFSeNumero = "LBR_NFSeNumero";
 

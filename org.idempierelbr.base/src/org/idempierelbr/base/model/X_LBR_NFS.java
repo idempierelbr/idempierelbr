@@ -34,7 +34,7 @@ public class X_LBR_NFS extends PO implements I_LBR_NFS, I_Persistent
 	/**
 	 *
 	 */
-	private static final long serialVersionUID = 20261223L;
+	private static final long serialVersionUID = 20261224L;
 
     /** Standard Constructor */
     public X_LBR_NFS (Properties ctx, int LBR_NFS_ID, String trxName)
@@ -1056,6 +1056,124 @@ public class X_LBR_NFS extends PO implements I_LBR_NFS, I_Persistent
 	public String getLBR_NFSeID()
 	{
 		return (String)get_Value(COLUMNNAME_LBR_NFSeID);
+	}
+
+	/** LBR_NFSeIndDest AD_Reference_ID=800153 */
+	public static final int LBR_NFSEINDDEST_AD_Reference_ID=800153;
+	/** Próprio tomador = 0 */
+	public static final String LBR_NFSEINDDEST_PróprioTomador = "0";
+	/** Outro destinatário = 1 */
+	public static final String LBR_NFSEINDDEST_OutroDestinatário = "1";
+	/** Set Destinatário do serviço.
+		@param LBR_NFSeIndDest Destinatário do serviço
+	*/
+	public void setLBR_NFSeIndDest (String LBR_NFSeIndDest)
+	{
+
+		set_Value (COLUMNNAME_LBR_NFSeIndDest, LBR_NFSeIndDest);
+	}
+
+	/** Get Destinatário do serviço.
+		@return Destinatário do serviço	  */
+	public String getLBR_NFSeIndDest()
+	{
+		return (String)get_Value(COLUMNNAME_LBR_NFSeIndDest);
+	}
+
+	/** LBR_NFSeIndFinal AD_Reference_ID=800152 */
+	public static final int LBR_NFSEINDFINAL_AD_Reference_ID=800152;
+	/** Não = 0 */
+	public static final String LBR_NFSEINDFINAL_Não = "0";
+	/** Sim = 1 */
+	public static final String LBR_NFSEINDFINAL_Sim = "1";
+	/** Set Uso ou consumo pessoal.
+		@param LBR_NFSeIndFinal Uso ou consumo pessoal
+	*/
+	public void setLBR_NFSeIndFinal (String LBR_NFSeIndFinal)
+	{
+
+		set_Value (COLUMNNAME_LBR_NFSeIndFinal, LBR_NFSeIndFinal);
+	}
+
+	/** Get Uso ou consumo pessoal.
+		@return Uso ou consumo pessoal	  */
+	public String getLBR_NFSeIndFinal()
+	{
+		return (String)get_Value(COLUMNNAME_LBR_NFSeIndFinal);
+	}
+
+	/** LBR_NFSeIndOp AD_Reference_ID=800151 */
+	public static final int LBR_NFSEINDOP_AD_Reference_ID=800151;
+	/** 010101 - Retirada no fornecedor = 010101 */
+	public static final String LBR_NFSEINDOP_010101_RetiradaNoFornecedor = "010101";
+	/** 010102 - Retirada fora do fornecedor = 010102 */
+	public static final String LBR_NFSEINDOP_010102_RetiradaForaDoFornecedor = "010102";
+	/** 010103 - Entrega no endereço indicado = 010103 */
+	public static final String LBR_NFSEINDOP_010103_EntregaNoEndereçoIndicado = "010103";
+	/** 010106 - Locação centralizada de bem móvel = 010106 */
+	public static final String LBR_NFSEINDOP_010106_LocaçãoCentralizadaDeBemMóvel = "010106";
+	/** 020101 - Operação com imóvel = 020101 */
+	public static final String LBR_NFSEINDOP_020101_OperaçãoComImóvel = "020101";
+	/** 020102 - Operação com imóvel especial = 020102 */
+	public static final String LBR_NFSEINDOP_020102_OperaçãoComImóvelEspecial = "020102";
+	/** 020201 - Serviço sobre imóvel = 020201 */
+	public static final String LBR_NFSEINDOP_020201_ServiçoSobreImóvel = "020201";
+	/** 020202 - Serviço sobre imóvel especial = 020202 */
+	public static final String LBR_NFSEINDOP_020202_ServiçoSobreImóvelEspecial = "020202";
+	/** 020301 - Administração ou intermediação imobiliária = 020301 */
+	public static final String LBR_NFSEINDOP_020301_AdministraçãoOuIntermediaçãoImobiliária = "020301";
+	/** 020401 - Locação de imóvel especial = 020401 */
+	public static final String LBR_NFSEINDOP_020401_LocaçãoDeImóvelEspecial = "020401";
+	/** 030101 - Serviço pessoal no fornecedor = 030101 */
+	public static final String LBR_NFSEINDOP_030101_ServiçoPessoalNoFornecedor = "030101";
+	/** 030102 - Serviço pessoal fora do fornecedor = 030102 */
+	public static final String LBR_NFSEINDOP_030102_ServiçoPessoalForaDoFornecedor = "030102";
+	/** 040101 - Organização de evento = 040101 */
+	public static final String LBR_NFSEINDOP_040101_OrganizaçãoDeEvento = "040101";
+	/** 050101 - Serviço sobre bem móvel no fornecedor = 050101 */
+	public static final String LBR_NFSEINDOP_050101_ServiçoSobreBemMóvelNoFornecedor = "050101";
+	/** 050102 - Serviço sobre bem móvel fora do fornecedor = 050102 */
+	public static final String LBR_NFSEINDOP_050102_ServiçoSobreBemMóvelForaDoFornecedor = "050102";
+	/** 050201 - Serviço portuário = 050201 */
+	public static final String LBR_NFSEINDOP_050201_ServiçoPortuário = "050201";
+	/** 060101 - Transporte de passageiros = 060101 */
+	public static final String LBR_NFSEINDOP_060101_TransporteDePassageiros = "060101";
+	/** 070101 - Transporte de carga com entrega = 070101 */
+	public static final String LBR_NFSEINDOP_070101_TransporteDeCargaComEntrega = "070101";
+	/** 070102 - Transporte de carga com retirada = 070102 */
+	public static final String LBR_NFSEINDOP_070102_TransporteDeCargaComRetirada = "070102";
+	/** 100101 - Publicidade onerosa nacional = 100101 */
+	public static final String LBR_NFSEINDOP_100101_PublicidadeOnerosaNacional = "100101";
+	/** 100102 - Publicidade onerosa com adquirente no exterior = 100102 */
+	public static final String LBR_NFSEINDOP_100102_PublicidadeOnerosaComAdquirenteNoExterior = "100102";
+	/** 100201 - Publicidade não onerosa = 100201 */
+	public static final String LBR_NFSEINDOP_100201_PublicidadeNãoOnerosa = "100201";
+	/** 100301 - Demais serviços onerosos nacionais = 100301 */
+	public static final String LBR_NFSEINDOP_100301_DemaisServiçosOnerososNacionais = "100301";
+	/** 100302 - Demais serviços com adquirente no exterior = 100302 */
+	public static final String LBR_NFSEINDOP_100302_DemaisServiçosComAdquirenteNoExterior = "100302";
+	/** 100401 - Demais serviços não onerosos = 100401 */
+	public static final String LBR_NFSEINDOP_100401_DemaisServiçosNãoOnerosos = "100401";
+	/** 100501 - Demais bens onerosos nacionais = 100501 */
+	public static final String LBR_NFSEINDOP_100501_DemaisBensOnerososNacionais = "100501";
+	/** 100502 - Demais bens com adquirente no exterior = 100502 */
+	public static final String LBR_NFSEINDOP_100502_DemaisBensComAdquirenteNoExterior = "100502";
+	/** 100601 - Demais bens não onerosos = 100601 */
+	public static final String LBR_NFSEINDOP_100601_DemaisBensNãoOnerosos = "100601";
+	/** Set Indicador da operação IBS/CBS.
+		@param LBR_NFSeIndOp Indicador da operação IBS/CBS
+	*/
+	public void setLBR_NFSeIndOp (String LBR_NFSeIndOp)
+	{
+
+		set_Value (COLUMNNAME_LBR_NFSeIndOp, LBR_NFSeIndOp);
+	}
+
+	/** Get Indicador da operação IBS/CBS.
+		@return Indicador da operação IBS/CBS	  */
+	public String getLBR_NFSeIndOp()
+	{
+		return (String)get_Value(COLUMNNAME_LBR_NFSeIndOp);
 	}
 
 	/** Set Código da NFS-e.
