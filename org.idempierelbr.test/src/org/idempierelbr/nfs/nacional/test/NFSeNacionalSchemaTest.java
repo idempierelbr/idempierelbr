@@ -32,11 +32,15 @@ class NFSeNacionalSchemaTest {
 			"DPS_v1.01.xsd",
 			"NFSe_v1.01.xsd",
 			"evento_v1.01.xsd",
-			"pedRegEvento_v1.01.xsd"
+			"pedRegEvento_v1.01.xsd",
+			"v1.02/DPS_v1.02.xsd",
+			"v1.02/NFSe_v1.02.xsd",
+			"v1.02/evento_v1.02.xsd",
+			"v1.02/pedRegEvento_v1.02.xsd"
 	};
 
 	@Test
-	void schemasOficiaisV101CompilamComTodasAsDependencias() throws Exception {
+	void schemasOficiaisCompilamComTodasAsDependencias() throws Exception {
 		Bundle bundle = localizarBundleNacional();
 
 		SchemaFactory factory = SchemaTestSupport.novaFabrica();

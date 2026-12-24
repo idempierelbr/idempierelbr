@@ -5,7 +5,7 @@ import static org.idempierelbr.nfs.nacional.xml.XmlText.leftPad;
 
 /**
  * Serializa um {@link DPSData} em XML respeitando a ORDEM dos elementos
- * definida em tiposComplexos_v1.01.xsd (TCDPS, TCInfDPS, TCInfoPrestador,
+ * definida em tiposComplexos das versões 1.01 e 1.02 (TCDPS, TCInfDPS, TCInfoPrestador,
  * TCInfoPessoa, TCEndereco, TCServ, TCCServ, TCInfoValores, TCInfoTributacao,
  * TCTribMunicipal, TCTribTotal).
  *
@@ -18,6 +18,9 @@ public class DPSXmlWriter {
 
 	public static String toXml(DPSData d) {
 
+		boolean v102 = "1.02".equals(d.versao);
+		if (!v102 && !"1.01".equals(d.versao))
+			throw new IllegalArgumentException("Versão de DPS não suportada.");
 		StringBuilder x = new StringBuilder();
 		x.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
 		x.append("<DPS xmlns=\"").append(NAMESPACE).append("\" versao=\"").append(d.versao).append("\">");
@@ -30,6 +33,9 @@ public class DPSXmlWriter {
 		el(x, "nDPS", d.nDPS);
 		el(x, "dCompet", d.dCompet);
 		el(x, "tpEmit", d.tpEmit);
+		// A Sefin 1.02 aceita apenas a finalidade regular (TSRTCFinNFSe).
+		if (v102)
+			el(x, "finNFSe", "0");
 		el(x, "cLocEmi", d.cLocEmi);
 
 		// subst (TCSubstituicao) - só quando há uma NFS-e sendo substituída.
@@ -77,6 +83,9 @@ public class DPSXmlWriter {
 			x.append("</toma>");
 		}
 
+		if (v102)
+			el(x, "indDest", d.indDest);
+
 		// serv (TCServ): locPrest, cServ, ...
 		x.append("<serv>");
 		x.append("<locPrest>");
@@ -85,8 +94,11 @@ public class DPSXmlWriter {
 		x.append("<cServ>");
 		el(x, "cTribNac", d.cTribNac);
 		el(x, "cTribMun", d.cTribMun);
+		if (v102)
+			el(x, "cNBS", d.cNBS);
 		el(x, "xDescServ", d.xDescServ);
-		el(x, "cNBS", d.cNBS);
+		if (!v102)
+			el(x, "cNBS", d.cNBS);
 		x.append("</cServ>");
 		x.append("</serv>");
 
@@ -115,6 +127,23 @@ public class DPSXmlWriter {
 		x.append("</trib>");
 		x.append("</valores>");
 
+		if (d.cst != null || d.cClassTrib != null) {
+			x.append("<IBSCBS>");
+			if (!v102)
+				el(x, "finNFSe", "0");
+			el(x, "indFinal", d.indFinal);
+			el(x, "cIndOp", d.cIndOp);
+			if (!v102)
+				el(x, "indDest", d.indDest);
+			x.append("<valores><trib>");
+			if (!v102)
+				x.append("<gIBSCBS>");
+			el(x, "CST", d.cst);
+			el(x, "cClassTrib", d.cClassTrib);
+			if (!v102)
+				x.append("</gIBSCBS>");
+			x.append("</trib></valores></IBSCBS>");
+		}
 		x.append("</infDPS>");
 		x.append("</DPS>");
 		return x.toString();

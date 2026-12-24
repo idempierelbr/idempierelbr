@@ -12,10 +12,17 @@ import org.compiere.model.MBPartner;
 import org.compiere.model.MBPartnerLocation;
 import org.compiere.model.MCity;
 import org.compiere.model.MDocType;
+import org.compiere.model.MInvoice;
 import org.compiere.model.MLocation;
+import org.compiere.model.MOrder;
 import org.compiere.model.MOrgInfo;
 import org.compiere.model.MProduct;
+import org.compiere.model.MRefList;
 import org.compiere.model.MSysConfig;
+import org.compiere.model.PO;
+import org.idempierelbr.base.model.MLBRDocLineIBSCBS;
+import org.idempierelbr.base.model.X_LBR_CST_IBSCBS;
+import org.idempierelbr.base.model.X_LBR_ClassTrib_IBSCBS;
 import org.idempierelbr.base.model.MLBRDocLineDetails;
 import org.idempierelbr.base.model.MLBRDocLineISSQN;
 import org.idempierelbr.base.model.MLBRNFS;
@@ -24,7 +31,7 @@ import org.idempierelbr.base.model.X_LBR_NFS;
 
 /**
  * Lê os dados de uma {@link MLBRNFS} e monta o DPS conforme o schema nacional
- * v1.01 (DPS_v1.01.xsd e tiposComplexos_v1.01.xsd).
+ * 1.01 ou 1.02 do serviço configurado.
  *
  * Convenções do LBR usadas no mapeamento (as mesmas do módulo NF-e):
  *  - C_Location: Address1 = logradouro, Address2 = número, Address3 = bairro,
@@ -53,9 +60,15 @@ public class DPSXmlBuilder {
 			X_LBR_NFS.LBR_NFSESUBSTMOTIVO_Outros);
 
 	private final MLBRNFS nfs;
+	private final String versao;
 
 	public DPSXmlBuilder(MLBRNFS nfs) {
+		this(nfs, "1.01");
+	}
+
+	public DPSXmlBuilder(MLBRNFS nfs, String versao) {
 		this.nfs = nfs;
+		this.versao = ValidadorNacional.versao(versao);
 	}
 
 	/** Gera o XML do DPS, ainda SEM assinatura. */
@@ -66,6 +79,7 @@ public class DPSXmlBuilder {
 	public DPSData buildData() {
 
 		DPSData d = new DPSData();
+		d.versao = versao;
 
 		// ---- ambiente ----
 		d.tpAmb = getAmbiente(nfs);
@@ -140,8 +154,8 @@ public class DPSXmlBuilder {
 		if ((chave == null || chave.isEmpty()) && (codigo == null || codigo.isEmpty())
 				&& (texto == null || texto.isBlank()))
 			return;
-		if (chave == null || !chave.matches("[0-9]{50}"))
-			throw new AdempiereException("Informe os 50 dígitos da chave da NFS-e a substituir.");
+		if (!ValidadorNacional.chaveValida(chave, versao))
+			throw new AdempiereException("Confira os 50 caracteres da chave da NFS-e a substituir.");
 		if (codigo == null || !MOTIVOS_SUBSTITUICAO.contains(codigo))
 			throw new AdempiereException("Selecione o motivo da substituição (01 a 05 ou 99).");
 		if (texto == null || !texto.trim().matches("[ -ÿ]{15,255}"))
@@ -212,6 +226,8 @@ public class DPSXmlBuilder {
 						+ "desta NFS tem tributações diferentes (código de serviço, código municipal, NBS, exigibilidade, retenção, município de "
 						+ "incidência ou alíquota). Emita uma NFS-e para cada serviço.");
 		}
+
+		preencherIBSCBS(d, details);
 
 		// -- local da prestação: município de incidência, ou o do prestador
 		d.cLocPrestacao = d.cLocEmi;
@@ -293,6 +309,98 @@ public class DPSXmlBuilder {
 			d.pAliq = money(rate);
 		}
 	}
+
+	/** Usa a classificação da nota, sem recalcular tributos ou inferir a operação pela NBS. */
+	private void preencherIBSCBS(DPSData d, MLBRDocLineDetails details) {
+		boolean v102 = "1.02".equals(versao);
+		MLBRDocLineIBSCBS[] linhas = MLBRDocLineIBSCBS.getOfDetails(details);
+		d.indDest = nfs.getLBR_NFSeIndDest();
+		if (d.indDest != null && !X_LBR_NFS.LBR_NFSEINDDEST_PróprioTomador.equals(d.indDest))
+			throw new AdempiereException("A emissão para destinatário diferente do tomador ainda não é suportada.");
+		if ((v102 || linhas.length > 0) && d.indDest == null)
+			throw new AdempiereException("Informe o destinatário do serviço na NFS-e.");
+
+		d.cIndOp = nfs.getLBR_NFSeIndOp();
+		d.indFinal = nfs.getLBR_NFSeIndFinal();
+		if (linhas.length == 0) {
+			if (d.cIndOp != null || d.indFinal != null || (v102 && "1".equals(d.opSimpNac)))
+				throw new AdempiereException("Configure a tributação de IBS/CBS do serviço antes de emitir a DPS.");
+			return;
+		}
+		if (linhas.length != 1)
+			throw new AdempiereException("A DPS exige uma única classificação de IBS/CBS por nota.");
+		MLBRDocLineIBSCBS linha = linhas[0];
+		if (linha.getLBR_CST_IBSCBS_ID() <= 0 || linha.getLBR_ClassTrib_IBSCBS_ID() <= 0)
+			throw new AdempiereException("Informe a CST e a classificação tributária de IBS/CBS.");
+		conferirOrigem(linha);
+		var cst = linha.getLBR_CST_IBSCBS();
+		var classe = linha.getLBR_ClassTrib_IBSCBS();
+		if (cst == null || !cst.isActive() || !X_LBR_CST_IBSCBS.LBR_IBSCBSINDNFSE_Yes.equals(cst.getLBR_IBSCBSIndNFSe()))
+			throw new AdempiereException("Selecione uma CST de IBS/CBS habilitada para NFS-e.");
+		if (classe == null || !classe.isActive() || classe.getLBR_CST_IBSCBS_ID() != linha.getLBR_CST_IBSCBS_ID())
+			throw new AdempiereException("A classificação tributária deve estar ativa e pertencer à CST da nota.");
+		var competencia = nfs.getDateDoc().toLocalDateTime().toLocalDate();
+		if ((classe.getDateFrom() != null && competencia.isBefore(classe.getDateFrom().toLocalDateTime().toLocalDate()))
+				|| (classe.getDateTo() != null && competencia.isAfter(classe.getDateTo().toLocalDateTime().toLocalDate())))
+			throw new AdempiereException("Classificação tributária fora da vigência na competência da NFS-e.");
+		if (X_LBR_CST_IBSCBS.LBR_INDGIBSCBSDIF_1_Required.equals(cst.getLBR_IndgIBSCBSDif())
+				|| X_LBR_ClassTrib_IBSCBS.LBR_INDGIBSCBSTRIBREGULAR_1_Required.equals(classe.getLBR_IndgIBSCBSTribRegular())
+				|| X_LBR_ClassTrib_IBSCBS.LBR_INDGIBSCBSCREDPRES_1_Required.equals(classe.getLBR_IndgIBSCBSCredPres())
+				|| X_LBR_ClassTrib_IBSCBS.LBR_INDGIBSCBSMONO_1_Required.equals(classe.getLBR_IndgIBSCBSMono()))
+			throw new AdempiereException("A classificação exige um grupo de IBS/CBS ainda não suportado pela DPS.");
+		d.cst = required(cst.getValue(), "CST de IBS/CBS");
+		d.cClassTrib = required(classe.getValue(), "Classificação de IBS/CBS");
+		if (d.indFinal == null)
+			throw new AdempiereException("Informe se o serviço é para uso ou consumo pessoal.");
+
+		// Anexo I 1.02, E0859 e E0860. Em 1.01 o XSD sempre exige cIndOp dentro de IBSCBS.
+		if (v102 && X_LBR_CST_IBSCBS.LBR_INDGIBSCBS_0_NotAllowed.equals(cst.getLBR_IndgIBSCBS())) {
+			if (d.cIndOp != null)
+				throw new AdempiereException("Não informe o indicador da operação para esta CST de IBS/CBS.");
+			return;
+		}
+		if (d.cIndOp == null)
+			throw new AdempiereException("Informe o indicador da operação de IBS/CBS na NFS-e.");
+		MRefList op = MRefList.get(nfs.getCtx(), X_LBR_NFS.LBR_NFSEINDOP_AD_Reference_ID, d.cIndOp, nfs.get_TrxName());
+		if (op == null || !op.isActive())
+			throw new AdempiereException("Selecione um indicador da operação ativo para a NFS-e.");
+		if (!v102 && EXCLUSIVOS_102.contains(d.cIndOp))
+			throw new AdempiereException("O indicador da operação não consta no Anexo C da versão 1.01.");
+	}
+
+	/** ProcCreateNFS consolida os serviços. Não atribuir a classificação do primeiro aos demais. */
+	private void conferirOrigem(MLBRDocLineIBSCBS nota) {
+		PO[] origem;
+		if (nfs.getC_Invoice_ID() > 0)
+			origem = new MInvoice(nfs.getCtx(), nfs.getC_Invoice_ID(), nfs.get_TrxName()).getLines();
+		else if (nfs.getC_Order_ID() > 0)
+			origem = new MOrder(nfs.getCtx(), nfs.getC_Order_ID(), nfs.get_TrxName()).getLines();
+		else
+			return;
+		if (origem.length < 2)
+			return;
+		for (PO item : origem) {
+			int produto = item.get_ValueAsInt(MProduct.COLUMNNAME_M_Product_ID);
+			if (produto <= 0 || !MProduct.PRODUCTTYPE_Service.equals(MProduct.get(nfs.getCtx(), produto).getProductType()))
+				continue;
+			var impostos = MLBRDocLineIBSCBS.getOfDetails(MLBRDocLineDetails.getOfPO(item));
+			if (impostos == null || impostos.length != 1
+					|| impostos[0].getLBR_CST_IBSCBS_ID() != nota.getLBR_CST_IBSCBS_ID()
+					|| impostos[0].getLBR_ClassTrib_IBSCBS_ID() != nota.getLBR_ClassTrib_IBSCBS_ID())
+				throw new AdempiereException("Confira a CST e a classificação de IBS/CBS dos serviços da origem. "
+						+ "Separe os serviços com tributação diferente.");
+		}
+	}
+
+	// Códigos do Anexo VII 1.03.00 sem correspondência no Anexo C 1.01.
+	private static final Set<String> EXCLUSIVOS_102 = Set.of(
+			X_LBR_NFS.LBR_NFSEINDOP_010101_RetiradaNoFornecedor,
+			X_LBR_NFS.LBR_NFSEINDOP_010102_RetiradaForaDoFornecedor,
+			X_LBR_NFS.LBR_NFSEINDOP_010103_EntregaNoEndereçoIndicado,
+			X_LBR_NFS.LBR_NFSEINDOP_010106_LocaçãoCentralizadaDeBemMóvel,
+			X_LBR_NFS.LBR_NFSEINDOP_020102_OperaçãoComImóvelEspecial,
+			X_LBR_NFS.LBR_NFSEINDOP_020202_ServiçoSobreImóvelEspecial,
+			X_LBR_NFS.LBR_NFSEINDOP_020401_LocaçãoDeImóvelEspecial);
 
 	/** Regime de tributação do prestador (regTrib) */
 	private void fillRegime(DPSData d) {

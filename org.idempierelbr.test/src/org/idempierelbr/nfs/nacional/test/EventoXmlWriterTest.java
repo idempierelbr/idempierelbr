@@ -28,6 +28,7 @@ import org.idempierelbr.base.model.CancelamentoNacional;
 import org.idempierelbr.nfe.util.AssinaturaDigital;
 import org.idempierelbr.nfs.nacional.xml.CancelamentoData;
 import org.idempierelbr.nfs.nacional.xml.EventoXmlWriter;
+import org.idempierelbr.nfs.nacional.xml.ValidadorNacional;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.osgi.framework.Bundle;
@@ -203,6 +204,16 @@ class EventoXmlWriterTest {
                 .hasSize(59)
                 .matches("^PRE[0-9]{56}$")
                 .isEqualTo("PRE" + chaveNFSe + EventoXmlWriter.COD_EVENTO_CANCELAMENTO);
+    }
+
+    @Test
+    void aceitaChaveAlfanumericaNoCancelamento102() {
+        CancelamentoData d = dadosBasicos();
+        d.versao = "1.02";
+        d.chNFSe = "1".repeat(45) + "ABCD0";
+        d.idPedReg = EventoXmlWriter.buildIdPedReg(d.chNFSe);
+        d.cnpjAutor = "2".repeat(14);
+        ValidadorNacional.validarPedido(EventoXmlWriter.toXml(d), d.versao);
     }
 
     private static CancelamentoData dadosBasicos() {

@@ -7,7 +7,6 @@ import java.time.format.DateTimeFormatter;
 
 import org.compiere.model.MBPartner;
 import org.compiere.model.MOrgInfo;
-import org.compiere.model.MSysConfig;
 import org.compiere.model.Query;
 import org.compiere.util.CLogger;
 import org.idempierelbr.base.model.CancelamentoNacional;
@@ -28,6 +27,7 @@ import org.idempierelbr.nfs.nacional.xml.DPSXmlWriter;
 import org.idempierelbr.nfs.nacional.xml.EventoRegistrado;
 import org.idempierelbr.nfs.nacional.xml.EventoXmlWriter;
 import org.idempierelbr.nfs.nacional.xml.NFSeAutorizada;
+import org.idempierelbr.nfs.nacional.xml.ValidadorNacional;
 
 /**
  * Implementação de {@link INFSe} para o padrão nacional de NFS-e (Sistema
@@ -45,7 +45,7 @@ import org.idempierelbr.nfs.nacional.xml.NFSeAutorizada;
  *   5. printDANFE   -> gera o DANFSe a partir do XML autorizado
  *
  * Situação atual:
- *   - generateXML: PRONTO (DPS validado contra o XSD v1.01 e assinado).
+ *   - generateXML: DPS validada contra o XSD 1.01 ou 1.02 antes da assinatura.
  *   - sendNFSe / cancelNFSe / queryNFSeByRPS: conforme o contrato da API
  *     Sefin Nacional; nunca testados contra a homologação real.
  *   - A autorização da DPS substituta marca a nota original como substituída.
@@ -63,8 +63,8 @@ public class NFSeNacional implements INFSe {
 
 	@Override
 	public String generateXML(MLBRNFS m_nfs) throws Exception {
-		getConfig(m_nfs);
-		return signDps(m_nfs, new DPSXmlBuilder(m_nfs).buildData());
+		MLBRNFSeWS ws = getWS(m_nfs, getConfig(m_nfs));
+		return signDps(m_nfs, new DPSXmlBuilder(m_nfs, ws.getVersionNo()).buildData());
 	}
 
 	@Override
@@ -78,7 +78,7 @@ public class NFSeNacional implements INFSe {
 		MLBRNFSConfig config = getConfig(m_nfs);
 		MLBRNFSeWS ws = getWS(m_nfs, config);
 
-		DPSData dps = new DPSXmlBuilder(m_nfs).buildData();
+		DPSData dps = new DPSXmlBuilder(m_nfs, ws.getVersionNo()).buildData();
 		String xmlAssinado = signDps(m_nfs, dps);
 
 		AdnHttpClient client = new AdnHttpClient(m_nfs.getCtx(), m_nfs.getAD_Org_ID());
@@ -125,6 +125,9 @@ public class NFSeNacional implements INFSe {
 		MLBRNFSeWS ws = getWS(m_nfs, config);
 		String chave = m_nfs.getLBR_NFSeID();
 
+		d.versao = ValidadorNacional.versao(ws.getVersionNo());
+		if (!ValidadorNacional.chaveValida(chave, d.versao))
+			throw new Exception("Chave incompatível com a versão do serviço de cancelamento.");
 		d.idPedReg = EventoXmlWriter.buildIdPedReg(chave);
 		d.tpAmb = DPSXmlBuilder.getAmbiente(m_nfs);
 		d.verAplic = VER_APLIC;
@@ -142,7 +145,9 @@ public class NFSeNacional implements INFSe {
 		}
 
 		MOrgInfo orgInfo = MOrgInfo.get(m_nfs.getCtx(), m_nfs.getAD_Org_ID(), m_nfs.get_TrxName());
-		String signed = AssinaturaDigital.Assinar(new StringBuilder(EventoXmlWriter.toXml(d)), orgInfo,
+		String pedido = EventoXmlWriter.toXml(d);
+		ValidadorNacional.validarPedido(pedido, d.versao);
+		String signed = AssinaturaDigital.Assinar(new StringBuilder(pedido), orgInfo,
 				AssinaturaDigital.PEDIDO_EVENTO_NFSE).toString();
 
 		AdnHttpClient client = new AdnHttpClient(m_nfs.getCtx(), m_nfs.getAD_Org_ID());
@@ -175,7 +180,7 @@ public class NFSeNacional implements INFSe {
 	public void substituteNFSe(MLBRNFS m_nfs) throws Exception {
 
 		if (m_nfs.getLBR_NFSeSubstituida() == null || m_nfs.getLBR_NFSeSubstituida().trim().isEmpty())
-			throw new Exception("Informe LBR_NFSeSubstituida com a chave de acesso (50 dígitos) da NFS-e a substituir");
+			throw new Exception("Informe LBR_NFSeSubstituida com a chave de acesso (50 caracteres) da NFS-e a substituir");
 
 		// No padrão nacional a substituição NÃO é um evento: é um DPS novo,
 		// igual a qualquer outro, só que com o grupo <subst> preenchido
@@ -187,7 +192,7 @@ public class NFSeNacional implements INFSe {
 
 	/** A falha ao atualizar a original não deve desfazer a autorização da substituta. */
 	private void marcarSubstituida(MLBRNFS nova, String chaveSubstituida) {
-		if (chaveSubstituida == null || !chaveSubstituida.matches("[0-9]{50}")
+		if (!ValidadorNacional.chaveValida(chaveSubstituida, "1.02")
 				|| chaveSubstituida.equals(nova.getLBR_NFSeID()))
 			return;
 
@@ -234,7 +239,7 @@ public class NFSeNacional implements INFSe {
 
 		// Sem chave: talvez o envio tenha se perdido; procura pelo Id do DPS
 		if (!hasChave(m_nfs)) {
-			DPSData dps = new DPSXmlBuilder(m_nfs).buildData();
+			DPSData dps = new DPSXmlBuilder(m_nfs, ws.getVersionNo()).buildData();
 			if (!recoverByDpsId(m_nfs, client, ws.getURL(), dps))
 				throw new Exception("Nenhuma NFS-e encontrada para a DPS.");
 			consultarEventos(m_nfs, client, ws.getURL());
@@ -242,6 +247,8 @@ public class NFSeNacional implements INFSe {
 		}
 
 		String chave = m_nfs.getLBR_NFSeID();
+		if (!ValidadorNacional.chaveValida(chave, ValidadorNacional.versao(ws.getVersionNo())))
+			throw new Exception("Chave incompatível com a versão do serviço de consulta.");
 		AdnHttpClient.Response resp = client.getNfse(ws.getURL(), chave);
 		if (!resp.isSuccess())
 			throw new Exception("Consulta rejeitada (" + resp.diagnostico() + ").");
@@ -288,7 +295,9 @@ public class NFSeNacional implements INFSe {
 
 	private String signDps(MLBRNFS m_nfs, DPSData dps) throws Exception {
 		MOrgInfo orgInfo = MOrgInfo.get(m_nfs.getCtx(), m_nfs.getAD_Org_ID(), m_nfs.get_TrxName());
-		return AssinaturaDigital.Assinar(new StringBuilder(DPSXmlWriter.toXml(dps)), orgInfo,
+		String xml = DPSXmlWriter.toXml(dps);
+		ValidadorNacional.validarDps(xml, dps.versao);
+		return AssinaturaDigital.Assinar(new StringBuilder(xml), orgInfo,
 				AssinaturaDigital.DPS).toString();
 	}
 
@@ -299,7 +308,7 @@ public class NFSeNacional implements INFSe {
 		if (!consulta.isSuccess())
 			throw new Exception("Falha ao consultar a DPS (HTTP " + consulta.status + "). Verifique a autorização.");
 		String chave = AdnHttpClient.jsonString(consulta.body, "chaveAcesso");
-		if (chave == null || !chave.matches("[0-9]{50}"))
+		if (!ValidadorNacional.chaveValida(chave, dps.versao))
 			throw new Exception("Chave inválida na consulta da DPS. Confira a autorização.");
 		AdnHttpClient.Response autorizada = client.getNfse(baseUrl, chave);
 		if (!autorizada.isSuccess())
@@ -352,6 +361,14 @@ public class NFSeNacional implements INFSe {
 		MLBRNFSeWS ws = MLBRNFSeWS.getWS(m_nfs.getCtx(), config, env, m_nfs.get_TrxName());
 		if (ws == null)
 			throw new Exception("Webservice (LBR_NFSeWS) não cadastrado para a configuração de NFS-e e ambiente " + env);
+		String versao = ValidadorNacional.versao(ws.getVersionNo());
+		String url = ws.getURL();
+		if (url == null || url.isBlank())
+			throw new Exception("Informe a URL do serviço da NFS-e nacional.");
+		String caminho = java.net.URI.create(url).getPath().replaceFirst("/+$", "");
+		if (("1.02".equals(versao) && caminho.endsWith("/SefinNacional"))
+				|| ("1.01".equals(versao) && caminho.endsWith("/v2")))
+			throw new Exception("A URL e a versão do serviço da NFS-e nacional são incompatíveis.");
 		return ws;
 	}
 

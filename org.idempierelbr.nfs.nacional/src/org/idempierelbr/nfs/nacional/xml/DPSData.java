@@ -2,7 +2,7 @@ package org.idempierelbr.nfs.nacional.xml;
 
 /**
  * Dados do DPS (Declaração de Prestação de Serviço) já no formato final do
- * schema nacional v1.01 (TCDPS / TCInfDPS). Não depende de nada do iDempiere,
+ * schema nacional v1.01 ou v1.02 (TCDPS / TCInfDPS). Não depende de nada do iDempiere,
  * o que permite testar o {@link DPSXmlWriter} isoladamente contra os XSDs.
  *
  * Campos null são opcionais e não são gravados no XML.
@@ -10,7 +10,7 @@ package org.idempierelbr.nfs.nacional.xml;
 public class DPSData {
 
 	// --- DPS / infDPS ---
-	/** Atributo versao de DPS (TVerNFSe: 1.00 ou 1.01) */
+	/** Atributo versao de DPS (TVerNFSe: 1.01 ou 1.02) */
 	public String versao = "1.01";
 	/** Atributo Id de infDPS (TSIdDPS: DPS + 42 dígitos) */
 	public String id;
@@ -21,10 +21,15 @@ public class DPSData {
 	public String nDPS;       // [1-9][0-9]{0,14}
 	public String dCompet;    // AAAA-MM-DD
 	public String tpEmit;     // 1 - Prestador; 2 - Tomador; 3 - Intermediário
+	public String indDest;
+	public String indFinal;
+	public String cIndOp;
+	public String cst;
+	public String cClassTrib;
 	public String cLocEmi;    // IBGE (7 dígitos)
 
 	// --- subst (TCSubstituicao, opcional - grupo vem logo antes de "prest") ---
-	public String chSubstda;  // chave da NFS-e substituída (50 dígitos)
+	public String chSubstda;  // chave da NFS-e substituída (50 caracteres)
 	public String substCMotivo; // TSCodJustSubst: 01,02,03,04,05,99
 	public String substXMotivo; // opcional, 15 a 255 caracteres
 

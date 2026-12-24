@@ -18,12 +18,19 @@ import javax.xml.validation.Validator;
 import org.adempiere.exceptions.AdempiereException;
 import org.compiere.model.MBPartner;
 import org.compiere.model.MCity;
+import org.compiere.model.MRefList;
 import org.compiere.model.MSysConfig;
+import org.idempierelbr.base.model.I_LBR_CST_IBSCBS;
+import org.idempierelbr.base.model.I_LBR_ClassTrib_IBSCBS;
+import org.idempierelbr.base.model.MLBRDocLineDetails;
+import org.idempierelbr.base.model.MLBRDocLineIBSCBS;
+import org.idempierelbr.base.model.X_LBR_NFS;
 import org.idempierelbr.base.model.MLBRNFS;
 import org.idempierelbr.nfs.nacional.xml.DPSData;
 import org.idempierelbr.nfs.nacional.xml.DPSXmlBuilder;
 import org.idempierelbr.nfs.nacional.xml.DPSXmlWriter;
 import org.idempierelbr.nfs.nacional.xml.NFSeAutorizada;
+import org.idempierelbr.nfs.nacional.xml.ValidadorNacional;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -308,6 +315,113 @@ class DPSXmlWriterTest {
 		preencher.setAccessible(true);
 		preencher.invoke(new DPSXmlBuilder(nota), dados);
 		return dados;
+	}
+
+	@ParameterizedTest
+	@CsvSource({"1.01", "1.02"})
+	void classificaServicoConformeVersao(String versao) {
+		DPSData d = dadosBasicos();
+		d.versao = versao;
+		d.cNBS = "115021000";
+		d.indDest = "0";
+		d.indFinal = "0";
+		d.cIndOp = "100301";
+		d.cst = "000";
+		d.cClassTrib = "000001";
+		String xml = DPSXmlWriter.toXml(d);
+		ValidadorNacional.validarDps(xml, versao);
+		assertThat(xml).containsOnlyOnce("<finNFSe>0</finNFSe>").containsOnlyOnce("<indDest>0</indDest>");
+		if ("1.02".equals(versao)) {
+			assertThat(xml).contains("</tpEmit><finNFSe>0</finNFSe><cLocEmi>", "</cNBS><xDescServ>",
+					"<trib><CST>000</CST><cClassTrib>000001</cClassTrib>");
+		} else {
+			assertThat(xml).contains("<IBSCBS><finNFSe>0</finNFSe>", "</xDescServ><cNBS>",
+					"<trib><gIBSCBS><CST>000</CST>");
+		}
+	}
+
+	@ParameterizedTest
+	@CsvSource({"1", "2"})
+	void rejeitaFinalidadesAindaNaoAceitasPeloXsd102(String finalidade) {
+		DPSData d = dadosBasicos();
+		d.versao = "1.02";
+		d.indDest = "0";
+		String xml = DPSXmlWriter.toXml(d);
+		ValidadorNacional.validarDps(xml, d.versao);
+		String alterado = xml.replace("<finNFSe>0", "<finNFSe>" + finalidade);
+		assertThatThrownBy(() -> ValidadorNacional.validarDps(alterado, d.versao))
+				.isInstanceOf(AdempiereException.class).hasMessageContaining("XSD");
+	}
+
+	@Test
+	void exigeDestinatarioNaVersao102() {
+		DPSData d = dadosBasicos();
+		d.versao = "1.02";
+		assertThatThrownBy(() -> ValidadorNacional.validarDps(DPSXmlWriter.toXml(d), d.versao))
+				.isInstanceOf(AdempiereException.class);
+	}
+
+	@Test
+	void preservaVersaoAnteriorEValidaChaveAlfanumerica() {
+		assertThat(ValidadorNacional.versao(null)).isEqualTo("1.01");
+		assertThatThrownBy(() -> ValidadorNacional.versao("1.03")).isInstanceOf(AdempiereException.class);
+		String chave = "2".repeat(45) + "ABCD0";
+		assertThat(ValidadorNacional.chaveValida(chave, "1.02")).isTrue();
+		assertThat(ValidadorNacional.chaveValida(chave, "1.01")).isFalse();
+		assertThat(ValidadorNacional.chaveValida("X" + chave.substring(1), "1.02")).isFalse();
+	}
+
+	@Test
+	void leClassificacaoDaNotaEValidaIndicadorDaOperacao() throws Exception {
+		MLBRNFS nota = mock(MLBRNFS.class);
+		var detalhes = mock(MLBRDocLineDetails.class);
+		var linha = mock(MLBRDocLineIBSCBS.class);
+		var cst = mock(I_LBR_CST_IBSCBS.class);
+		var classe = mock(I_LBR_ClassTrib_IBSCBS.class);
+		var indicador = mock(MRefList.class);
+		var builder = new DPSXmlBuilder(nota, "1.02");
+		var metodo = DPSXmlBuilder.class.getDeclaredMethod("preencherIBSCBS", DPSData.class, MLBRDocLineDetails.class);
+		metodo.setAccessible(true);
+		DPSData dados = dadosBasicos();
+		dados.versao = "1.02";
+		when(nota.getDateDoc()).thenReturn(java.sql.Timestamp.valueOf("2026-12-14 00:00:00"));
+		when(nota.getLBR_NFSeIndDest()).thenReturn("0");
+		when(nota.getLBR_NFSeIndFinal()).thenReturn("0");
+		when(linha.getLBR_CST_IBSCBS_ID()).thenReturn(1);
+		when(linha.getLBR_ClassTrib_IBSCBS_ID()).thenReturn(2);
+		when(linha.getLBR_CST_IBSCBS()).thenReturn(cst);
+		when(linha.getLBR_ClassTrib_IBSCBS()).thenReturn(classe);
+		when(cst.isActive()).thenReturn(true);
+		when(cst.getLBR_IBSCBSIndNFSe()).thenReturn("Y");
+		when(cst.getLBR_IndgIBSCBS()).thenReturn("1");
+		when(cst.getValue()).thenReturn("000");
+		when(classe.isActive()).thenReturn(true);
+		when(classe.getLBR_CST_IBSCBS_ID()).thenReturn(1);
+		when(classe.getValue()).thenReturn("000001");
+		when(indicador.isActive()).thenReturn(true);
+		try (var impostos = mockStatic(MLBRDocLineIBSCBS.class);
+				var lista = mockStatic(MRefList.class)) {
+			impostos.when(() -> MLBRDocLineIBSCBS.getOfDetails(detalhes)).thenReturn(new MLBRDocLineIBSCBS[] { linha });
+			lista.when(() -> MRefList.get(null, X_LBR_NFS.LBR_NFSEINDOP_AD_Reference_ID, "100301", null))
+					.thenReturn(indicador);
+			assertThatThrownBy(() -> metodo.invoke(builder, dados, detalhes))
+					.hasRootCauseMessage("Informe o indicador da operação de IBS/CBS na NFS-e.");
+			when(nota.getLBR_NFSeIndOp()).thenReturn("100301");
+			metodo.invoke(builder, dados, detalhes);
+			assertThat(dados.cst).isEqualTo("000");
+			assertThat(dados.cClassTrib).isEqualTo("000001");
+			assertThat(dados.cIndOp).isEqualTo("100301");
+			ValidadorNacional.validarDps(DPSXmlWriter.toXml(dados), dados.versao);
+			when(cst.getLBR_IndgIBSCBS()).thenReturn("0");
+			assertThatThrownBy(() -> metodo.invoke(builder, dados, detalhes))
+					.hasRootCauseMessage("Não informe o indicador da operação para esta CST de IBS/CBS.");
+			when(cst.getLBR_IBSCBSIndNFSe()).thenReturn("N");
+			assertThatThrownBy(() -> metodo.invoke(builder, dados, detalhes))
+					.hasRootCauseMessage("Selecione uma CST de IBS/CBS habilitada para NFS-e.");
+			when(nota.getLBR_NFSeIndDest()).thenReturn("1");
+			assertThatThrownBy(() -> metodo.invoke(builder, dados, detalhes))
+					.hasRootCauseMessage("A emissão para destinatário diferente do tomador ainda não é suportada.");
+		}
 	}
 
 	static DPSData dadosBasicos() {

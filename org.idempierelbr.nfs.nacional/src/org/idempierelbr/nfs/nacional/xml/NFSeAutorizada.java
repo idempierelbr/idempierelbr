@@ -37,10 +37,13 @@ public record NFSeAutorizada(String numero, String substituida) {
 		if (!"NFSe".equals(raiz.getLocalName()) || !DPSXmlWriter.NAMESPACE.equals(raiz.getNamespaceURI()))
 			throw divergencia();
 		Element nota = filho(raiz, "infNFSe", true);
-		if (chave == null || !chave.matches("[0-9]{50}") || !("NFS" + chave).equals(nota.getAttribute("Id")))
+		String versao = raiz.getAttribute("versao");
+		if (!ValidadorNacional.chaveValida(chave, versao) || !("NFS" + chave).equals(nota.getAttribute("Id")))
 			throw divergencia();
 		Element dps = filho(filho(nota, "DPS", true), "infDPS", true);
 		if (esperada != null) {
+			if (!esperada.versao.equals(((Element) dps.getParentNode()).getAttribute("versao")))
+				throw divergencia();
 			Element local = filho(lerXml(DPSXmlWriter.toXml(esperada)).getDocumentElement(), "infDPS", true);
 			if (!local.getAttribute("Id").equals(dps.getAttribute("Id")) || !mesmoConteudo(local, dps))
 				throw divergencia();
@@ -48,7 +51,7 @@ public record NFSeAutorizada(String numero, String substituida) {
 		String numero = filho(nota, "nNFSe", true).getTextContent().trim();
 		Element subst = filho(dps, "subst", false);
 		String original = subst == null ? null : filho(subst, "chSubstda", true).getTextContent().trim();
-		if (!numero.matches("[0-9]+") || (original != null && !original.matches("[0-9]{50}")))
+		if (!numero.matches("[0-9]+") || (original != null && !ValidadorNacional.chaveValida(original, versao)))
 			throw divergencia();
 		return new NFSeAutorizada(numero, original);
 	}
