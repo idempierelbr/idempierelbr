@@ -4,6 +4,7 @@ import java.util.Properties;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
+import java.util.concurrent.TimeoutException;
 
 import org.adempiere.exceptions.AdempiereException;
 import org.compiere.process.ProcessInfoParameter;
@@ -54,7 +55,12 @@ public class ProcPrintDANFE extends SvrProcess {
 			if (!consultar && processUI != null) {
 				CompletableFuture<Boolean> resposta = new CompletableFuture<>();
 				processUI.ask("Consultar a situação na Sefin antes de imprimir o DANFSe?", resposta::complete);
-				consultar = Boolean.TRUE.equals(resposta.get(90, TimeUnit.SECONDS));
+				
+				try {
+					consultar = Boolean.TRUE.equals(resposta.get(90, TimeUnit.SECONDS));
+				} catch (TimeoutException e) {
+					log.warning("Sem resposta. Imprimindo sem consultar a Sefin.");
+				}
 			}
 		}
 		imprimir(nota, config, consultar);
