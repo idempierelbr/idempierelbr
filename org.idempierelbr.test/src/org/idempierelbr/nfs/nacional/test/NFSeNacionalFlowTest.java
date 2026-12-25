@@ -9,9 +9,12 @@ import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.Properties;
 
@@ -116,7 +119,7 @@ class NFSeNacionalFlowTest {
 								.thenReturn(resposta))) {
 			dadosDps.when(() -> DPSXmlBuilder.getAmbiente(nota)).thenReturn("2");
 			dadosDps.when(() -> DPSXmlBuilder.getPrestador(nota)).thenReturn(prestador);
-			dadosDps.when(() -> DPSXmlBuilder.digits("12345678000195")).thenReturn("12345678000195");
+			dadosDps.when(() -> DPSXmlBuilder.cnpj("12345678000195")).thenReturn("12345678000195");
 			webservices.when(() -> MLBRNFSeWS.getWS(nullable(Properties.class), eq(config), eq("2"),
 					nullable(String.class)))
 					.thenReturn(ws);
@@ -176,6 +179,90 @@ class NFSeNacionalFlowTest {
 			verify(clientes.constructed().get(0)).getEvento(URL, CHAVE, "105102", 1);
 			anexos.verify(() -> AttachmentUtil.put(eq(nota), eq("Evento-Cancelamento-" + CHAVE + ".xml"), any(byte[].class)));
 		}
+	}
+
+	@Test
+	void cnpjPreservaLetrasERejeitaFormatoInvalido() {
+		assertThat(DPSXmlBuilder.cnpj("12.ABC.345/01DE-35")).isEqualTo("12ABC34501DE35");
+		assertThat(DPSXmlBuilder.cnpj("12abc34501de35")).isEqualTo("12ABC34501DE35");
+		assertThat(DPSXmlBuilder.cnpj("12.345.678/0001-95")).isEqualTo("12345678000195");
+		assertThat(DPSXmlBuilder.cnpj("12ABC34501DEAB")).isEmpty();
+		assertThat(DPSXmlBuilder.cnpj("123")).isEmpty();
+		assertThat(DPSXmlBuilder.cnpj(null)).isEmpty();
+	}
+
+	@Test
+	void cancelamentoSemRespostaConfirmaPeloEvento() throws Exception {
+		var consulta = new AdnHttpClient.Response(200, evento("101101"));
+		MLBRNFS nota = cancelar(null, consulta, null);
+		verify(nota).setLBR_NFSeStatus(X_LBR_NFS.LBR_NFSESTATUS_Cancelado);
+		verify(nota).saveEx();
+	}
+
+	@Test
+	void cancelamentoSemRespostaESemEventoMantemSituacao() throws Exception {
+		var consulta = new AdnHttpClient.Response(404, "");
+		MLBRNFS nota = cancelar(null, consulta, "Cancelamento sem confirmação");
+		verify(nota, never()).setLBR_NFSeStatus(anyString());
+		verify(nota, never()).saveEx();
+	}
+
+	@Test
+	void cancelamentoRecusadoComEventoRegistradoAtualizaNota() throws Exception {
+		var recusa = new AdnHttpClient.Response(400, "{}");
+		var consulta = new AdnHttpClient.Response(200, evento("101101"));
+		MLBRNFS nota = cancelar(recusa, consulta, null);
+		verify(nota).setLBR_NFSeStatus(X_LBR_NFS.LBR_NFSESTATUS_Cancelado);
+	}
+
+	/** Executa o cancelamento; envio nulo simula a perda da resposta. */
+	private static MLBRNFS cancelar(AdnHttpClient.Response envio, AdnHttpClient.Response consulta,
+			String erroEsperado) throws Exception {
+		MLBRNFS nota = mock(MLBRNFS.class);
+		MLBRNFSConfig config = mock(MLBRNFSConfig.class);
+		MLBRNFSeWS ws = mock(MLBRNFSeWS.class);
+		MOrgInfo orgInfo = mock(MOrgInfo.class);
+		MBPartner prestador = mock(MBPartner.class);
+		when(nota.getLBR_NFSeID()).thenReturn(CHAVE);
+		when(nota.getLBR_NFSeStatus()).thenReturn(X_LBR_NFS.LBR_NFSESTATUS_Normal);
+		when(nota.getLBR_NFSeCancelMotivo()).thenReturn("1");
+		when(nota.getLBR_JustificativaCancelamentoNFS()).thenReturn("Erro na emissão do documento fiscal");
+		when(nota.getNFSConfig()).thenReturn(config);
+		when(ws.getURL()).thenReturn(URL);
+		when(prestador.get_ValueAsString("LBR_CNPJ")).thenReturn("12345678000195");
+
+		try (var webservices = mockStatic(MLBRNFSeWS.class);
+				var dados = mockStatic(DPSXmlBuilder.class);
+				var orgs = mockStatic(MOrgInfo.class);
+				var assinaturas = mockStatic(AssinaturaDigital.class);
+				var anexos = mockStatic(AttachmentUtil.class);
+				var clientes = mockConstruction(AdnHttpClient.class, (cliente, contexto) -> {
+					if (envio == null)
+						when(cliente.postEvento(anyString(), anyString(), anyString()))
+								.thenThrow(new IOException("timeout"));
+					else
+						when(cliente.postEvento(anyString(), anyString(), anyString())).thenReturn(envio);
+					when(cliente.getEvento(URL, CHAVE, "101101", 1)).thenReturn(consulta);
+				})) {
+			dados.when(() -> DPSXmlBuilder.getAmbiente(nota)).thenReturn("2");
+			dados.when(() -> DPSXmlBuilder.getPrestador(nota)).thenReturn(prestador);
+			dados.when(() -> DPSXmlBuilder.cnpj("12345678000195")).thenReturn("12345678000195");
+			webservices.when(() -> MLBRNFSeWS.getWS(nullable(Properties.class), eq(config), eq("2"),
+					nullable(String.class))).thenReturn(ws);
+			orgs.when(() -> MOrgInfo.get(nullable(Properties.class), eq(0), nullable(String.class)))
+					.thenReturn(orgInfo);
+			assinaturas.when(() -> AssinaturaDigital.Assinar(any(StringBuilder.class), eq(orgInfo),
+					eq(AssinaturaDigital.PEDIDO_EVENTO_NFSE)))
+					.thenReturn(new StringBuilder("<PEDIDO_ASSINADO/>"));
+
+			if (erroEsperado == null)
+				invocar("cancelNFSe", nota);
+			else
+				assertThatThrownBy(() -> invocar("cancelNFSe", nota))
+						.isInstanceOf(InvocationTargetException.class)
+						.hasStackTraceContaining(erroEsperado);
+		}
+		return nota;
 	}
 
 	// Assinatura estrutural sintética para validar o envelope contra o XSD.

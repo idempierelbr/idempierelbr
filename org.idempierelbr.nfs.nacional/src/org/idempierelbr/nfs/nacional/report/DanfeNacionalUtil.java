@@ -274,8 +274,8 @@ public class DanfeNacionalUtil {
 
 	/** CNPJ ou CPF com máscara */
 	private static String doc(String cnpj, String cpf) {
-		if (cnpj != null && cnpj.matches("\\d{14}"))
-			return cnpj.replaceFirst("(\\d{2})(\\d{3})(\\d{3})(\\d{4})(\\d{2})", "$1.$2.$3/$4-$5");
+		if (cnpj != null && cnpj.matches("[0-9A-Z]{12}\\d{2}"))
+			return cnpj.replaceFirst("([0-9A-Z]{2})([0-9A-Z]{3})([0-9A-Z]{3})([0-9A-Z]{4})(\\d{2})", "$1.$2.$3/$4-$5");
 		if (cpf != null && cpf.matches("\\d{11}"))
 			return cpf.replaceFirst("(\\d{3})(\\d{3})(\\d{3})(\\d{2})", "$1.$2.$3-$4");
 		return first(cnpj, cpf);

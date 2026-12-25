@@ -135,7 +135,7 @@ public class NFSeNacional implements INFSe {
 		d.chNFSe = chave;
 
 		MBPartner prestador = DPSXmlBuilder.getPrestador(m_nfs);
-		String cnpj = DPSXmlBuilder.digits(prestador.get_ValueAsString("LBR_CNPJ"));
+		String cnpj = DPSXmlBuilder.cnpj(prestador.get_ValueAsString("LBR_CNPJ"));
 		if (cnpj.length() == 14)
 			d.cnpjAutor = cnpj;
 		else {
@@ -151,17 +151,50 @@ public class NFSeNacional implements INFSe {
 				AssinaturaDigital.PEDIDO_EVENTO_NFSE).toString();
 
 		AdnHttpClient client = new AdnHttpClient(m_nfs.getCtx(), m_nfs.getAD_Org_ID());
-		AdnHttpClient.Response resp = client.postEvento(ws.getURL(), chave, signed);
+		AdnHttpClient.Response resp;
+		try {
+			resp = client.postEvento(ws.getURL(), chave, signed);
+		} catch (IOException e) {
+			log.warning("Falha de comunicação ao cancelar a nota " + m_nfs.get_ID() + ". Consultando o evento.");
+			if (recoverCancelamento(m_nfs, client, ws.getURL(), chave, d.tpAmb))
+				return;
+			throw new Exception("Cancelamento sem confirmação. Tente novamente em alguns instantes.");
+		}
 
-		if (!resp.isSuccess())
+		if (!resp.isSuccess()) {
+			// O evento pode já ter sido registrado em uma tentativa anterior.
+			if (recoverCancelamento(m_nfs, client, ws.getURL(), chave, d.tpAmb))
+				return;
 			throw new Exception("Sefin Nacional rejeitou o cancelamento (" + resp.diagnostico() + ").");
+		}
 
-		String evento = EventoRegistrado.conferir(resp.body, chave, EventoXmlWriter.COD_EVENTO_CANCELAMENTO, d.tpAmb);
-		m_nfs.setLBR_NFSeStatus(X_LBR_NFS.LBR_NFSESTATUS_Cancelado);
-		m_nfs.saveEx();
-		anexarEvento(m_nfs, evento);
+		confirmarCancelamento(m_nfs, resp, chave, d.tpAmb);
+	}
 
-		log.info("Cancelamento confirmado para a nota " + m_nfs.get_ID());
+	/** Confirma o cancelamento somente se o evento estiver registrado na Sefin. */
+	private boolean recoverCancelamento(MLBRNFS nota, AdnHttpClient client, String url, String chave,
+			String ambiente) throws Exception {
+		AdnHttpClient.Response consulta;
+		try {
+			consulta = client.getEvento(url, chave, EventoXmlWriter.COD_EVENTO_CANCELAMENTO, 1);
+		} catch (IOException e) {
+			return false;
+		}
+		if (!consulta.isSuccess())
+			return false;
+		confirmarCancelamento(nota, consulta, chave, ambiente);
+		return true;
+	}
+
+	private void confirmarCancelamento(MLBRNFS nota, AdnHttpClient.Response resposta, String chave,
+			String ambiente) throws Exception {
+		String evento = EventoRegistrado.conferir(resposta.body, chave, EventoXmlWriter.COD_EVENTO_CANCELAMENTO,
+				ambiente);
+		nota.setLBR_NFSeStatus(X_LBR_NFS.LBR_NFSESTATUS_Cancelado);
+		nota.saveEx();
+		anexarEvento(nota, evento);
+
+		log.info("Cancelamento confirmado para a nota " + nota.get_ID());
 	}
 
 	@Override

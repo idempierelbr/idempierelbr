@@ -20,6 +20,7 @@ import org.compiere.model.MProduct;
 import org.compiere.model.MRefList;
 import org.compiere.model.MSysConfig;
 import org.compiere.model.PO;
+import org.idempierelbr.base.util.TextUtil;
 import org.idempierelbr.base.model.MLBRDocLineIBSCBS;
 import org.idempierelbr.base.model.X_LBR_CST_IBSCBS;
 import org.idempierelbr.base.model.X_LBR_ClassTrib_IBSCBS;
@@ -98,7 +99,7 @@ public class DPSXmlBuilder {
 				"Prestador");
 
 		MBPartner prestador = getPrestador(nfs);
-		String cnpj = digits(prestador.get_ValueAsString("LBR_CNPJ"));
+		String cnpj = cnpj(prestador.get_ValueAsString("LBR_CNPJ"));
 		String cpf = digits(prestador.get_ValueAsString("LBR_CPF"));
 		String inscricaoPrestador;
 		String tipoInscricao;
@@ -168,7 +169,7 @@ public class DPSXmlBuilder {
 	private void fillTomador(DPSData d) {
 
 		MBPartner bp = new MBPartner(nfs.getCtx(), nfs.getC_BPartner_ID(), nfs.get_TrxName());
-		String cnpj = digits(bp.get_ValueAsString("LBR_CNPJ"));
+		String cnpj = cnpj(bp.get_ValueAsString("LBR_CNPJ"));
 		String cpf = digits(bp.get_ValueAsString("LBR_CPF"));
 
 		if (cnpj.length() == 14)
@@ -484,6 +485,15 @@ public class DPSXmlBuilder {
 
 	private static String money(BigDecimal v) {
 		return v.setScale(2, RoundingMode.HALF_UP).toPlainString();
+	}
+
+	/**
+	 * CNPJ sem máscara, numérico ou alfanumérico (12 posições [0-9A-Z] e 2
+	 * dígitos verificadores). Retorna vazio se o formato for inválido.
+	 */
+	public static String cnpj(String s) {
+		String valor = TextUtil.removeCNPJMask(s).trim();
+		return valor.matches("[0-9A-Z]{12}[0-9]{2}") ? valor : "";
 	}
 
 	public static String digits(String s) {
