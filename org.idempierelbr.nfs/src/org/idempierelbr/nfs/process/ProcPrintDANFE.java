@@ -1,17 +1,21 @@
 package org.idempierelbr.nfs.process;
 
 import java.util.Properties;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
+import java.util.concurrent.TimeoutException;
 
 import org.adempiere.exceptions.AdempiereException;
 import org.compiere.process.ProcessInfoParameter;
 import org.compiere.process.SvrProcess;
 import org.idempierelbr.base.model.MLBRNFS;
+import org.idempierelbr.base.model.MLBRNFSConfig;
 import org.idempierelbr.nfs.factory.INFSe;
 import org.idempierelbr.nfs.util.NFSUtils;
 
 /**
- * Process to print DANFE of NFS
+ * Gera o DANFE da NFS-e e permite consultar a nota nacional antes da impressão.
  *
  * @author pablo 21/06/2016 pblobp@gmail.com
  */
@@ -40,52 +44,46 @@ public class ProcPrintDANFE extends SvrProcess {
 	protected String doIt() throws Exception {
 
 		if (getRecord_ID() < 1)
-			throw new AdempiereException("Lote inválido");
+			throw new AdempiereException("Selecione uma NFS-e.");
 
-		// send rps
-		process(getCtx(), getRecord_ID(), get_TrxName());
-
-		return "Lote enviado com sucesso!";
-	} // doIt
-
-	/**
-	 * Send Sync NFS
-	 * 
-	 * @param ctx
-	 * @param LBR_NFSLot_ID
-	 * @param trxName
-	 * @throws Exception
-	 */
-	public static void process(Properties ctx, int LBR_NFS_ID, String trxName)
-			throws Exception {
-
-		// lot
-		MLBRNFS nfs = new MLBRNFS(ctx, LBR_NFS_ID, trxName);
-
-		//
-		if (!nfs.getDocStatus().equals(MLBRNFS.DOCSTATUS_Completed))
-			throw new AdempiereException("NFS-e inválida!");
-
-		if (!nfs.hasImmutableStatus())
-			throw new AdempiereException("Estado da NFS-e é inválido!");
-
-		//
-		String nfsModel = nfs.getNFSConfig().getLBR_NFSModel();
-
-		// check nfs model
-		if (nfsModel != null) {
-
-			// get instance
-			INFSe nfsInstance = NFSUtils.getNFSeInstance(nfsModel);
-			if (nfsInstance == null) {
-				throw new AdempiereException(
-						"Plugin não encontrado para para o modelo de NFS-e "
-								+ nfsModel);
+		MLBRNFS nota = new MLBRNFS(getCtx(), getRecord_ID(), get_TrxName());
+		boolean consultar = false;
+		MLBRNFSConfig config = nota.getNFSConfig();
+		if (config != null && MLBRNFSConfig.NFS_MODEL_NACIONAL.equals(config.getLBR_NFSModel())
+				&& nota.isLBR_IsDocIssuedByOrg() && MLBRNFS.DOCSTATUS_Completed.equals(nota.getDocStatus())) {
+			consultar = !nota.hasImmutableStatus();
+			if (!consultar && processUI != null) {
+				CompletableFuture<Boolean> resposta = new CompletableFuture<>();
+				processUI.ask("Consultar a situação na Sefin antes de imprimir o DANFSe?", resposta::complete);
+				
+				try {
+					consultar = Boolean.TRUE.equals(resposta.get(90, TimeUnit.SECONDS));
+				} catch (TimeoutException e) {
+					log.warning("Sem resposta. Imprimindo sem consultar a Sefin.");
+				}
 			}
-
-			// process 
-			nfsInstance.printDANFE(nfs);
 		}
+		imprimir(nota, config, consultar);
+		return consultar ? "NFS-e consultada e DANFSe gerado." : "DANFE gerado.";
 	}
 
-} // CNABGenerate
+	public static void process(Properties ctx, int LBR_NFS_ID, String trxName) throws Exception {
+		MLBRNFS nota = new MLBRNFS(ctx, LBR_NFS_ID, trxName);
+		imprimir(nota, nota.getNFSConfig(), false);
+	}
+
+	private static void imprimir(MLBRNFS nota, MLBRNFSConfig config, boolean consultar) throws Exception {
+		if (!MLBRNFS.DOCSTATUS_Completed.equals(nota.getDocStatus())
+				|| (!consultar && !nota.hasImmutableStatus()))
+			throw new AdempiereException("Estado da NFS-e inválido para impressão.");
+
+		if (config == null || config.getLBR_NFSModel() == null)
+			throw new AdempiereException("Configure o modelo de NFS-e no tipo de documento.");
+		INFSe emissor = NFSUtils.getNFSeInstance(config.getLBR_NFSModel());
+		if (emissor == null)
+			throw new AdempiereException("Plugin não encontrado para o modelo de NFS-e " + config.getLBR_NFSModel());
+		if (consultar)
+			emissor.queryNFSeByRPS(nota);
+		emissor.printDANFE(nota);
+	}
+}

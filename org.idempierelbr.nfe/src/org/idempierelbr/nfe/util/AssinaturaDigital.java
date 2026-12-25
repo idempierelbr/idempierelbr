@@ -85,6 +85,19 @@ public class AssinaturaDigital {
 	 * correcao no meio de um MDF-e.
 	 */
 	public static final String EVENTO_MDFE = "10";
+	
+	/** DPS - NFS-e Nacional */
+	public static final String DPS = "11";
+
+	/**
+	 * Pedido de registro de evento da NFS-e Nacional (cancelamento etc.).
+	 * <p>
+	 * Assina a tag {@code infPedReg}, que e' o que o contribuinte envia: o
+	 * {@code infEvento} e' montado pela Sefin Nacional e devolvido na resposta.
+	 * A {@code Signature} fica como ultimo filho de {@code pedRegEvento}, logo
+	 * depois do {@code infPedReg}, como pede o TCPedRegEvt.
+	 */
+	public static final String PEDIDO_EVENTO_NFSE = "12";
 
 	/** Algoritmos */
 	private static final String C14N_TRANSFORM_METHOD = "http://www.w3.org/TR/2001/REC-xml-c14n-20010315";
@@ -210,6 +223,12 @@ public class AssinaturaDigital {
 	 * @throws Exception
 	 */
 	public static StringBuilder assinarDocumento(StringBuilder xml, String docType) throws Exception {
+		return assinarDocumento(xml, docType, getChavePrivada(), cert);
+	}
+
+	/** Assina com a chave e o certificado fornecidos pelo fluxo de carregamento. */
+	private static StringBuilder assinarDocumento(StringBuilder xml, String docType,
+			PrivateKey chavePrivada, X509Certificate certificado) throws Exception {
 		log.fine("Signing document: " + xml);
 
 		// Carrega o documento
@@ -252,7 +271,12 @@ public class AssinaturaDigital {
 			tag = "InfDeclaracaoPrestacaoServico";
 		else if (docType.equals(NFS_CABECALHO))
 			tag = "Cabecalho";
-
+		else if (docType.equals(DPS))
+		    tag = "infDPS";
+		else if (docType.equals(PEDIDO_EVENTO_NFSE))
+			tag = "infPedReg";
+		
+		
 		//
 		Reference r = null;
 
@@ -280,11 +304,11 @@ public class AssinaturaDigital {
 
 		KeyInfoFactory kif = sig.getKeyInfoFactory();
 		List<X509Certificate> x509Content = new ArrayList<X509Certificate>();
-		x509Content.add(cert);
+		x509Content.add(certificado);
 		X509Data xd = kif.newX509Data(x509Content);
 		KeyInfo ki = kif.newKeyInfo(Collections.singletonList(xd));
 		
-		DOMSignContext dsc = new DOMSignContext(getChavePrivada(), doc.getDocumentElement());
+		DOMSignContext dsc = new DOMSignContext(chavePrivada, doc.getDocumentElement());
 		
 		XMLSignature signature = sig.newXMLSignature(si, ki);
 		signature.sign(dsc);

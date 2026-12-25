@@ -266,6 +266,12 @@ schemas do pacote de liberação **PL_010h v1.03** do Portal da NF-e:
   Fiscal de Serviço** por município (web service, credenciais, ambiente).
 - Processos de **Transmitir**, **Consultar Lote**, **Cancelar**, **Imprimir
   DANFE** e **Enviar por e-Mail**.
+- No **padrão nacional**, use **Imprimir DANFE** para consultar a situação
+  na Sefin antes de gerar o PDF. Se o envio ficou sem confirmação e a nota
+  ainda não tem chave, o processo busca a autorização pela DPS sem retransmiti-la.
+- O plugin `org.idempierelbr.nfs.nacional` gera DPS regulares nos leiautes
+  1.01 e 1.02. Consulte a [configuração da NFS-e nacional](docs/nfse-nacional.md)
+  para escolher a versão do serviço e informar os indicadores de IBS/CBS.
 - Estrutura no padrão **ABRASF**: a integração com o provedor do município entra
   por `INFSeFactory`, em um bundle próprio, sem alterar o LBR.
 

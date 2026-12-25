@@ -17,6 +17,9 @@ public class MLBRNFSConfig extends X_LBR_NFSConfig {
 	 */
 	private static final long serialVersionUID = 374548022810199104L;
 
+	/** Código da NFS-e Padrão Nacional na referência LBR_NFSModel. */
+	public static final String NFS_MODEL_NACIONAL = "04";
+
 	/**
 	 * @param ctx
 	 * @param LBR_NFSConfig_ID
