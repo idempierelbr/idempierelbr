@@ -12,4 +12,3 @@ INSERT INTO t_alter_column values('lbr_nfs','LBR_NFSeSubstituida','VARCHAR(50)',
 -- 23 de dez. de 2026 16:12:12 BRT
 UPDATE AD_Field SET DisplayLogic='@SQL=SELECT 1 FROM dual WHERE ''@LBR_NFSeSubstituida:~@''<>''~'' OR EXISTS (SELECT 1 FROM C_DocType d JOIN LBR_NFSConfig c ON c.LBR_NFSConfig_ID=d.LBR_NFSConfig_ID WHERE d.C_DocType_ID=@C_DocTypeTarget_ID:0@ AND c.LBR_NFSModel=''04'')', DisplayLength=50, IsReadOnly='N', ReadOnlyLogic='@SQL=!SELECT 1 FROM C_DocType d JOIN LBR_NFSConfig c ON c.LBR_NFSConfig_ID=d.LBR_NFSConfig_ID WHERE d.C_DocType_ID=@C_DocTypeTarget_ID:0@ AND c.LBR_NFSModel=''04''',Updated=TO_TIMESTAMP('2026-12-23 16:12:12','YYYY-MM-DD HH24:MI:SS'),UpdatedBy=100 WHERE AD_Field_ID=801024
 ;
-

@@ -28,4 +28,3 @@ INSERT INTO AD_Ref_List (AD_Ref_List_ID,Name,AD_Reference_ID,Value,AD_Client_ID,
 -- 23 de dez. de 2026 16:14:32 BRT
 INSERT INTO AD_Ref_List (AD_Ref_List_ID,Name,AD_Reference_ID,Value,AD_Client_ID,AD_Org_ID,IsActive,Created,CreatedBy,Updated,UpdatedBy,EntityType,AD_Ref_List_UU) VALUES (800667,'Outros',800150,'99',0,0,'Y',TO_TIMESTAMP('2026-12-23 16:14:31','YYYY-MM-DD HH24:MI:SS'),100,TO_TIMESTAMP('2026-12-23 16:14:31','YYYY-MM-DD HH24:MI:SS'),100,'LBR','01a2a453-9c28-72bd-90d6-c775209c3265')
 ;
-

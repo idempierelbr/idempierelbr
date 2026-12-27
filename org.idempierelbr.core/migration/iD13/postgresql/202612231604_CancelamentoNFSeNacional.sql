@@ -10,7 +10,7 @@ INSERT INTO AD_Column (AD_Column_ID,Version,Name,AD_Table_ID,ColumnName,FieldLen
 ;
 
 -- 23 de dez. de 2026 10:20:00 BRT
-ALTER TABLE LBR_NFS ADD COLUMN LBR_JustificativaCancelamentoNFS VARCHAR(255) DEFAULT NULL 
+ALTER TABLE LBR_NFS ADD COLUMN LBR_JustificativaCancelamentoNFS VARCHAR(255) DEFAULT NULL
 ;
 
 -- 23 de dez. de 2026 10:26:00 BRT
@@ -42,7 +42,7 @@ INSERT INTO AD_Column (AD_Column_ID,Version,Name,AD_Table_ID,ColumnName,FieldLen
 ;
 
 -- 23 de dez. de 2026 16:03:08 BRT
-ALTER TABLE LBR_NFS ADD COLUMN LBR_NFSeCancelMotivo CHAR(1) DEFAULT NULL 
+ALTER TABLE LBR_NFS ADD COLUMN LBR_NFSeCancelMotivo CHAR(1) DEFAULT NULL
 ;
 
 

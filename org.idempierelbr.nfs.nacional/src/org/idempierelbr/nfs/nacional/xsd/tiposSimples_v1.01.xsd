@@ -57,8 +57,8 @@
   <xs:simpleType name="TSTipoAmbiente">
     <xs:annotation>
       <xs:documentation>
-        Tipos de ambiente do Sistema Nacional NFS-e: 
-        1 - Produção; 
+        Tipos de ambiente do Sistema Nacional NFS-e:
+        1 - Produção;
         2 - Homologação;
       </xs:documentation>
     </xs:annotation>
@@ -684,7 +684,7 @@
         19 - REIDI;
         20 - REPENEC;
         21 - REPES;
-        22 - RETAERO; 
+        22 - RETAERO;
         23 - RETID;
         24 - Royalties, Assistência Técnica, Científica e Assemelhados;
         25 - Serviços de avaliação da conformidade vinculados aos Acordos da OMC;
@@ -960,8 +960,8 @@
         Identificador do benefício parametrizado pelo município.
 
         Trata-se de um identificador único que foi gerado pelo Sistema Nacional no momento em que o município de incidência do ISSQN incluiu o benefício no sistema.
-        
-        Critério de formação do número de identificação de parâmetros municipais:   
+
+        Critério de formação do número de identificação de parâmetros municipais:
         7 dígitos - posição 1 a 7: número identificador do Município, conforme código IBGE;
         2 dígitos - posições 8 e 9 : número identificador do tipo de parametrização (01-legislação, 02-regimes especiais, 03-retenções, 04-outros benefícios);
         5 dígitos - posição 10 a 14 : número sequencial definido pelo sistema quando do registro específico do parâmetro dentro do tipo de parametrização no sistema;
@@ -1101,7 +1101,7 @@
             Identificação da Imunidade do ISSQN – somente para o caso de Imunidade.
 
             Tipos de Imunidades:
-            
+
             0 - Imunidade (tipo não informado na nota de origem);
             1 - Patrimônio, renda ou serviços, uns dos outros (CF88, Art 150, VI, a);
             2 - Templos de qualquer culto (CF88, Art 150, VI, b);
@@ -1140,7 +1140,7 @@
     <xs:annotation>
       <xs:documentation>
         Código de Situação Tributária do PIS/COFINS (CST):
-        00 - Nenhum;      
+        00 - Nenhum;
         01 - Operação Tributável com Alíquota Básica;
         02 - Operação Tributável com Alíquota Diferenciada;
         03 - Operação Tributável com Alíquota por Unidade de Medida de Produto;
@@ -1721,7 +1721,7 @@
       <xs:enumeration value="4"/>
       <xs:enumeration value="5"/>
     </xs:restriction>
-  </xs:simpleType>  
+  </xs:simpleType>
   <xs:simpleType name="TSRTCTpEnteGov">
     <xs:annotation>
       <xs:documentation>
@@ -1762,9 +1762,9 @@
         objeto de reembolso, repasse ou ressarcimento pelo recebedor, já tributados e aqui referenciados
         01 - Repasse de remuneração por intermediação de imóveis a demais corretores envolvidos na operação;
         02 - Repasse de valores a fornecedor relativo a fornecimento intermediado por agência de turismo;
-        03 - Reembolso ou ressarcimento recebido por agência de propaganda e publicidade por valores pagos relativos 
+        03 - Reembolso ou ressarcimento recebido por agência de propaganda e publicidade por valores pagos relativos
              a serviços de produção externa por conta e ordem de terceiro;
-        04 - Reembolso ou ressarcimento recebido por agência de propaganda e publicidade por valores pagos relativos 
+        04 - Reembolso ou ressarcimento recebido por agência de propaganda e publicidade por valores pagos relativos
              a serviços de mídia por conta e ordem de terceiro;
         99 - Outros reembolsos ou ressarcimentos recebidos por valores pagos relativos a operações por conta e ordem de terceiro;
       </xs:documentation>

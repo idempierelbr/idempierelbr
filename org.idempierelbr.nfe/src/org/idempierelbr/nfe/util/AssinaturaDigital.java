@@ -85,7 +85,7 @@ public class AssinaturaDigital {
 	 * correcao no meio de um MDF-e.
 	 */
 	public static final String EVENTO_MDFE = "10";
-	
+
 	/** DPS - NFS-e Nacional */
 	public static final String DPS = "11";
 
@@ -275,8 +275,8 @@ public class AssinaturaDigital {
 		    tag = "infDPS";
 		else if (docType.equals(PEDIDO_EVENTO_NFSE))
 			tag = "infPedReg";
-		
-		
+
+
 		//
 		Reference r = null;
 

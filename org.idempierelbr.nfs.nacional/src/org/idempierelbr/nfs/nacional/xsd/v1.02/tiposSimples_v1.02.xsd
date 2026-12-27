@@ -61,8 +61,8 @@
   <xs:simpleType name="TSTipoAmbiente">
     <xs:annotation>
       <xs:documentation>
-        Tipos de ambiente do Sistema Nacional NFS-e: 
-        1 - Produção; 
+        Tipos de ambiente do Sistema Nacional NFS-e:
+        1 - Produção;
         2 - Homologação;
       </xs:documentation>
     </xs:annotation>
@@ -690,7 +690,7 @@
         19 - REIDI;
         20 - REPENEC;
         21 - REPES;
-        22 - RETAERO; 
+        22 - RETAERO;
         23 - RETID;
         24 - Royalties, Assistência Técnica, Científica e Assemelhados;
         25 - Serviços de avaliação da conformidade vinculados aos Acordos da OMC;
@@ -1134,7 +1134,7 @@
 				Identificação da Imunidade do ISSQN – somente para o caso de Imunidade.
 
             Tipos de Imunidades:
-            
+
             0 - Imunidade (tipo não informado na nota de origem);
             1 - Patrimônio, renda ou serviços, uns dos outros (CF88, Art 150, VI, a);
             2 - Templos de qualquer culto (CF88, Art 150, VI, b);
@@ -1173,7 +1173,7 @@
     <xs:annotation>
       <xs:documentation>
         Código de Situação Tributária do PIS/COFINS (CST):
-        00 - Nenhum;      
+        00 - Nenhum;
         01 - Operação Tributável com Alíquota Básica;
         02 - Operação Tributável com Alíquota Diferenciada;
         03 - Operação Tributável com Alíquota por Unidade de Medida de Produto;
@@ -1486,7 +1486,7 @@
 		    <xs:whiteSpace value="preserve"/>
 		    <xs:pattern value="-?(0|0\.[0-9]{2}|[1-9]{1}[0-9]{0,14}(\.[0-9]{2})?)"/>
 	    </xs:restriction>
-  </xs:simpleType>	
+  </xs:simpleType>
   <xs:simpleType name="TSDec1V2">
     <xs:annotation>
       <xs:documentation>Valor decimal com 1 dígito mais 2 casas decimais</xs:documentation>
@@ -1770,7 +1770,7 @@
       <xs:enumeration value="4"/>
       <xs:enumeration value="5"/>
     </xs:restriction>
-  </xs:simpleType>  
+  </xs:simpleType>
   <xs:simpleType name="TSRTCTpEnteGov">
     <xs:annotation>
       <xs:documentation>

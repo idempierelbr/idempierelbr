@@ -63,7 +63,7 @@
             </xs:element>
           </xs:sequence>
         </xs:complexType>
-      </xs:element>      
+      </xs:element>
     </xs:sequence>
   </xs:complexType>
   <!--TIPO COMPLEXO PARA INFORMAÇÕES DE UMA PESSOA MANTIDA PELO  CADASTRO DO CNC (CNPJ,CPF)-->
@@ -152,7 +152,7 @@
       </xs:element>
     </xs:sequence>
   </xs:complexType>
-  
+
   <xs:simpleType name="TVerCNC">
     <xs:annotation>
       <xs:documentation>Tipo Versão do CNC - 1.00</xs:documentation>

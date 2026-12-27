@@ -55,7 +55,7 @@ public class ProcPrintDANFE extends SvrProcess {
 			if (!consultar && processUI != null) {
 				CompletableFuture<Boolean> resposta = new CompletableFuture<>();
 				processUI.ask("Consultar a situação na Sefin antes de imprimir o DANFSe?", resposta::complete);
-				
+
 				try {
 					consultar = Boolean.TRUE.equals(resposta.get(90, TimeUnit.SECONDS));
 				} catch (TimeoutException e) {

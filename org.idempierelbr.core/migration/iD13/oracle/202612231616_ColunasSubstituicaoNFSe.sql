@@ -13,7 +13,7 @@ INSERT INTO AD_Column (AD_Column_ID,Version,Name,AD_Table_ID,ColumnName,FieldLen
 ;
 
 -- 23 de dez. de 2026 16:16:16 BRT
-ALTER TABLE LBR_NFS ADD LBR_NFSeSubstMotivo VARCHAR2(2 CHAR) DEFAULT NULL 
+ALTER TABLE LBR_NFS ADD LBR_NFSeSubstMotivo VARCHAR2(2 CHAR) DEFAULT NULL
 ;
 
 -- 23 de dez. de 2026 16:16:40 BRT
@@ -25,6 +25,5 @@ INSERT INTO AD_Column (AD_Column_ID,Version,Name,AD_Table_ID,ColumnName,FieldLen
 ;
 
 -- 23 de dez. de 2026 16:16:41 BRT
-ALTER TABLE LBR_NFS ADD LBR_NFSeSubstJustificativa VARCHAR2(255 CHAR) DEFAULT NULL 
+ALTER TABLE LBR_NFS ADD LBR_NFSeSubstJustificativa VARCHAR2(255 CHAR) DEFAULT NULL
 ;
-

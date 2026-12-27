@@ -138,7 +138,7 @@
             Uso da Administração Tributária Municipal.
           </xs:documentation>
         </xs:annotation>
-      </xs:element>      
+      </xs:element>
       <xs:element name="IBSCBS" type="TCRTCIBSCBS" minOccurs="0">
         <xs:annotation>
           <xs:documentation>
@@ -338,8 +338,8 @@
       <xs:element name="vCalcReeRepRes" type="TSDec15V2" minOccurs="0">
         <xs:annotation>
           <xs:documentation>
-            Valor monetário (R$) total relativo ao fornecimento próprio de bens materiais ou relacionados a operações de terceiros, 
-            objeto de reembolso, repasse ou ressarcimento pelo recebedor, já tributados e aqui referenciados e que não integram 
+            Valor monetário (R$) total relativo ao fornecimento próprio de bens materiais ou relacionados a operações de terceiros,
+            objeto de reembolso, repasse ou ressarcimento pelo recebedor, já tributados e aqui referenciados e que não integram
             da base de cálculo (BC) do ISSQN, do IBS e da CBS.
           </xs:documentation>
         </xs:annotation>
@@ -1442,7 +1442,7 @@
             19 - REIDI;
             20 - REPENEC;
             21 - REPES;
-            22 - RETAERO; 
+            22 - RETAERO;
             23 - RETID;
             24 - Royalties, Assistência Técnica, Científica e Assemelhados;
             25 - Serviços de avaliação da conformidade vinculados aos Acordos da OMC;
@@ -1598,7 +1598,7 @@
         </xs:annotation>
       </xs:element>
     </xs:sequence>
-  </xs:complexType>  
+  </xs:complexType>
   <!--TIPO COMPLEXO PARA INFORMAÇÕES DE TRIBUTAÇÃO DA NFS-E-->
   <xs:complexType name="TCInfoValores">
     <xs:sequence>
@@ -1878,7 +1878,7 @@
         <xs:annotation>
           <xs:documentation>
             Identificação da Imunidade do ISSQN – somente para o caso de Imunidade.
-            Tipos de Imunidades:            
+            Tipos de Imunidades:
             0 - Imunidade (tipo não informado na nota de origem);
             1 - Patrimônio, renda ou serviços, uns dos outros (CF88, Art 150, VI, a);
             2 - Templos de qualquer culto (CF88, Art 150, VI, b);
@@ -1936,7 +1936,7 @@
             Identificador do benefício parametrizado pelo município.
 
             Trata-se de um identificador único que foi gerado pelo Sistema Nacional no momento em que o município de incidência do ISSQN incluiu o benefício no sistema.
-            
+
             Critério de formação do número de identificação de parâmetros municipais:
             7 dígitos - posição 1 a 7: número identificador do Município, conforme código IBGE;
             2 dígitos - posições 8 e 9 : número identificador do tipo de parametrização (01-legislação, 02-regimes especiais, 03-retenções, 04-outros benefícios);
@@ -2289,7 +2289,7 @@
         </xs:annotation>
       </xs:element>
     </xs:sequence>
-  </xs:complexType>  
+  </xs:complexType>
   <!--TIPO COMPLEXO INFORMAÇÕES RELATIVAS AO DESTINATÁRIO DO SERVIÇO IBSCBS-->
   <xs:complexType name="TCRTCInfoDest">
     <xs:sequence>
@@ -2390,7 +2390,7 @@
       <xs:element name="gReeRepRes" type="TCRTCInfoReeRepRes" minOccurs="0">
         <xs:annotation>
           <xs:documentation>
-            Grupo de informações relativas a valores incluídos neste documento e recebidos por motivo de estarem relacionadas 
+            Grupo de informações relativas a valores incluídos neste documento e recebidos por motivo de estarem relacionadas
             a operações de terceiros, objeto de reembolso, repasse ou ressarcimento pelo recebedor, já tributados e aqui referenciados
           </xs:documentation>
         </xs:annotation>
@@ -2410,7 +2410,7 @@
       <xs:element name="documentos" type="TCRTCListaDoc" minOccurs="1" maxOccurs="1000">
         <xs:annotation>
           <xs:documentation>
-            Grupo relativo aos documentos referenciados nos casos de reembolso, repasse e ressarcimento que serão 
+            Grupo relativo aos documentos referenciados nos casos de reembolso, repasse e ressarcimento que serão
             considerados na base de cálculo do ISSQN, do IBS e da CBS
           </xs:documentation>
         </xs:annotation>
@@ -2481,7 +2481,7 @@
       <xs:element name="tpReeRepRes" type="TSRTCTpReeRepRes">
         <xs:annotation>
           <xs:documentation>
-            Tipo de valor incluído neste documento, recebido por motivo de estarem relacionadas a operações de terceiros, 
+            Tipo de valor incluído neste documento, recebido por motivo de estarem relacionadas a operações de terceiros,
             objeto de reembolso, repasse ou ressarcimento pelo recebedor, já tributados e aqui referenciados
           </xs:documentation>
         </xs:annotation>
@@ -2489,7 +2489,7 @@
       <xs:element name="xTpReeRepRes" type="TSDesc150" minOccurs="0">
         <xs:annotation>
           <xs:documentation>
-            Descrição do reembolso ou ressarcimento quando a opção é 
+            Descrição do reembolso ou ressarcimento quando a opção é
             "99 – Outros reembolsos ou ressarcimentos recebidos por valores pagos relativos a operações por conta e ordem de terceiro"
           </xs:documentation>
         </xs:annotation>
@@ -2497,7 +2497,7 @@
       <xs:element name="vlrReeRepRes" type="TSDec15V2">
         <xs:annotation>
           <xs:documentation>
-            Valor monetário (total ou parcial, conforme documento informado) utilizado para não inclusão na base de cálculo 
+            Valor monetário (total ou parcial, conforme documento informado) utilizado para não inclusão na base de cálculo
             do ISS e do IBS e da CBS da NFS-e que está sendo emitida (R$)
           </xs:documentation>
         </xs:annotation>

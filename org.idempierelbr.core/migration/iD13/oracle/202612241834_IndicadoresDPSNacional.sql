@@ -129,7 +129,7 @@ INSERT INTO AD_Column (AD_Column_ID,Version,Name,AD_Table_ID,ColumnName,FieldLen
 ;
 
 -- 24 de dez. de 2026 18:34:36 BRT
-ALTER TABLE LBR_NFS ADD LBR_NFSeIndOp VARCHAR2(6 CHAR) DEFAULT NULL 
+ALTER TABLE LBR_NFS ADD LBR_NFSeIndOp VARCHAR2(6 CHAR) DEFAULT NULL
 ;
 
 -- 24 de dez. de 2026 18:34:36 BRT
@@ -157,7 +157,7 @@ INSERT INTO AD_Column (AD_Column_ID,Version,Name,AD_Table_ID,ColumnName,FieldLen
 ;
 
 -- 24 de dez. de 2026 18:34:39 BRT
-ALTER TABLE LBR_NFS ADD LBR_NFSeIndFinal CHAR(1) DEFAULT NULL 
+ALTER TABLE LBR_NFS ADD LBR_NFSeIndFinal CHAR(1) DEFAULT NULL
 ;
 
 -- 24 de dez. de 2026 18:34:40 BRT
@@ -185,10 +185,9 @@ INSERT INTO AD_Column (AD_Column_ID,Version,Name,AD_Table_ID,ColumnName,FieldLen
 ;
 
 -- 24 de dez. de 2026 18:34:42 BRT
-ALTER TABLE LBR_NFS ADD LBR_NFSeIndDest CHAR(1) DEFAULT NULL 
+ALTER TABLE LBR_NFS ADD LBR_NFSeIndDest CHAR(1) DEFAULT NULL
 ;
 
 -- 24 de dez. de 2026 18:34:42 BRT
 INSERT INTO AD_Field (AD_Field_ID,Name,AD_Tab_ID,AD_Column_ID,IsDisplayed,DisplayLogic,DisplayLength,SeqNo,SortNo,IsSameLine,IsHeading,IsFieldOnly,IsEncrypted,AD_Client_ID,AD_Org_ID,IsActive,Created,CreatedBy,Updated,UpdatedBy,IsReadOnly,IsCentrallyMaintained,EntityType,AD_Field_UU,IsDisplayedGrid,SeqNoGrid,XPosition,ColumnSpan,NumLines,IsQuickEntry,IsDefaultFocus,IsAdvancedField,IsQuickForm,IsHtml) VALUES (803313,'Destinatário do serviço',800043,803366,'Y','@SQL=SELECT 1 FROM C_DocType d JOIN LBR_NFSConfig c ON c.LBR_NFSConfig_ID=d.LBR_NFSConfig_ID WHERE d.C_DocType_ID=@C_DocTypeTarget_ID:0@ AND c.LBR_NFSModel=''04''',36,145,0,'N','N','N','N',0,0,'Y',TO_TIMESTAMP('2026-12-24 18:34:42','YYYY-MM-DD HH24:MI:SS'),100,TO_TIMESTAMP('2026-12-24 18:34:42','YYYY-MM-DD HH24:MI:SS'),100,'N','Y','LBR','01a2a9fa-4bfe-7701-8dcc-41835216cb72','N',650,1,5,1,'N','N','N','N','N')
 ;
-
