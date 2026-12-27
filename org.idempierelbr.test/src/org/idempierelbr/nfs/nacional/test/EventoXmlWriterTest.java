@@ -31,6 +31,8 @@ import org.idempierelbr.nfs.nacional.xml.EventoXmlWriter;
 import org.idempierelbr.nfs.nacional.xml.ValidadorNacional;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.FrameworkUtil;
@@ -39,7 +41,7 @@ import org.w3c.dom.Element;
 import org.xml.sax.InputSource;
 
 /**
- * Valida o pedido de registro de cancelamento contra o XSD oficial v1.01.
+ * Valida o pedido de registro de cancelamento contra os XSDs oficiais 1.01 e 1.02.
  * O XSD permite omitir ds:Signature em TCPedRegEvt (minOccurs=0), mas
  * também validamos a assinatura real com um certificado sintético temporário.
  */
@@ -85,8 +87,9 @@ class EventoXmlWriterTest {
         validar(xml);
     }
 
-    @Test
-    void validaPedidoAssinadoComCertificadoAutoassinado() throws Exception {
+    @ParameterizedTest
+    @CsvSource({"1.01,false", "1.01,true", "1.02,false", "1.02,true"})
+    void validaPedidoAssinadoComCertificadoAutoassinado(String versao, boolean pessoaFisica) throws Exception {
         Path diretorio = Files.createTempDirectory("nfse-assinatura-teste-");
         Path arquivo = diretorio.resolve("certificado-teste.p12");
         String senhaTeste = "somente-teste";
@@ -121,39 +124,56 @@ class EventoXmlWriterTest {
                     StringBuilder.class, String.class, PrivateKey.class, X509Certificate.class);
             assinar.setAccessible(true);
 
-            for (boolean pessoaFisica : new boolean[] {false, true}) {
-                CancelamentoData d = dadosBasicos();
-                if (pessoaFisica)
-                    d.cpfAutor = "11111111111";
-                else
-                    d.cnpjAutor = "11111111111111";
-                String xml = assinar.invoke(null, new StringBuilder(EventoXmlWriter.toXml(d)),
-                        AssinaturaDigital.PEDIDO_EVENTO_NFSE, chave, certificado).toString();
-
-                validar(xml);
-
-                DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-                factory.setNamespaceAware(true);
-                Document doc = factory.newDocumentBuilder().parse(new InputSource(new StringReader(xml)));
-                Element infPedReg = (Element) doc.getElementsByTagNameNS(
-                        EventoXmlWriter.NAMESPACE, EventoXmlWriter.TAG_ASSINADA).item(0);
-                Element assinatura = (Element) doc.getElementsByTagNameNS(XMLSignature.XMLNS, "Signature").item(0);
-                assertThat(infPedReg).isNotNull();
-                assertThat(assinatura).isNotNull();
-                assertThat(assinatura.getParentNode()).isSameAs(doc.getDocumentElement());
-                assertThat(doc.getDocumentElement().getLastChild()).isSameAs(assinatura);
-
-                DOMValidateContext contexto = new DOMValidateContext(certificado.getPublicKey(), assinatura);
-                contexto.setIdAttributeNS(infPedReg, null, "Id");
-                // O fluxo compartilhado usa RSA-SHA1. A exceção à validação
-                // segura é restrita a este XML criado pelo próprio teste.
-                contexto.setProperty("org.jcp.xml.dsig.secureValidation", false);
-                XMLSignature assinaturaXml = XMLSignatureFactory.getInstance("DOM").unmarshalXMLSignature(contexto);
-                assertThat(assinaturaXml.getSignedInfo().getReferences()).hasSize(1);
-                Reference referencia = assinaturaXml.getSignedInfo().getReferences().get(0);
-                assertThat(referencia.getURI()).isEqualTo("#" + d.idPedReg);
-                assertThat(assinaturaXml.validate(contexto)).as("Assinatura e digest de infPedReg").isTrue();
+            CancelamentoData d = dadosBasicos();
+            d.versao = versao;
+            if ("1.02".equals(versao)) {
+                d.chNFSe = "1".repeat(45) + "ABCD0";
+                d.idPedReg = EventoXmlWriter.buildIdPedReg(d.chNFSe);
             }
+            if (pessoaFisica)
+                d.cpfAutor = "11111111111";
+            else
+                d.cnpjAutor = "1.02".equals(versao) ? "12ABC34501DE35" : "11111111111111";
+            String xml = assinar.invoke(null, new StringBuilder(EventoXmlWriter.toXml(d)),
+                    AssinaturaDigital.PEDIDO_EVENTO_NFSE, chave, certificado).toString();
+
+            ValidadorNacional.validarPedido(xml, versao);
+            assertThat(xml).contains("versao=\"" + versao + "\"", "<chNFSe>" + d.chNFSe + "</chNFSe>");
+
+            DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+            factory.setNamespaceAware(true);
+            Document doc = factory.newDocumentBuilder().parse(new InputSource(new StringReader(xml)));
+            Element infPedReg = (Element) doc.getElementsByTagNameNS(
+                    EventoXmlWriter.NAMESPACE, EventoXmlWriter.TAG_ASSINADA).item(0);
+            Element assinatura = (Element) doc.getElementsByTagNameNS(XMLSignature.XMLNS, "Signature").item(0);
+            assertThat(infPedReg).isNotNull();
+            assertThat(assinatura).isNotNull();
+            assertThat(assinatura.getParentNode()).isSameAs(doc.getDocumentElement());
+            assertThat(doc.getDocumentElement().getLastChild()).isSameAs(assinatura);
+
+            DOMValidateContext contexto = new DOMValidateContext(certificado.getPublicKey(), assinatura);
+            contexto.setIdAttributeNS(infPedReg, null, "Id");
+            // O fluxo compartilhado usa RSA-SHA1. A exceção à validação
+            // segura é restrita a este XML criado pelo próprio teste.
+            contexto.setProperty("org.jcp.xml.dsig.secureValidation", false);
+            XMLSignature assinaturaXml = XMLSignatureFactory.getInstance("DOM").unmarshalXMLSignature(contexto);
+            assertThat(assinaturaXml.getSignedInfo().getReferences()).hasSize(1);
+            Reference referencia = assinaturaXml.getSignedInfo().getReferences().get(0);
+            assertThat(referencia.getURI()).isEqualTo("#" + d.idPedReg);
+            assertThat(assinaturaXml.validate(contexto)).as("Assinatura e digest de infPedReg").isTrue();
+
+            // Alterar o texto assinado deve invalidar o digest; usar um novo
+            // contexto e uma nova assinatura desserializada evita resultados em cache.
+            Element motivo = (Element) doc.getElementsByTagNameNS(EventoXmlWriter.NAMESPACE, "xMotivo").item(0);
+            assertThat(motivo).isNotNull();
+            motivo.setTextContent("Justificativa alterada após a assinatura");
+            DOMValidateContext contextoAlterado = new DOMValidateContext(certificado.getPublicKey(), assinatura);
+            contextoAlterado.setIdAttributeNS(infPedReg, null, "Id");
+            contextoAlterado.setProperty("org.jcp.xml.dsig.secureValidation", false);
+            XMLSignature assinaturaAlterada = XMLSignatureFactory.getInstance("DOM").unmarshalXMLSignature(contextoAlterado);
+            assertThat(assinaturaAlterada.validate(contextoAlterado)).as("Alteração do conteúdo assinado").isFalse();
+            assertThat(assinaturaAlterada.getSignedInfo().getReferences().get(0).validate(contextoAlterado))
+                    .as("Digest do infPedReg alterado").isFalse();
         } finally {
             Files.deleteIfExists(arquivo);
             Files.deleteIfExists(diretorio);
