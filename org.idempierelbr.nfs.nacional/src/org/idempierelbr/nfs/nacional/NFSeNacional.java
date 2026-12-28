@@ -36,7 +36,7 @@ import org.idempierelbr.nfs.nacional.xml.ValidadorNacional;
  *
  * Fluxo geral (ver https://www.gov.br/nfse):
  *   1. generateXML  -> monta o DPS e assina digitalmente
- *   2. sendNFSe     -> envia o DPS assinado a Sefin Nacional e grava o
+ *   2. sendNFSe     -> envia o DPS assinado à Sefin Nacional e grava o
  *                      retorno (número da NFS-e, chave de acesso, XML). Se a
  *                      resposta se perder (timeout) ou o DPS já tiver sido
  *                      processado, recupera a NFS-e pelo Id do DPS.

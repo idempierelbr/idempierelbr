@@ -8,7 +8,7 @@ import org.compiere.model.MAttachmentEntry;
 import org.compiere.model.PO;
 
 /**
- * Leitura e gravacao de anexos por nome (XML autorizado, eventos, DANFSe).
+ * Leitura e gravação de anexos por nome (XML autorizado, eventos, DANFSe).
  */
 public class AttachmentUtil {
 

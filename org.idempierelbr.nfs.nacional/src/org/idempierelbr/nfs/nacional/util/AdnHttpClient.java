@@ -34,7 +34,7 @@ import com.google.gson.JsonParser;
  *
  * Mensagens em JSON. O XML (DPS/NFS-e) trafega compactado em GZip e
  * codificado em Base64, nos campos dpsXmlGZipB64 (envio) e nfseXmlGZipB64
- * (retorno). Esses nomes de campo NÃO estão no manual em PDF: vem do
+ * (retorno). Esses nomes de campo NÃO estão no manual em PDF: vêm do
  * Swagger oficial (cópias públicas do JSON e várias bibliotecas abertas
  * concordam) e devem ser conferidos no Swagger de homologação.
  *
@@ -207,9 +207,9 @@ public class AdnHttpClient {
 	}
 
 	/**
-	 * Extrai o valor de um campo string de primeiro nivel do JSON de resposta.
+	 * Extrai o valor de um campo string de primeiro nível do JSON de resposta.
 	 * Leitura manual (e não regex): o Base64 da NFS-e pode ter dezenas de KB e
-	 * uma regex com repeticao estoura a pilha nesse tamanho.
+	 * uma regex com repetição estoura a pilha nesse tamanho.
 	 */
 	public static String jsonString(String json, String field) {
 		String key = "\"" + field + "\"";

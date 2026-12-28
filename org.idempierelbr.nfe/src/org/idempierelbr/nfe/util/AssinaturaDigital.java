@@ -92,9 +92,9 @@ public class AssinaturaDigital {
 	/**
 	 * Pedido de registro de evento da NFS-e Nacional (cancelamento etc.).
 	 * <p>
-	 * Assina a tag {@code infPedReg}, que e' o que o contribuinte envia: o
-	 * {@code infEvento} e' montado pela Sefin Nacional e devolvido na resposta.
-	 * A {@code Signature} fica como ultimo filho de {@code pedRegEvento}, logo
+	 * Assina a tag {@code infPedReg}, que é o que o contribuinte envia: o
+	 * {@code infEvento} é montado pela Sefin Nacional e devolvido na resposta.
+	 * A {@code Signature} fica como último filho de {@code pedRegEvento}, logo
 	 * depois do {@code infPedReg}, como pede o TCPedRegEvt.
 	 */
 	public static final String PEDIDO_EVENTO_NFSE = "12";

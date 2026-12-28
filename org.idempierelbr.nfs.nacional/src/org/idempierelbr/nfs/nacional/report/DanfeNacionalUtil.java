@@ -142,7 +142,7 @@ public class DanfeNacionalUtil {
 				"103", "NFS-e Avulsa", "107", "NFS-e MEI"));
 		p.put("f10", r.get(DPS + "subst/chSubstda").isEmpty() ? "NFS-e regular" : "NFS-e substituta");
 
-		// -- prestador: dados cadastrais vem do grupo emit (preenchido pela
+		// -- prestador: dados cadastrais vêm do grupo emit (preenchido pela
 		// Sefin a partir do cadastro nacional), não do DPS
 		String emit = NFSE + "emit/";
 		String emitEnd = emit + "enderNac/";
@@ -223,7 +223,7 @@ public class DanfeNacionalUtil {
 	}
 
 	// ------------------------------------------------------------------
-	// Formatacao
+	// Formatação
 
 	private record XmlFields(Document doc) {
 		String get(String path) {
@@ -243,7 +243,7 @@ public class DanfeNacionalUtil {
 		}
 	}
 
-	/** Traduz um código pelos pares (código, descrição); mantem o código se desconhecido */
+	/** Traduz um código pelos pares (código, descrição); mantém o código se desconhecido */
 	private static String code(String value, String... pairs) {
 		for (int i = 0; i + 1 < pairs.length; i += 2)
 			if (pairs[i].equals(value))
@@ -367,7 +367,7 @@ public class DanfeNacionalUtil {
 
 	/**
 	 * Gera o QR Code (PNG) apontando para a consulta pública da NFS-e, como
-	 * exige o item 2.4.3 do manual. Usa com.google.zxing (já é dependencia
+	 * exige o item 2.4.3 do manual. Usa com.google.zxing (já é dependência
 	 * do org.idempierelbr.nfe - só o núcleo "zxing-core", sem o módulo
 	 * javase, por isso o BitMatrix é convertido para PNG manualmente em vez
 	 * de usar MatrixToImageWriter).
@@ -399,7 +399,7 @@ public class DanfeNacionalUtil {
 	 * pelo item 2.5.1/2.5.2 do manual: fonte Arial, tamanho mínimo de 50
 	 * pontos, cor cinza (K35 ~ RGB 166,166,166), disposta na diagonal.
 	 *
-	 * Feita como imagem (PNG do tamanho da pagina, 595x842 - A4 a 72dpi), já
+	 * Feita como imagem (PNG do tamanho da página, 595x842 - A4 a 72dpi), já
 	 * que JasperReports só gira <staticText> em múltiplos de 90 graus.
 	 * Servidores Linux sem a fonte Arial instalada usam a fonte sem serifa
 	 * padrão da JVM.

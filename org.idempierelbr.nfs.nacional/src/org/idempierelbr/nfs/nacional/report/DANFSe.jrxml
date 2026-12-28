@@ -6,7 +6,7 @@
               leftMargin="0" rightMargin="0" topMargin="0" bottomMargin="0"
               uuid="a1b2c3d4-0001-0001-0001-000000000001">
 	<property name="ireport.encoding" value="UTF-8"/>
-	<!-- DejaVu Sans: fonte padrao do Jasper (jasperreports-fonts); se faltar no servidor, usa a fonte padrao em vez de falhar -->
+	<!-- DejaVu Sans: fonte padrão do Jasper (jasperreports-fonts); se faltar no servidor, usa a fonte padrão em vez de falhar -->
 	<property name="net.sf.jasperreports.awt.ignore.missing.font" value="true"/>
 	<parameter name="qrcode" class="java.io.InputStream"/>
 	<parameter name="watermark" class="java.io.InputStream"/>
@@ -77,7 +77,7 @@
 			<textField>
 				<reportElement x="443" y="27" width="144" height="14"/>
 				<textElement textAlignment="Right"><font fontName="DejaVu Sans" size="6" isBold="true"/></textElement>
-				<textFieldExpression><![CDATA[$P{tpAmb} != null && $P{tpAmb}.equals("2") ? "NFS-e SEM VALIDADE JURIDICA (HOMOLOGACAO)" : ""]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$P{tpAmb} != null && $P{tpAmb}.equals("2") ? "NFS-e SEM VALIDADE JURÍDICA (HOMOLOGAÇÃO)" : ""]]></textFieldExpression>
 			</textField>
 
 			<staticText>

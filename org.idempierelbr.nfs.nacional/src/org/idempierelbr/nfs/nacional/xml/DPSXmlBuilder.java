@@ -85,8 +85,8 @@ public class DPSXmlBuilder {
 		// ---- ambiente ----
 		d.tpAmb = getAmbiente(nfs);
 
-		// ---- identificacao ----
-		// Data/hora recuada 1 minuto para evitar rejeicao por relogio local adiantado
+		// ---- identificação ----
+		// Data/hora recuada 1 minuto para evitar rejeição por relógio local adiantado
 		d.dhEmi = OffsetDateTime.now().withNano(0).minusMinutes(1).format(DH_EMI);
 		d.verAplic = "idempierelbr-1.0";
 		preencherIdentificacao(d);
@@ -450,7 +450,7 @@ public class DPSXmlBuilder {
 		return env;
 	}
 
-	/** Parceiro vinculado a organização (prestador), com mensagem clara se faltar */
+	/** Parceiro vinculado à organização (prestador), com mensagem clara se faltar */
 	public static MBPartner getPrestador(MLBRNFS nfs) {
 		MBPartner prestador = nfs.getPrestador();
 		if (prestador == null)
