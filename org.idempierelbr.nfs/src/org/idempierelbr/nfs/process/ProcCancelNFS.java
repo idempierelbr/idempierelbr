@@ -6,7 +6,9 @@ import java.util.logging.Level;
 import org.adempiere.exceptions.AdempiereException;
 import org.compiere.process.ProcessInfoParameter;
 import org.compiere.process.SvrProcess;
+import org.idempierelbr.base.model.CancelamentoNacional;
 import org.idempierelbr.base.model.MLBRNFS;
+import org.idempierelbr.base.model.MLBRNFSConfig;
 import org.idempierelbr.nfs.factory.INFSe;
 import org.idempierelbr.nfs.util.NFSUtils;
 
@@ -18,21 +20,29 @@ import org.idempierelbr.nfs.util.NFSUtils;
 public class ProcCancelNFS extends SvrProcess {
 
 	private String motivoCancel = "1";
+	private String motivoNacional;
+	private String justificativa;
 	
 	/**
 	 * Prepare - e.g., get Parameters.
 	 */
 	protected void prepare() {
-		ProcessInfoParameter[] para = getParameter();
-		for (int i = 0; i < para.length; i++) {
-			String name = para[i].getParameterName();
-			if (para[i].getParameter() == null)
-				;
-			else if (name.equals("LBR_MotivoCancelamentoNFS"))
-				motivoCancel = para[i].getParameterAsString();
-			
-			else
-				log.log(Level.SEVERE, "Unknown Parameter: " + name);
+		for (ProcessInfoParameter parametro : getParameter()) {
+			if (parametro.getParameter() == null)
+				continue;
+			switch (parametro.getParameterName()) {
+			case MLBRNFS.COLUMNNAME_LBR_MotivoCancelamentoNFS:
+				motivoCancel = parametro.getParameterAsString();
+				break;
+			case MLBRNFS.COLUMNNAME_LBR_NFSeCancelMotivo:
+				motivoNacional = parametro.getParameterAsString();
+				break;
+			case MLBRNFS.COLUMNNAME_LBR_JustificativaCancelamentoNFS:
+				justificativa = parametro.getParameterAsString();
+				break;
+			default:
+				log.log(Level.SEVERE, "Parâmetro desconhecido: " + parametro.getParameterName());
+			}
 		}
 	} // prepare
 
@@ -45,63 +55,53 @@ public class ProcCancelNFS extends SvrProcess {
 	protected String doIt() throws Exception {
 
 		if (getRecord_ID() < 1)
-			throw new AdempiereException("Lote inválido");
+			throw new AdempiereException("Selecione uma NFS-e para cancelar.");
 
-		// send rps
-		process(getCtx(), getRecord_ID(), motivoCancel, get_TrxName());
+		process(getCtx(), getRecord_ID(), motivoCancel, motivoNacional, justificativa, get_TrxName());
+		return "Cancelamento da NFS-e enviado com sucesso!";
+	}
 
-		return "Lote enviado com sucesso!";
-	} // doIt
-
-	/**
-	 * Send Sync NFS
-	 * 
-	 * @param ctx
-	 * @param LBR_NFSLot_ID
-	 * @param trxName
-	 * @throws Exception
-	 */
+	/** Mantém a assinatura usada pelos modelos municipais. */
 	public static void process(Properties ctx, int LBR_NFS_ID, String motivoCancel, String trxName)
 			throws Exception {
 
-		// lot
+		process(ctx, LBR_NFS_ID, motivoCancel, null, null, trxName);
+	}
+
+	public static void process(Properties ctx, int LBR_NFS_ID, String motivoCancel,
+			String motivoNacional, String justificativa, String trxName) throws Exception {
 		MLBRNFS nfs = new MLBRNFS(ctx, LBR_NFS_ID, trxName);
 
 		//
-		if (!nfs.getDocStatus().equals(MLBRNFS.DOCSTATUS_Completed))
+		if (!MLBRNFS.DOCSTATUS_Completed.equals(nfs.getDocStatus()))
 			throw new AdempiereException("NFS-e inválida!");
 
 		//
-		if (nfs.getLBR_NFSeStatus().equals(MLBRNFS.LBR_NFSESTATUS_Cancelado))
+		if (MLBRNFS.LBR_NFSESTATUS_Cancelado.equals(nfs.getLBR_NFSeStatus()))
 			throw new AdempiereException("NFS-e já foi cancelada!");
 
 		// 
 		if (!nfs.hasImmutableStatus())
-			throw new AdempiereException("NFS-e transmitida!");
-		
-		if (motivoCancel != null) {
+			throw new AdempiereException("A NFS-e precisa ter sido emitida pela organização e transmitida.");
+
+		MLBRNFSConfig config = nfs.getNFSConfig();
+		if (config == null || config.getLBR_NFSModel() == null)
+			throw new AdempiereException("Configure o modelo de NFS-e no tipo de documento.");
+
+		String modelo = config.getLBR_NFSModel();
+		INFSe emissor = NFSUtils.getNFSeInstance(modelo);
+		if (emissor == null)
+			throw new AdempiereException("Plugin não encontrado para o modelo de NFS-e " + modelo);
+
+		if (MLBRNFSConfig.NFS_MODEL_NACIONAL.equals(modelo)) {
+			// Valide antes dos setters, pois PO pode truncar valores acima do limite.
+			CancelamentoNacional motivo = new CancelamentoNacional(motivoNacional, justificativa);
+			nfs.setLBR_NFSeCancelMotivo(motivo.codigo());
+			nfs.setLBR_JustificativaCancelamentoNFS(motivo.justificativa());
+		} else if (motivoCancel != null) {
 			nfs.setLBR_MotivoCancelamentoNFS(motivoCancel);
-			nfs.save();
+			nfs.saveEx();
 		}
-		
-
-		//
-		String nfsModel = nfs.getNFSConfig().getLBR_NFSModel();
-
-		// check nfs model
-		if (nfsModel != null) {
-
-			// get instance
-			INFSe nfsInstance = NFSUtils.getNFSeInstance(nfsModel);
-			if (nfsInstance == null) {
-				throw new AdempiereException(
-						"Plugin não encontrado para para o modelo de NFS-e "
-								+ nfsModel);
-			}
-
-			// process 
-			nfsInstance.cancelNFSe(nfs);
-		}
+		emissor.cancelNFSe(nfs);
 	}
-
-} // CNABGenerate
+}
