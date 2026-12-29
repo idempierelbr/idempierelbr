@@ -8,11 +8,22 @@ e atualize os bundles de base e NFS-e juntos. Selecione o modelo nacional
 
 No serviço da NFS-e, configure a URL base e a versão (`VersionNo`) para
 o ambiente do documento. Versão vazia mantém o leiaute 1.01. Para 1.02,
-informe `1.02` e a URL base da API v2 da Sefin. Não acrescente a rota
-`/nfse` nem o caminho da documentação à URL. O plugin usa o cadastro do
+informe `1.02`. Não acrescente a rota `/nfse` nem o caminho da documentação
+à URL. O plugin usa o cadastro do
 serviço para gerar, transmitir, consultar e cancelar. Mantenha uma configuração
 separada para cada versão se precisar consultar documentos antigos. O ambiente
 vem do tipo de documento. Para testes, use exclusivamente homologação.
+
+| Ambiente | Versão | URL base |
+|---|---|---|
+| Homologação | `1.02` | `https://sefin.producaorestrita.nfse.gov.br/API/SefinNacional` |
+| Produção | `1.01` | `https://sefin.nfse.gov.br/SefinNacional` |
+| Produção | `1.02` | `https://sefin.nfse.gov.br/v2` |
+
+As URLs foram deduzidas dos links do Swagger no manual da API do Emissor
+Público 1.3 (itens 1.5 e 1.6). Em produção, o plugin recusa a versão que não
+corresponde à URL. Em homologação não há essa trava, porque o manual publica
+um endereço só.
 
 Confira as [configurações de regime do prestador](sysconfig.md#nfs-e--padrão-nacional).
 
@@ -66,6 +77,7 @@ operação e os prazos aplicáveis.
 ## Referências oficiais
 
 - [Portal Nacional da NFS-e — documentação de produção e Anexos I e C](https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual)
+- [Manual dos Municípios, API do Emissor Público 1.3 — endereços da Sefin](https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/manual-municipios-emissor-publico-api-adn-snnfs-e-v1-3-20261214.pdf/@@display-file/file)
 - [XSD 1.02 de 08/12/2026](https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/esquemas-xsd-v1.02-20261208.zip/@@download/file)
 - [Anexo VII — indicador da operação](https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/anexovii-indop_ibscbs_v1-03-00-nt009.xlsx/@@download/file)
 - [Anexo VIII — correlação](https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/anexo_viii-tabela-correlacao-v01-02-00-20261026.xlsx/@@download/file)

@@ -39,11 +39,12 @@ import com.google.gson.JsonParser;
  * concordam) e devem ser conferidos no Swagger de homologação.
  *
  * {base} é o valor de LBR_NFSeWS.URL (sem barra final, SEM "/nfse" no
- * final - o código acrescenta isso sozinho pra cada operação). Conforme uma
- * biblioteca de terceiros que documenta esse mesmo formato base+sufixo
- * (não confirmado contra o Swagger oficial, que bloqueia acesso automatizado):
+ * final - o código acrescenta isso sozinho pra cada operação). Endereços
+ * deduzidos dos links do Swagger no Manual dos Municípios, API do Emissor
+ * Público (v1.3, dez/2026, itens 1.5 e 1.6), sem o sufixo "/docs/index":
  *   - Homologação (Produção Restrita): https://sefin.producaorestrita.nfse.gov.br/API/SefinNacional
- *   - Produção:                        https://sefin.nfse.gov.br/SefinNacional
+ *   - Produção, leiaute 1.01:          https://sefin.nfse.gov.br/SefinNacional
+ *   - Produção, leiaute 1.02:          https://sefin.nfse.gov.br/v2
  * Repare que homologação tem um "/API" a mais no meio que produção não tem.
  *
  * Autenticação: certificado digital (mTLS), o mesmo do NF-e.
