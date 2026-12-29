@@ -15,6 +15,7 @@ import org.idempierelbr.base.model.MLBRNFSConfig;
 import org.idempierelbr.base.model.MLBRNFSLot;
 import org.idempierelbr.base.model.MLBRNFSeWS;
 import org.idempierelbr.base.model.X_LBR_NFS;
+import org.idempierelbr.base.model.X_LBR_NFSeWS;
 import org.idempierelbr.nfe.util.AssinaturaDigital;
 import org.idempierelbr.nfs.factory.INFSe;
 import org.idempierelbr.nfs.nacional.report.DanfeNacionalUtil;
@@ -398,9 +399,12 @@ public class NFSeNacional implements INFSe {
 		String url = ws.getURL();
 		if (url == null || url.isBlank())
 			throw new Exception("Informe a URL do serviço da NFS-e nacional.");
+		// Só a produção tem um endereço por leiaute (Manual dos Municípios, API do Emissor
+		// Público 1.3, item 1.6). A homologação tem um endereço único, em /API/SefinNacional.
 		String caminho = java.net.URI.create(url).getPath().replaceFirst("/+$", "");
-		if (("1.02".equals(versao) && caminho.endsWith("/SefinNacional"))
-				|| ("1.01".equals(versao) && caminho.endsWith("/v2")))
+		if (X_LBR_NFSeWS.LBR_NFEENV_Production.equals(env)
+				&& (("1.02".equals(versao) && caminho.endsWith("/SefinNacional"))
+						|| ("1.01".equals(versao) && caminho.endsWith("/v2"))))
 			throw new Exception("A URL e a versão do serviço da NFS-e nacional são incompatíveis.");
 		return ws;
 	}

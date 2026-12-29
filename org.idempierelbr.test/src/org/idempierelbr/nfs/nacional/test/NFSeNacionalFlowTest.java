@@ -241,7 +241,7 @@ class NFSeNacionalFlowTest {
 	// Consulta apenas a proteção contra mistura de versões; não valida rotas reais.
 	@ParameterizedTest
 	@CsvSource({"1.01,https://nfse.example.test/v2", "1.02,https://nfse.example.test/SefinNacional"})
-	void bloqueiaUrlDeOutraVersaoAntesDeTransmitir(String versao, String urlIncompativel) throws Exception {
+	void bloqueiaUrlDeOutraVersaoEmProducaoAntesDeTransmitir(String versao, String urlIncompativel) throws Exception {
 		MLBRNFS nota = mock(MLBRNFS.class);
 		MLBRNFSConfig config = mock(MLBRNFSConfig.class);
 		MLBRNFSeWS ws = webservice(versao);
@@ -251,14 +251,45 @@ class NFSeNacionalFlowTest {
 				var dados = mockStatic(DPSXmlBuilder.class);
 				var builders = mockConstruction(DPSXmlBuilder.class);
 				var clientes = mockConstruction(AdnHttpClient.class)) {
-			dados.when(() -> DPSXmlBuilder.getAmbiente(nota)).thenReturn("2");
-			webservices.when(() -> MLBRNFSeWS.getWS(nullable(Properties.class), eq(config), eq("2"),
+			dados.when(() -> DPSXmlBuilder.getAmbiente(nota)).thenReturn("1");
+			webservices.when(() -> MLBRNFSeWS.getWS(nullable(Properties.class), eq(config), eq("1"),
 					nullable(String.class))).thenReturn(ws);
 			assertThatThrownBy(() -> invocar("sendNFSe", nota))
 					.isInstanceOf(InvocationTargetException.class)
 					.hasStackTraceContaining("A URL e a versão do serviço da NFS-e nacional são incompatíveis.");
 			assertThat(builders.constructed()).isEmpty();
 			assertThat(clientes.constructed()).isEmpty();
+			verify(nota, never()).saveEx();
+		}
+	}
+
+	// O manual oficial publica um único endereço de homologação: a trava por versão não vale nele.
+	@ParameterizedTest
+	@CsvSource({"1.01,https://nfse.example.test/API/SefinNacional", "1.02,https://nfse.example.test/API/SefinNacional",
+			"1.02,https://nfse.example.test/API/SefinNacional/"})
+	void homologacaoAceitaEnderecoUnicoNosDoisLeiautes(String versao, String url) throws Exception {
+		MLBRNFS nota = mock(MLBRNFS.class);
+		MLBRNFSConfig config = mock(MLBRNFSConfig.class);
+		MLBRNFSeWS ws = webservice(versao);
+		DPSData dps = dados(versao);
+		when(ws.getURL()).thenReturn(url);
+		when(nota.getNFSConfig()).thenReturn(config);
+		try (var webservices = mockStatic(MLBRNFSeWS.class);
+				var dados = mockStatic(DPSXmlBuilder.class);
+				var builders = mockConstruction(DPSXmlBuilder.class, (builder, contexto) ->
+						when(builder.buildData()).thenReturn(dps));
+				var clientes = mockConstruction(AdnHttpClient.class, (cliente, contexto) ->
+						when(cliente.getDps(url, dps.id)).thenReturn(new AdnHttpClient.Response(404, "")))) {
+			dados.when(() -> DPSXmlBuilder.getAmbiente(nota)).thenReturn("2");
+			webservices.when(() -> MLBRNFSeWS.getWS(nullable(Properties.class), eq(config), eq("2"),
+					nullable(String.class))).thenReturn(ws);
+			// Sem chave, a consulta procura a autorização pela DPS e não retransmite.
+			assertThatThrownBy(() -> invocar("queryNFSeByRPS", nota))
+					.isInstanceOf(InvocationTargetException.class)
+					.hasStackTraceContaining("Nenhuma NFS-e encontrada para a DPS.");
+			AdnHttpClient cliente = clientes.constructed().get(0);
+			verify(cliente).getDps(url, dps.id);
+			verify(cliente, never()).postDps(anyString(), anyString());
 			verify(nota, never()).saveEx();
 		}
 	}
