@@ -2,7 +2,7 @@
 
 ## Configuração
 
-Aplique as migrações do LBR, inclusive `202612241834_IndicadoresDPSNacional.sql`,
+Aplique as migrações do LBR, inclusive `202612290923_ImprimirDANFENFSeNacional.sql`,
 e atualize os bundles de base e NFS-e juntos. Selecione o modelo nacional
 (`04`) na configuração usada pelo tipo de documento.
 
@@ -15,6 +15,15 @@ separada para cada versão se precisar consultar documentos antigos. O ambiente
 vem do tipo de documento. Para testes, use exclusivamente homologação.
 
 Confira as [configurações de regime do prestador](sysconfig.md#nfs-e--padrão-nacional).
+
+## Consulta e impressão
+
+O botão **Imprimir DANFE** aparece em toda NFS-e nacional completada:
+
+- **Sem chave**: consulta a Sefin pela DPS, sem retransmitir. Use quando o envio
+  ficou sem resposta.
+- **Com chave**: pergunta se deve consultar a situação antes de gerar o PDF.
+- **Cancelada ou substituída**: gera o DANFSe com a marca d'água da situação.
 
 ## Preenchimento da nota
 
