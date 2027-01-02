@@ -16,6 +16,10 @@ public final class RateioDevolucao {
 	/** Casas decimais do valor em reais e da quantidade na NF-e */
 	private static final int CASAS_VALOR = 2;
 	private static final int CASAS_QUANTIDADE = 4;
+	private static final int CASAS_PRECO = 10;
+
+	/** A SEFAZ confere valor = quantidade x preço (rejeição 629) */
+	private static final BigDecimal MEIO_CENTAVO = new BigDecimal("0.005");
 
 	/** Colunas de valor ou quantidade que não seguem o sufixo Amt */
 	private static final Set<String> COLUNAS_VALOR = Set.of("LBR_vICMSSubstituto", "CustomsValue",
@@ -57,6 +61,21 @@ public final class RateioDevolucao {
 	/** @return parte proporcional de uma quantidade do item da nota; null continua null */
 	public BigDecimal quantidade(BigDecimal quantidadeNota) {
 		return proporcao(quantidadeNota, CASAS_QUANTIDADE);
+	}
+
+	/**
+	 * Preço unitário do item devolvido. É o da nota, salvo quando a quantidade proporcional foi
+	 * arredondada (5 de uma caixa com 12: 0,4167) e quantidade x preço não daria mais o valor.
+	 */
+	public static BigDecimal preco(BigDecimal valor, BigDecimal quantidade, BigDecimal precoNota) {
+		if (valor == null || quantidade == null || quantidade.signum() == 0)
+			return precoNota;
+
+		if (precoNota != null
+				&& quantidade.multiply(precoNota).subtract(valor).abs().compareTo(MEIO_CENTAVO) <= 0)
+			return precoNota;
+
+		return valor.divide(quantidade, CASAS_PRECO, RoundingMode.HALF_UP);
 	}
 
 	/** @return true se esta devolução é do item inteiro, sem devolução anterior */

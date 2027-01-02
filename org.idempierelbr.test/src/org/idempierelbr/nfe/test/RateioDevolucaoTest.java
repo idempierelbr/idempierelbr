@@ -100,6 +100,36 @@ class RateioDevolucaoTest {
 		return saldos;
 	}
 
+	@ParameterizedTest
+	@CsvSource({
+			"99.99, 3, 33.33, 33.33",
+			// Preço com mais casas do que o valor: a diferença fica abaixo de meio centavo
+			"100.00, 3, 33.3333333333, 33.3333333333",
+			"0.10, 1000, 0.0001, 0.0001",
+			// Caixa fracionada: 49,998 ainda arredonda para o valor
+			"50.00, 0.8333, 60, 60" })
+	void thePriceOfTheNoteIsKept(String valor, String quantidade, String precoNota, String esperado) {
+		assertThat(RateioDevolucao.preco(bd(valor), bd(quantidade), bd(precoNota))).isEqualTo(bd(esperado));
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "416.67, 0.4167, 1000", "10.00, 3, 3.33", "0.01, 7, 0.01" })
+	void thePriceIsRecalculatedWhenItDoesNotGiveTheValue(String valor, String quantidade, String precoNota) {
+		BigDecimal preco = RateioDevolucao.preco(bd(valor), bd(quantidade), bd(precoNota));
+
+		assertThat(preco).isNotEqualByComparingTo(precoNota);
+		assertThat(preco.scale()).as("casas do vUnCom").isLessThanOrEqualTo(10);
+		assertThat(bd(quantidade).multiply(preco).setScale(2, RoundingMode.HALF_UP)).as("rejeição 629")
+				.isEqualByComparingTo(valor);
+	}
+
+	@Test
+	void thePriceWithoutValueOrQuantityIsTheOneOfTheNote() {
+		assertThat(RateioDevolucao.preco(null, bd("1"), bd("5"))).isEqualByComparingTo("5");
+		assertThat(RateioDevolucao.preco(bd("5"), BigDecimal.ZERO, bd("7"))).isEqualByComparingTo("7");
+		assertThat(RateioDevolucao.preco(bd("10.00"), bd("4"), null)).isEqualByComparingTo("2.5");
+	}
+
 	private static DistribuicaoDevolucao<String> distribui(String quantidade, Map<String, BigDecimal> saldos) {
 		return new DistribuicaoDevolucao<String>(bd(quantidade), List.copyOf(saldos.keySet()), saldos::get);
 	}

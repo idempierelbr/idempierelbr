@@ -30,6 +30,7 @@ Import-Package: org.adempiere.webui.component,
  org.mockito,
  org.mockito.junit.jupiter,
  org.osgi.framework,
+ org.osgi.service.event,
  net.sf.jasperreports.engine,
  net.sf.jasperreports.engine.util,
  org.w3c.dom.ls
