@@ -327,6 +327,7 @@ public final class GeradorDevolucao {
 		credito.setC_DocTypeTarget_ID(tipo.getC_DocTypeInvoice_ID());
 		credito.setDateInvoiced(solicitacao.getData());
 		credito.setDateAcct(solicitacao.getData());
+		copiaPagamento(origem, credito);
 		credito.saveEx();
 
 		for (MRMALine linhaRMA : rma.getLines(true)) {
@@ -360,6 +361,17 @@ public final class GeradorDevolucao {
 			processa(credito, DocAction.ACTION_Complete);
 
 		resultado.credito = credito;
+	}
+
+	/**
+	 * O core deixa no crédito a condição do cadastro do parceiro, e não a da fatura devolvida. A forma
+	 * "dinheiro" fica de fora: com ela, completar a fatura lança o pagamento sozinho
+	 */
+	private static void copiaPagamento(MInvoice origem, MInvoice credito) {
+		credito.setC_PaymentTerm_ID(origem.getC_PaymentTerm_ID());
+
+		if (!MInvoice.PAYMENTRULE_Cash.equals(origem.getPaymentRule()))
+			credito.setPaymentRule(origem.getPaymentRule());
 	}
 
 	/** O core só soma os tributos da fatura ao prepará-la, e o rascunho já mostra o valor a creditar */

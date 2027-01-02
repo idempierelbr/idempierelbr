@@ -17,6 +17,7 @@ import org.compiere.model.MInOutLineConfirm;
 import org.compiere.model.MInvoice;
 import org.compiere.model.MInvoiceLine;
 import org.compiere.model.MNote;
+import org.compiere.model.MPaymentTerm;
 import org.compiere.model.MRMA;
 import org.compiere.model.MRMALine;
 import org.compiere.model.PO;
@@ -127,8 +128,40 @@ class CreditoDevolucaoIT extends AbstractDevolucaoIT {
 		}
 	}
 
+	@Test
+	void creditHasThePaymentTermsOfTheOriginalInvoice() {
+		Trade trade = trade(true, JOE_BLOCK, line(OAK, "1", "60"));
+		int C_PaymentTerm_ID = new Query(Env.getCtx(), MPaymentTerm.Table_Name,
+				"AD_Client_ID=? AND C_PaymentTerm_ID<>?", getTrxName())
+			.setParameters(Env.getAD_Client_ID(Env.getCtx()), trade.invoice.getC_PaymentTerm_ID())
+			.setOnlyActiveRecords(true).setOrderBy("C_PaymentTerm_ID").firstId();
+		payment(trade.invoice, C_PaymentTerm_ID, MInvoice.PAYMENTRULE_DirectDeposit);
+
+		MInvoice credit = saleReturn(trade, "1").getCredito();
+
+		assertThat(credit.getC_PaymentTerm_ID()).isEqualTo(C_PaymentTerm_ID);
+		assertThat(credit.getPaymentRule()).isEqualTo(MInvoice.PAYMENTRULE_DirectDeposit);
+	}
+
+	@Test
+	void cashSaleDoesNotPayTheCreditByItself() {
+		Trade trade = trade(true, JOE_BLOCK, line(OAK, "1", "60"));
+		payment(trade.invoice, trade.invoice.getC_PaymentTerm_ID(), MInvoice.PAYMENTRULE_Cash);
+
+		assertThat(saleReturn(trade, "1").getCredito().getPaymentRule()).isNotEqualTo(MInvoice.PAYMENTRULE_Cash);
+	}
+
+	private void payment(MInvoice invoice, int C_PaymentTerm_ID, String paymentRule) {
+		DB.executeUpdateEx("UPDATE C_Invoice SET C_PaymentTerm_ID=?, PaymentRule=? WHERE C_Invoice_ID=?",
+				new Object[] { C_PaymentTerm_ID, paymentRule, invoice.get_ID() }, getTrxName());
+	}
+
 	private ResultadoDevolucao saleReturn(String qty) {
-		MLBRNotaFiscal source = ownNote(trade(true, JOE_BLOCK, line(OAK, qty, "60")), MLBRNotaFiscal.MODEL_NFE, "5.102");
+		return saleReturn(trade(true, JOE_BLOCK, line(OAK, qty, "60")), qty);
+	}
+
+	private ResultadoDevolucao saleReturn(Trade trade, String qty) {
+		MLBRNotaFiscal source = ownNote(trade, MLBRNotaFiscal.MODEL_NFE, "5.102");
 		BigDecimal net = new BigDecimal("60").multiply(new BigDecimal(qty));
 		addTaxes(source, 0, "00", net.toPlainString(), "18", net.multiply(new BigDecimal("0.18")).toPlainString(),
 				net.multiply(new BigDecimal("0.10")).toPlainString());
