@@ -13,12 +13,14 @@ import java.util.Map;
 import java.util.Properties;
 
 import org.adempiere.exceptions.DBException;
+import org.compiere.model.MBPartner;
 import org.compiere.model.MInOutLine;
 import org.compiere.model.MInvoiceLine;
 import org.compiere.model.MUOMConversion;
 import org.compiere.model.Query;
 import org.compiere.util.DB;
 import org.compiere.util.Env;
+import org.compiere.util.Util;
 import org.idempierelbr.base.model.MLBRNotaFiscal;
 import org.idempierelbr.base.model.MLBRNotaFiscalLine;
 import org.idempierelbr.nfe.devolucao.CasamentoItens.Movimento;
@@ -349,6 +351,25 @@ public final class NotaOrigem {
 	/** @return itens de mercadoria da nota, inclusive os que não têm saldo */
 	public List<ItemOrigem> getItens() {
 		return Collections.unmodifiableList(itens);
+	}
+
+	/** @return item da linha informada, ou null */
+	ItemOrigem getItem(int LBR_NotaFiscalLine_ID) {
+		for (ItemOrigem item : itens)
+			if (item.getLinha().get_ID() == LBR_NotaFiscalLine_ID)
+				return item;
+
+		return null;
+	}
+
+	/** @return false para a NFC-e sem o CPF ou CNPJ do consumidor, que a NF de devolução exige */
+	public boolean isParceiroIdentificado() {
+		if (!MLBRNotaFiscal.MODEL_NFCE.equals(nf.getLBR_NFeModel()))
+			return true;
+
+		MBPartner parceiro = new MBPartner(nf.getCtx(), nf.getC_BPartner_ID(), nf.get_TrxName());
+		return !Util.isEmpty(parceiro.get_ValueAsString("LBR_CPF"), true)
+				|| !Util.isEmpty(parceiro.get_ValueAsString("LBR_CNPJ"), true);
 	}
 
 	/** @return motivo de a nota não poder ser devolvida, para mostrar a quem usa, ou null se pode */

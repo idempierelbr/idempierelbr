@@ -187,6 +187,7 @@ public final class BuscaOrigem {
 		return new Query(ctx, MLBRNotaFiscal.Table_Name, where.toString(), trxName)
 			.setParameters(params)
 			.setClient_ID()
+			.setApplyAccessFilter(true)
 			.setOnlyActiveRecords(true)
 			.setOrderBy("DateDoc DESC, LBR_NotaFiscal_ID DESC")
 			.setPage(maximo, 0)

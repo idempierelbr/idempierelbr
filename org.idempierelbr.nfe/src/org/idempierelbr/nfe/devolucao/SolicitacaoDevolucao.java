@@ -9,11 +9,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.compiere.model.MBPartner;
+import org.compiere.model.MDocType;
 import org.compiere.process.DocAction;
+import org.compiere.util.DisplayType;
 import org.compiere.util.TimeUtil;
 import org.idempierelbr.base.model.MLBRDocLineICMS;
-import org.idempierelbr.base.model.MLBRNotaFiscal;
 import org.idempierelbr.base.util.TextUtil;
 
 /**
@@ -143,7 +143,8 @@ public final class SolicitacaoDevolucao {
 
 			if (entry.getValue().compareTo(item.getSaldo()) > 0)
 				erros.add(prefixo + "a quantidade é maior que o saldo a devolver ("
-						+ TextUtil.bigdecimalToString(item.paraUnidadeNota(item.getSaldo()), 4) + ")");
+						+ DisplayType.getNumberFormat(DisplayType.Quantity).format(item.paraUnidadeNota(item.getSaldo()))
+						+ ")");
 
 			if (item.getDetalhes() == null)
 				erros.add(prefixo + "a nota não tem os dados fiscais do item");
@@ -165,11 +166,17 @@ public final class SolicitacaoDevolucao {
 			erros.add("O motivo " + motivo + " é só para a nota inteira. Se parte foi entregue, use "
 					+ MotivoDevolucao.DEVOLUCAO);
 
-		if (!isParceiroIdentificado())
+		if (C_BPartner_ID <= 0 && !nota.isParceiroIdentificado())
 			erros.add("Informe o cliente: a nota não identifica o consumidor, e a devolução precisa do CPF ou CNPJ");
 
-		if (C_DocType_ID <= 0)
+		if (C_DocType_ID <= 0) {
 			erros.add("Informe o tipo de documento da autorização de devolução");
+		} else {
+			MDocType tipo = new MDocType(nota.getCtx(), C_DocType_ID, nota.getNotaFiscal().get_TrxName());
+
+			if (tipo.get_ValueAsInt("LBR_C_DocTypeNF_ID") <= 0)
+				erros.add("O tipo de documento " + tipo.getName() + " não informa o tipo da Nota Fiscal a gerar");
+		}
 
 		return erros;
 	}
@@ -208,20 +215,11 @@ public final class SolicitacaoDevolucao {
 		return true;
 	}
 
-	private boolean isParceiroIdentificado() {
-		if (C_BPartner_ID > 0 || !MLBRNotaFiscal.MODEL_NFCE.equals(nota.getNotaFiscal().getLBR_NFeModel()))
-			return true;
-
-		MBPartner parceiro = new MBPartner(nota.getCtx(), nota.getNotaFiscal().getC_BPartner_ID(),
-				nota.getNotaFiscal().get_TrxName());
-		return !isVazio(parceiro.get_ValueAsString("LBR_CPF")) || !isVazio(parceiro.get_ValueAsString("LBR_CNPJ"));
-	}
-
-	/** @return valor das mercadorias devolvidas, antes de desconto, frete e impostos */
+	/** @return valor das mercadorias devolvidas, antes de desconto, frete e impostos; zero acima do saldo */
 	public BigDecimal getValor(ItemOrigem item) {
 		BigDecimal quantidade = quantidades.get(item);
 
-		if (quantidade == null || item.getDetalhes() == null)
+		if (quantidade == null || item.getDetalhes() == null || quantidade.compareTo(item.getSaldo()) > 0)
 			return BigDecimal.ZERO;
 
 		return new RateioDevolucao(item.getQuantidade(), item.getDevolvida(), quantidade)

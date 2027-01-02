@@ -92,10 +92,6 @@ public final class GeradorDevolucao {
 	}
 
 	private ResultadoDevolucao gera() {
-		if (tipo.get_ValueAsInt("LBR_C_DocTypeNF_ID") <= 0)
-			throw new AdempiereException("O tipo de documento " + tipo.getName()
-					+ " não informa o tipo da Nota Fiscal a gerar");
-
 		resultado.avisos.addAll(solicitacao.getAvisos());
 
 		separaPorRecebimento();
@@ -274,6 +270,12 @@ public final class GeradorDevolucao {
 		}
 
 		processa(movimento, DocAction.ACTION_Complete);
+
+		// O tipo de documento pode exigir a conferência, e só ela conclui a movimentação
+		if (!movimento.isProcessed())
+			resultado.avisos.add((movimento.isSOTrx() ? "O recebimento do cliente" : "A remessa ao fornecedor")
+					+ " aguarda a conferência. O estoque só muda quando ela for concluída");
+
 		resultado.movimento = movimento;
 	}
 
