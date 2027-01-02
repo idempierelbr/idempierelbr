@@ -390,7 +390,8 @@ class DUIMPNotaFiscalIT extends AbstractLBRTestCase {
 		CacheMgt.get().reset(MOrgInfo.Table_Name);
 	}
 
-	private static String sign(String xml) {
+	/** Assinatura de mentira, só com a estrutura que o XSD exige */
+	static String sign(String xml) {
 		int id = xml.indexOf("Id=\"") + 4;
 		String algorithm = "http://www.w3.org/2000/09/xmldsig#";
 		String c14n = "http://www.w3.org/TR/2001/REC-xml-c14n-20010315";

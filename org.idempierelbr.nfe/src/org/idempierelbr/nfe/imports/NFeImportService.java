@@ -1096,6 +1096,28 @@ public class NFeImportService {
 	}
 
 	/**
+	 * CST do ICMS como está na lista do LBR, que separa com sufixo as situações em que o mesmo
+	 * código tem grupos diferentes no XML.
+	 *
+	 * @param CST    CST ou CSOSN do XML
+	 * @param isPart grupo ICMSPart (partilha entre a UF de origem e a de destino)
+	 * @param isST   grupo ICMSST (repasse do ICMS-ST retido anteriormente)
+	 * @return valor de LBR_ICMS_TaxStatusTN, ou o próprio código se ele não tiver sufixo
+	 */
+	public static String getDetailedTaxStatus(String CST, boolean isPart, boolean isST) {
+		if ("10".equals(CST))
+			return isPart ? MLBRDocLineICMS.CST_ICMS_10_PART : MLBRDocLineICMS.CST_ICMS_10_ST;
+		
+		if ("41".equals(CST))
+			return isST ? MLBRDocLineICMS.CST_ICMS_41_RET : MLBRDocLineICMS.CST_ICMS_41;
+		
+		if ("90".equals(CST))
+			return isPart ? MLBRDocLineICMS.CST_ICMS_90_PART : MLBRDocLineICMS.CST_ICMS_90;
+		
+		return CST;
+	}
+
+	/**
 	 * 	Create ICMS (child of Doc Line Details)
 	 */
 	private MLBRDocLineICMS createICMS(Properties ctx, MLBRDocLineDetailsNfe details, Element element, String trxName) {
@@ -1131,40 +1153,19 @@ public class NFeImportService {
 						taxStatus = eElementICMS.getElementsByTagName("CSOSN").item(0).getTextContent();
 				}
 				
-				// Tax Status Suffix
-				String taxStatusSuffix = "";
-				NodeList nICMSPart = element.getElementsByTagName("ICMSPart");
-				NodeList nICMSST = element.getElementsByTagName("ICMSST");
-
-				if (taxStatus != null) {
-					if (taxStatus.equals("10")) {
-						if (nICMSPart != null && nICMSPart.getLength() > 0)
-							taxStatusSuffix = "_2";
-						else
-							taxStatusSuffix = "_1";
-					} else if (taxStatus.equals("41")) {
-						if (nICMSST != null && nICMSST.getLength() > 0)
-							taxStatusSuffix = "_2";
-						else
-							taxStatusSuffix = "_1";
-					} else if (taxStatus.equals("90")) {
-						if (nICMSPart != null && nICMSPart.getLength() > 0)
-							taxStatusSuffix = "_2";
-						else
-							taxStatusSuffix = "_1";
-					}
-				}
+				taxStatus = getDetailedTaxStatus(taxStatus,
+						element.getElementsByTagName("ICMSPart").getLength() > 0,
+						element.getElementsByTagName("ICMSST").getLength() > 0);
 				
 				boolean isSimplesNacional = true;
 				
-				if (taxStatus.length() == 2)
+				if (MLBRDocLineICMS.getCSTPrefix(taxStatus).length() == 2)
 					isSimplesNacional = false;
 				
 				if (isSimplesNacional) {
 					icms.setLBR_ICMS_TaxStatusSN(taxStatus);
 					icms.setLBR_ICMSRegime(MLBRDocLineICMS.LBR_ICMSREGIME_SimpleTaxation);
 				} else { 
-					taxStatus = taxStatus + taxStatusSuffix;
 					icms.setLBR_ICMS_TaxStatusTN(taxStatus);
 					icms.setLBR_ICMSRegime(MLBRDocLineICMS.LBR_ICMSREGIME_DefaultTaxation);
 				}
@@ -1189,6 +1190,9 @@ public class NFeImportService {
 
 					if (eElementICMS.getElementsByTagName("modBC").item(0) != null)
 						icms.setLBR_ICMS_TaxBaseType(eElementICMS.getElementsByTagName("modBC").item(0).getTextContent());
+					
+					if (eElementICMS.getElementsByTagName("pRedBC").item(0) != null)
+						icms.setLBR_TaxBase(new BigDecimal(eElementICMS.getElementsByTagName("pRedBC").item(0).getTextContent()));
 					
 					if (eElementICMS.getElementsByTagName("vBC").item(0) != null) {
 						String taxBaseAmt = eElementICMS.getElementsByTagName("vBC").item(0).getTextContent();
@@ -1401,6 +1405,10 @@ public class NFeImportService {
 				
 				if (eElementIPI.getElementsByTagName("CST").item(0) != null)
 					ipi.setLBR_IPI_TaxStatus(eElementIPI.getElementsByTagName("CST").item(0).getTextContent());
+				
+				if (eElementIPI.getElementsByTagName("cEnq").item(0) != null
+						&& eElementIPI.getElementsByTagName("cEnq").item(0).getTextContent().trim().matches("\\d+"))
+					ipi.setLBR_IPI_RegardingCode(Integer.parseInt(eElementIPI.getElementsByTagName("cEnq").item(0).getTextContent().trim()));
 				
 				if (eElementIPI.getElementsByTagName("vBC").item(0) != null) {
 					taxBaseAmt = eElementIPI.getElementsByTagName("vBC").item(0).getTextContent();
