@@ -82,7 +82,7 @@ Alterações em `AD_SysConfig` são lidas em cache; reinicie o servidor ou use *
 
 Com `P` ou `Y`, a janela de eventos mostra um aviso sobre a multa ao salvar o cancelamento, antes do envio.
 
-A regra é conferida ao gravar a linha do evento e de novo ao enviar o lote. Vale também para processos e plugins que cancelam pelas classes do LBR (`MLBRNotaFiscalEventLine` e `NFeEventUtil`), mas neles o aviso não aparece, só o bloqueio. A NFS-e, o MDF-e e a carta de correção não são afetados.
+A regra é conferida ao gravar a linha do evento e de novo ao enviar o lote. Vale também para processos e plugins que cancelam pelas classes do LBR (`MLBRNotaFiscalEventLine` e `NFeEventUtil`), mas neles o aviso não aparece, só o bloqueio. O MDF-e e a carta de correção não são afetados; a NFS-e tem a própria trava (`LBR_NFSE_CANCEL`).
 
 > Para cancelar uma nota com o bloqueio ligado (por exemplo, a mercadoria não saiu, ou a nota foi substituída por outra emitida em contingência), o administrador cria o registro na Empresa ou na Organização com `P` ou `Y` e volta para `N` depois.
 
@@ -193,6 +193,21 @@ Todas são lidas no nível da **Organização** (Cliente e Organização), por i
 **`LBR_NFSE_NAC_REGAPTRIBSN`** — Só é lido quando a situação do prestador é `3` (ME/EPP). `1` = tributos federais e municipal apurados pelo Simples Nacional; `2` = federais pelo SN e ISSQN fora do SN; `3` = federais e municipal fora do SN. Valor fora dessa faixa impede a geração da DPS.
 
 **`LBR_NFSE_NAC_REGESPTRIB`** — `0` = nenhum, `1` = ato cooperado (cooperativa), `2` = estimativa, `3` = microempresa municipal, `4` = notário ou registrador, `5` = profissional autônomo, `6` = sociedade de profissionais, `9` = outros. Valor fora de `0` a `6` ou `9` impede a geração da DPS.
+
+## NFS-e — cancelamento
+
+| SysConfig | Valores | Padrão | Nível | Para que serve |
+|---|---|---|---|---|
+| `LBR_NFSE_CANCEL` | `N` ou `Y` | `N` | Organização | Permite ou bloqueia o cancelamento de NFS-e |
+
+**`LBR_NFSE_CANCEL`** — A multa da LC 214/2025, art. 341-G, XVII, é a mesma da NF-e: **66%** do tributo de referência para quem cancela depois do fato gerador e **33%** fora do prazo. O sistema não sabe com segurança se o serviço já foi prestado, por isso o padrão é bloquear.
+
+- `N` (padrão): ninguém cancela. Um valor desconhecido também bloqueia.
+- `Y`: permite. Na tela, o processo avisa da multa e pede confirmação antes de enviar; sem resposta em 90 segundos, não cancela.
+
+Não há a opção `P` da `LBR_NFE_CANCEL`, porque o prazo de cancelamento da NFS-e é de cada município.
+
+A regra é conferida no processo **Cancelar NFS-e** e vale para todos os modelos: o nacional e os municipais, inclusive os de plugins que implementam `INFSe`. A **substituição** da NFS-e não é afetada.
 
 ## SysConfig do core usadas pelo LBR
 

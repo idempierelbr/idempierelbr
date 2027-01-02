@@ -1,9 +1,13 @@
 package org.idempierelbr.nfs.process;
 
 import java.util.Properties;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.logging.Level;
 
 import org.adempiere.exceptions.AdempiereException;
+import org.compiere.model.MSysConfig;
 import org.compiere.process.ProcessInfoParameter;
 import org.compiere.process.SvrProcess;
 import org.idempierelbr.base.model.CancelamentoNacional;
@@ -11,6 +15,7 @@ import org.idempierelbr.base.model.MLBRNFS;
 import org.idempierelbr.base.model.MLBRNFSConfig;
 import org.idempierelbr.nfs.factory.INFSe;
 import org.idempierelbr.nfs.util.NFSUtils;
+import org.idempierelbr.nfs.util.NFSeCancellation;
 
 /**
  * Process to cancel NFS
@@ -57,8 +62,31 @@ public class ProcCancelNFS extends SvrProcess {
 		if (getRecord_ID() < 1)
 			throw new AdempiereException("Selecione uma NFS-e para cancelar.");
 
+		checkPolicy(new MLBRNFS(getCtx(), getRecord_ID(), get_TrxName()));
+		if (processUI != null && !isConfirmed())
+			return "NFS-e não cancelada: o cancelamento não foi confirmado.";
+
 		process(getCtx(), getRecord_ID(), motivoCancel, motivoNacional, justificativa, get_TrxName());
 		return "Cancelamento da NFS-e enviado com sucesso!";
+	}
+
+	/** Avisa da multa antes do envio. Sem resposta, não cancela. */
+	private boolean isConfirmed() throws Exception {
+		CompletableFuture<Boolean> resposta = new CompletableFuture<>();
+		processUI.ask(NFSeCancellation.CONFIRMATION, resposta::complete);
+		try {
+			return Boolean.TRUE.equals(resposta.get(90, TimeUnit.SECONDS));
+		} catch (TimeoutException e) {
+			return false;
+		}
+	}
+
+	/** Confere a SysConfig LBR_NFSE_CANCEL da organização da nota. */
+	private static void checkPolicy(MLBRNFS nfs) {
+		String erro = NFSeCancellation.getError(MSysConfig.getValue(NFSeCancellation.SYSCONFIG,
+				NFSeCancellation.BLOCKED, nfs.getAD_Client_ID(), nfs.getAD_Org_ID()));
+		if (erro != null)
+			throw new AdempiereException(erro);
 	}
 
 	/** Mantém a assinatura usada pelos modelos municipais. */
@@ -71,6 +99,7 @@ public class ProcCancelNFS extends SvrProcess {
 	public static void process(Properties ctx, int LBR_NFS_ID, String motivoCancel,
 			String motivoNacional, String justificativa, String trxName) throws Exception {
 		MLBRNFS nfs = new MLBRNFS(ctx, LBR_NFS_ID, trxName);
+		checkPolicy(nfs);
 
 		//
 		if (!MLBRNFS.DOCSTATUS_Completed.equals(nfs.getDocStatus()))
