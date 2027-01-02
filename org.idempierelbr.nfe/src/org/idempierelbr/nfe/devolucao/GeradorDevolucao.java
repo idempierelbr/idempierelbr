@@ -100,6 +100,7 @@ public final class GeradorDevolucao {
 		geraCredito();
 		geraNotaFiscal();
 		confereTotais();
+		avisaConferencia();
 
 		return resultado;
 	}
@@ -270,13 +271,30 @@ public final class GeradorDevolucao {
 		}
 
 		processa(movimento, DocAction.ACTION_Complete);
-
-		// O tipo de documento pode exigir a conferência, e só ela conclui a movimentação
-		if (!movimento.isProcessed())
-			resultado.avisos.add((movimento.isSOTrx() ? "O recebimento do cliente" : "A remessa ao fornecedor")
-					+ " aguarda a conferência. O estoque só muda quando ela for concluída");
-
 		resultado.movimento = movimento;
+	}
+
+	/**
+	 * O tipo de documento, ou o plugin que gerou a movimentação, pode exigir a conferência, e só ela
+	 * conclui a movimentação
+	 */
+	private boolean isConferenciaPendente() {
+		return resultado.movimento != null && !resultado.movimento.isProcessed();
+	}
+
+	private void avisaConferencia() {
+		if (!isConferenciaPendente())
+			return;
+
+		resultado.avisos.add((resultado.movimento.isSOTrx() ? "O recebimento do cliente" : "A remessa ao fornecedor")
+				+ " aguarda a conferência. O estoque só muda quando ela for concluída");
+
+		if (resultado.credito != null && !resultado.credito.isProcessed())
+			resultado.avisos.add("A fatura de crédito fica em rascunho até a conferência, e é completada com ela"
+					+ " se a quantidade for a mesma");
+
+		resultado.avisos.add("Transmita a Nota Fiscal depois da conferência: se a quantidade for outra,"
+				+ " ainda dá para corrigir a nota");
 	}
 
 	// ------------------------------------------------------------ crédito
@@ -334,8 +352,22 @@ public final class GeradorDevolucao {
 		}
 
 		credito = new MInvoice(ctx, credito.get_ID(), trxName);
-		processa(credito, DocAction.ACTION_Complete);
+
+		// Sem a mercadoria conferida, o crédito não pode ser usado: CreditoDevolucao o completa depois
+		if (isConferenciaPendente())
+			totaliza(credito);
+		else
+			processa(credito, DocAction.ACTION_Complete);
+
 		resultado.credito = credito;
+	}
+
+	/** O core só soma os tributos da fatura ao prepará-la, e o rascunho já mostra o valor a creditar */
+	private static void totaliza(MInvoice credito) {
+		if (!credito.calculateTaxTotal())
+			throw new AdempiereException("Os tributos da fatura de crédito não puderam ser calculados");
+
+		credito.saveEx();
 	}
 
 	private boolean isFaturada() {
@@ -560,7 +592,7 @@ public final class GeradorDevolucao {
 		return enderecos[0].get_ID();
 	}
 
-	private static void processa(PO documento, String acao) {
+	static void processa(PO documento, String acao) {
 		DocAction doc = (DocAction) documento;
 		documento.set_ValueOfColumn("DocAction", acao);
 
