@@ -90,6 +90,13 @@ public class NFeEventUtil {
 			return "NF-e Event Lot must have at least one line"; 
 		}
 
+		// Trava do cancelamento: aqui pega também o lote criado antes dela ou enviado fora do prazo
+		for (MLBRNotaFiscalEventLine line : lines) {
+			String cancellationError = line.getCancellationError();
+			if (cancellationError != null)
+				return cancellationError;
+		}
+
 		// Dados da Org.
 		MOrg org = new MOrg(ctx, event.getAD_Org_ID(), event.get_TrxName());
 		MOrgInfo orgInfo = MOrgInfo.get(ctx, org.get_ID(), event.get_TrxName());

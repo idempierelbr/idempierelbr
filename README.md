@@ -159,6 +159,8 @@ Layout **NF-e 4.00**, modelos **55** (NF-e) e **65** (NFC-e).
   SEFAZ**. Ver [Contingência da NF-e e da NFC-e](docs/contingencia-nfe.md).
 - **Eventos de NF-e** — **Cancelamento**, **Carta de Correção (CC-e)** e
   **Manifestação do Destinatário**, cada um com seu lote de envio.
+  O cancelamento vem bloqueado, pelo risco de multa: ver `LBR_NFE_CANCEL` em
+  [SysConfig](docs/sysconfig.md).
 - **Inutilizar Numeração de NF-e** — e a janela **Numeração Inutilizada** com o
   protocolo.
 - **DANFE** — impressão em retrato A4 no leiaute da NT 2026.010 (IBS, CBS e IS),

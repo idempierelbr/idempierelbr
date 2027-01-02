@@ -1,13 +1,16 @@
 package org.idempierelbr.base.model;
 
 import java.sql.ResultSet;
+import java.sql.Timestamp;
 import java.util.Properties;
 import java.util.logging.Level;
 
 import org.compiere.model.MDocType;
+import org.compiere.model.MSysConfig;
 import org.compiere.util.DB;
 import org.compiere.util.Env;
 import org.compiere.util.Msg;
+import org.idempierelbr.base.util.NFeCancellation;
 import org.idempierelbr.base.util.NFeContingency;
 
 public class MLBRNotaFiscalEventLine extends X_LBR_NotaFiscalEventLine {
@@ -74,6 +77,52 @@ public class MLBRNotaFiscalEventLine extends X_LBR_NotaFiscalEventLine {
 		return Math.max(Math.max(sent, received), 0) + 1;
 	}
 
+	/**
+	 * 	Confere se a linha pode cancelar a nota, conforme a SysConfig LBR_NFE_CANCEL da
+	 * 	organização. Vale para a NF-e e a NFC-e; os outros eventos passam.
+	 * 
+	 * 	<p>É conferido ao salvar a linha e de novo no envio do lote, porque a linha pode
+	 * 	ter sido criada antes da trava ou dentro do prazo e enviada depois dele.
+	 * 
+	 * 	@return a mensagem de recusa, ou null se o cancelamento é permitido
+	 */
+	public String getCancellationError() {
+		if (!LBR_NFEEVENTTYPE_Cancellation.equals(getLBR_NFeEventType()))
+			return null;
+
+		String policy = MSysConfig.getValue(NFeCancellation.SYSCONFIG, NFeCancellation.BLOCKED,
+				getAD_Client_ID(), getAD_Org_ID());
+		MLBRNotaFiscal nf = getNotaFiscal();
+
+		return NFeCancellation.getError(policy, nf != null ? nf.getLBR_NFeModel() : null, getAuthorizedOn(nf),
+				new Timestamp(System.currentTimeMillis()));
+	}
+
+	/**
+	 * 	@return a nota emitida da linha, ou null se ela não tem (manifestação, por exemplo)
+	 */
+	private MLBRNotaFiscal getNotaFiscal() {
+		return getLBR_NotaFiscal_ID() > 0
+				? new MLBRNotaFiscal(getCtx(), getLBR_NotaFiscal_ID(), get_TrxName()) : null;
+	}
+
+	/**
+	 * 	Hora em que a SEFAZ recebeu o lote que autorizou a nota. A nota autorizada fora
+	 * 	do LBR não tem lote: conta da emissão, que é anterior.
+	 */
+	private Timestamp getAuthorizedOn(MLBRNotaFiscal nf) {
+		if (nf == null)
+			return null;
+
+		Timestamp authorizedOn = DB.getSQLValueTSEx(get_TrxName(),
+				"SELECT MIN(l.LBR_LotSentOn) FROM LBR_NotaFiscalLotLine ll"
+				+ " INNER JOIN LBR_NotaFiscalLot l ON (l.LBR_NotaFiscalLot_ID=ll.LBR_NotaFiscalLot_ID)"
+				+ " WHERE ll.LBR_NotaFiscal_ID=? AND ll.LBR_NFeID=? AND ll.LBR_NFeStatus IN ('100','150')",
+				nf.get_ID(), nf.getLBR_NFeID());
+
+		return authorizedOn != null ? authorizedOn : nf.getDateDoc();
+	}
+
 	protected boolean beforeSave(boolean newRecord) {
 		if (!newRecord)
 			return true;
@@ -83,6 +132,12 @@ public class MLBRNotaFiscalEventLine extends X_LBR_NotaFiscalEventLine {
 		
 		// Adjust same org from parent
 		setAD_Org_ID(lot.getAD_Org_ID());
+
+		String cancellationError = getCancellationError();
+		if (cancellationError != null) {
+			log.saveError("Error", cancellationError);
+			return false;
+		}
 
 		// O EPEC vai para o Ambiente Nacional, e os outros eventos da NF-e emitida
 		// vão para a SEFAZ autorizadora: não cabem no mesmo lote
@@ -153,6 +208,12 @@ public class MLBRNotaFiscalEventLine extends X_LBR_NotaFiscalEventLine {
 			
 			// Fill in NF-e ID
 			setLBR_NFeID(nfeXML.getLBR_NFeID());
+		}
+
+		// O envio é um passo separado: quem salvou ainda pode excluir o evento
+		if (LBR_NFEEVENTTYPE_Cancellation.equals(getLBR_NFeEventType())) {
+			MLBRNotaFiscal nf = getNotaFiscal();
+			log.saveWarning("Warning", NFeCancellation.getWarning(nf != null ? nf.getLBR_NFeModel() : null));
 		}
 		
 		return true;
