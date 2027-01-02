@@ -147,6 +147,13 @@ Layout **NF-e 4.00**, modelos **55** (NF-e) e **65** (NFC-e).
   exportador, com os valores e tributos da declaração. O ICMS é calculado pela
   Definição de Impostos. O Pedido de Compra na moeda do exportador sai da própria
   Nota Fiscal.
+- **Devolução** — devolve uma compra ao fornecedor ou recebe a devolução de uma
+  venda a partir da NF-e ou NFC-e de origem, inteira ou em parte. A nota é achada
+  pelo número, pela chave, pelo pedido ou pelo parceiro; quem só sabe o produto
+  recebe a sugestão da última nota com saldo para devolver. O CFOP é sugerido pelo
+  da nota, e os valores e tributos são os dela, na proporção devolvida. Gera a
+  autorização (RMA), a remessa ou o recebimento, a fatura de crédito e a Nota
+  Fiscal com a referência à de origem.
 - **Certificado Digital** — cadastro de A1 (PKCS#12), A3/token (PKCS#11), JKS
   ou TrustStore da ICP-Brasil, com processo de validação e geração dos
   certificados dos web services da SEFAZ.
