@@ -68,6 +68,24 @@ Alterações em `AD_SysConfig` são lidas em cache; reinicie o servidor ou use *
 
 **`LBR_NFE_HOMOLOG_REAL_DEST`** — Só tem efeito no ambiente de homologação. Com `N` (padrão), o destinatário vai no XML com o CNPJ fixo `99999999000191`, sem IE, como não contribuinte (`indIEDest=9`) e com a operação marcada como consumidor final. Com `Y`, o destinatário vai como iria em produção: CPF/CNPJ, IE, indicador de IE e indicador de consumidor final reais. Use `Y` nas UFs que validam o destinatário no cadastro também em homologação, como a SEFAZ-MS. Ela rejeita o CNPJ fixo com **cStat 181** (*"CNPJ do destinatário não cadastrado na Receita Federal"*) e, com o CNPJ real de um contribuinte, rejeita a falta da IE com **cStat 232** (*"IE do destinatário não informada"*). Nos dois casos, o nome do destinatário é trocado por *"NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL"*.
 
+## NF-e e NFC-e — cancelamento
+
+| SysConfig | Valores | Padrão | Nível | Para que serve |
+|---|---|---|---|---|
+| `LBR_NFE_CANCEL` | `N`, `P` ou `Y` | `N` | Organização | Permite ou bloqueia o cancelamento de NF-e e NFC-e |
+
+**`LBR_NFE_CANCEL`** — A LC 214/2025, art. 341-G, XVII (incluído pela LC 227/2026), prevê multa de **66%** do tributo de referência para quem cancela o documento fiscal depois do fato gerador e de **33%** para quem cancela depois do prazo. O sistema não sabe com segurança se a mercadoria já saiu, por isso o padrão é bloquear. Se ela saiu, o caminho é a NF-e de devolução ou, em caso de recusa na entrega, a NF-e de crédito.
+
+- `N` (padrão): ninguém cancela. Um valor desconhecido também bloqueia.
+- `P`: só dentro do prazo, a contar da autorização de uso: 24 horas na NF-e (Ajuste SINIEF 07/2005, cláusula décima segunda) e 30 minutos na NFC-e (Ajuste SINIEF 19/2016, cláusula décima quinta). A UF pode ter prazo menor. A hora vem do lote que autorizou a nota; sem lote, conta da emissão.
+- `Y`: sempre permite.
+
+Com `P` ou `Y`, a janela de eventos mostra um aviso sobre a multa ao salvar o cancelamento, antes do envio.
+
+A regra é conferida ao gravar a linha do evento e de novo ao enviar o lote. Vale também para processos e plugins que cancelam pelas classes do LBR (`MLBRNotaFiscalEventLine` e `NFeEventUtil`), mas neles o aviso não aparece, só o bloqueio. A NFS-e, o MDF-e e a carta de correção não são afetados.
+
+> Para cancelar uma nota com o bloqueio ligado (por exemplo, a mercadoria não saiu, ou a nota foi substituída por outra emitida em contingência), o administrador cria o registro na Empresa ou na Organização com `P` ou `Y` e volta para `N` depois.
+
 ## NF-e — Responsável Técnico
 
 Grupo ZD (`infRespTec`) da NF-e e da NFC-e, definido na NT 2018.005: identifica a empresa responsável pelo sistema emissor. A obrigatoriedade é de cada UF; a SEFAZ-MS, por exemplo, rejeita a nota sem o grupo com **cStat 972** (*"Obrigatoria as informacoes do responsavel tecnico"*). Nenhuma vem no seed: sem `LBR_RESPTEC_CNPJ`, o grupo não é gerado.
