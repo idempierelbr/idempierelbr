@@ -153,7 +153,8 @@ Layout **NF-e 4.00**, modelos **55** (NF-e) e **65** (NFC-e).
   recebe a sugestão da última nota com saldo para devolver. O CFOP é sugerido pelo
   da nota, e os valores e tributos são os dela, na proporção devolvida. Gera a
   autorização (RMA), a remessa ou o recebimento, a fatura de crédito e a Nota
-  Fiscal com a referência à de origem.
+  Fiscal com a referência à de origem. Se o tipo de documento exige a conferência
+  da mercadoria, o crédito fica em rascunho e é completado com ela.
 - **Certificado Digital** — cadastro de A1 (PKCS#12), A3/token (PKCS#11), JKS
   ou TrustStore da ICP-Brasil, com processo de validação e geração dos
   certificados dos web services da SEFAZ.

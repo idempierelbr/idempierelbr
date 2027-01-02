@@ -6,6 +6,7 @@ import org.adempiere.base.event.AbstractEventHandler;
 import org.adempiere.base.event.IEventTopics;
 import org.adempiere.exceptions.AdempiereException;
 import org.compiere.model.MAttachment;
+import org.compiere.model.MInOut;
 import org.compiere.model.MInvoice;
 import org.compiere.model.MInvoiceLine;
 import org.compiere.model.MOrder;
@@ -28,6 +29,7 @@ import org.idempierelbr.base.model.MLBRNotaFiscalTransp;
 import org.idempierelbr.base.model.MLBRTaxNfe;
 import org.idempierelbr.base.model.X_LBR_NotaFiscalTrailer;
 import org.idempierelbr.base.model.X_LBR_NotaFiscalTransp;
+import org.idempierelbr.nfe.devolucao.CreditoDevolucao;
 import org.idempierelbr.nfe.util.NFeLineUtil;
 import org.idempierelbr.nfe.util.NFeUtil;
 import org.idempierelbr.tax.provider.TaxProviderFactory;
@@ -57,6 +59,8 @@ public class EventHandler extends AbstractEventHandler {
 		registerTableEvent(IEventTopics.PO_BEFORE_NEW, MLBRNotaFiscalPay.Table_Name);
 		
 		registerTableEvent(IEventTopics.PO_BEFORE_NEW, MInvoice.Table_Name);
+		
+		registerTableEvent(IEventTopics.PO_AFTER_CHANGE, MInOut.Table_Name);
 		
 		registerTableEvent(IEventTopics.PO_AFTER_NEW, MLBRDocLineDetailsNfe.Table_Name);
 		registerTableEvent(IEventTopics.PO_AFTER_CHANGE, MLBRDocLineDetailsNfe.Table_Name);
@@ -277,6 +281,13 @@ public class EventHandler extends AbstractEventHandler {
 				}
 			}
 		}
+		
+		// Completa o crédito da devolução que esperava a conferência. É na gravação, e não no
+		// DOC_AFTER_COMPLETE, porque o core só casa a fatura com a remessa já gravada como processada
+		if (po instanceof MInOut && ((MInOut) po).getM_RMA_ID() > 0
+				&& po.is_ValueChanged(MInOut.COLUMNNAME_DocStatus)
+				&& MInOut.DOCSTATUS_Completed.equals(((MInOut) po).getDocStatus()))
+			CreditoDevolucao.conclui((MInOut) po);
 		
 		// Copy LBR fields from Order to Invoice
 		if (po instanceof MInvoice && event.getTopic().equals(IEventTopics.PO_BEFORE_NEW)) {
