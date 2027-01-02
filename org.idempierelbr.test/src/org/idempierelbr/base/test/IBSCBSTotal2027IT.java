@@ -42,14 +42,14 @@ import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 
 /**
- * IBS, CBS e IS no total do documento a partir de 2027 (NT 2025.002-RTC, regras W16-10 e
- * W60-10), numa linha de pedido de revenda com CBS e ICMS de 18% (CST 00).
+ * IBS, CBS e IS no total do documento a partir de 01/03/2027 (NT 2025.002-RTC, regras
+ * W16-10 e W60-10), numa linha de pedido de revenda com CBS e ICMS de 18% (CST 00).
  * <ul>
  * <li>lista de preços sem imposto: a CBS é somada ao preço (por fora);</li>
  * <li>lista de preços com imposto: a CBS sai do preço, e o ICMS e a CBS são calculados sobre o
  * valor sem ela;</li>
  * <li>SysConfig LBR_ICMS_BASE_INCLUDES_IBSCBS: a CBS compõe a base do ICMS;</li>
- * <li>até 2026 nada muda.</li>
+ * <li>até 28/02/2027 nada muda, mesmo com as alíquotas de 2027 (NT 2025.002-RTC v1.62).</li>
  * </ul>
  * O pedido é do GardenWorld, com o imposto resumo GST/PST, que não usa o provider do LBR: o
  * teste grava os detalhes com uma transação de impostos de CBS e ICMS, marcando os filhos GST
@@ -61,7 +61,8 @@ import org.mockito.MockedStatic;
 class IBSCBSTotal2027IT extends AbstractLBRTestCase {
 
 	private static final Timestamp DATE_2026 = TimeUtil.getDay(2026, 6, 15);
-	private static final Timestamp DATE_2027 = TimeUtil.getDay(2027, 3, 15);
+	private static final Timestamp DATE_FEB_2027 = TimeUtil.getDay(2027, 2, 28);
+	private static final Timestamp DATE_2027 = TimeUtil.getDay(2027, 3, 1);
 	private static final BigDecimal GROSS = new BigDecimal("1000.00");
 	private static final BigDecimal ICMS_RATE = new BigDecimal("18");
 
@@ -118,11 +119,32 @@ class IBSCBSTotal2027IT extends AbstractLBRTestCase {
 	}
 
 	@Test
+	void untilFebruary2027TheCBSIsInformativeWithTheRateOf2027() {
+		for (boolean taxIncluded : new boolean[] { false, true }) {
+			MLBRDocLineDetailsTax details = orderLine(DATE_FEB_2027, taxIncluded);
+			MLBRDocLineIBSCBS ibscbs = ibscbs(details);
+			String as = "lista com imposto: " + taxIncluded;
+
+			assertThat(details.getIBSCBSTotalMode()).as(as).isEqualTo(TotalIBSCBS.Modo.INFORMATIVO);
+			assertThat(ibscbs.getLBR_CBS_TaxRate()).as("a nota destaca a alíquota de 2027; " + as)
+					.isEqualByComparingTo("10.4");
+			assertThat(ibscbs.getLBR_CBS_TaxAmt()).as("CBS de 10,4%% sobre 820,00; " + as).isEqualByComparingTo("85.28");
+			assertThat(details.getNotIncludedTaxAmt()).as("nada soma ao total; " + as).isEqualByComparingTo(Env.ZERO);
+			assertThat(details.getIBSCBSInTotalAmt()).as("nada sai do vNF; " + as).isEqualByComparingTo(Env.ZERO);
+			assertThat(details.getNetAmounts().getvProd()).as("o vProd é o preço; " + as).isEqualByComparingTo(GROSS);
+			assertThat(icms(details).getLBR_TaxBaseAmt()).as("ICMS sobre o preço; " + as).isEqualByComparingTo(GROSS);
+			assertThat(icms(details).getLBR_TaxAmt()).as(as).isEqualByComparingTo("180.00");
+		}
+	}
+
+	@Test
 	void in2026TheICMSBaseIgnoresTheSysConfig() {
 		try (MockedStatic<MSysConfig> sysConfig = icmsBaseWithIBSCBS()) {
 			MLBRDocLineDetailsTax details = orderLine(DATE_2026, false);
 
-			assertThat(icms(details).getLBR_TaxBaseAmt()).as("a inclusão só vale a partir de 2027")
+			assertThat(icms(details).getLBR_TaxBaseAmt()).as("a inclusão só vale a partir de 01/03/2027")
+					.isEqualByComparingTo(GROSS);
+			assertThat(icms(orderLine(DATE_FEB_2027, false)).getLBR_TaxBaseAmt()).as("nem em fevereiro de 2027")
 					.isEqualByComparingTo(GROSS);
 		}
 	}
@@ -199,7 +221,7 @@ class IBSCBSTotal2027IT extends AbstractLBRTestCase {
 		MLBRDocLineDetailsTax orderDetails = orderLine(DATE_2026, false);
 		assertThat(ibscbs(orderDetails).isLBR_CBS_IsTaxIncluded()).as("pré-condição: pedido de 2026").isTrue();
 
-		MLBRDocLineDetailsTax invoiceDetails = invoiceDetails(orderDetails, TimeUtil.getDay(2027, 1, 11));
+		MLBRDocLineDetailsTax invoiceDetails = invoiceDetails(orderDetails, DATE_2027);
 		MLBRDocLineIBSCBS ibscbs = ibscbs(invoiceDetails);
 
 		assertThat(ibscbs.isLBR_CBS_IsTaxIncluded()).as("na fatura de 2027 a CBS é somada ao preço").isFalse();
@@ -212,7 +234,7 @@ class IBSCBSTotal2027IT extends AbstractLBRTestCase {
 		assertThat(icms(orderDetails).getLBR_TaxBaseAmt()).as("pré-condição: ICMS do pedido sobre o preço")
 				.isEqualByComparingTo(GROSS);
 
-		MLBRDocLineDetailsTax invoiceDetails = invoiceDetails(orderDetails, TimeUtil.getDay(2027, 1, 11));
+		MLBRDocLineDetailsTax invoiceDetails = invoiceDetails(orderDetails, DATE_2027);
 		TotalIBSCBS.Liquido net = invoiceDetails.getNetAmounts();
 
 		assertThat(invoiceDetails.getIBSCBSTotalMode()).isEqualTo(TotalIBSCBS.Modo.EXTRAIDO);
@@ -220,6 +242,31 @@ class IBSCBSTotal2027IT extends AbstractLBRTestCase {
 				.as("a fatura calcula a linha inteira de novo: o ICMS sai sobre o valor sem a CBS")
 				.isEqualByComparingTo(net.getvProd());
 		assertThat(net.getvProd().add(ibscbs(invoiceDetails).getLBR_CBS_TaxAmt())).isEqualByComparingTo(GROSS);
+	}
+
+	@Test
+	void invoiceOfMarchFromAnOrderOfFebruary2027SumsTheCBS() {
+		MLBRDocLineDetailsTax orderDetails = orderLine(DATE_FEB_2027, false);
+		assertThat(ibscbs(orderDetails).isLBR_CBS_IsTaxIncluded()).as("pré-condição: pedido informativo").isTrue();
+
+		MLBRDocLineDetailsTax invoiceDetails = invoiceDetails(orderDetails, DATE_2027);
+		MLBRDocLineIBSCBS ibscbs = ibscbs(invoiceDetails);
+
+		assertThat(ibscbs.isLBR_CBS_IsTaxIncluded()).as("mesmo ano, mas a fatura já é da cobrança").isFalse();
+		assertThat(invoiceDetails.getNotIncludedTaxAmt()).isEqualByComparingTo(ibscbs.getLBR_CBS_TaxAmt());
+	}
+
+	@Test
+	void invoiceOfJanuary2027FromAnOrderOf2026StaysInformative() {
+		MLBRDocLineDetailsTax orderDetails = orderLine(DATE_2026, true);
+
+		MLBRDocLineDetailsTax invoiceDetails = invoiceDetails(orderDetails, TimeUtil.getDay(2027, 1, 4));
+
+		assertThat(ibscbs(invoiceDetails).getLBR_CBS_TaxRate()).as("alíquota da data da fatura")
+				.isEqualByComparingTo("10.4");
+		assertThat(invoiceDetails.getNotIncludedTaxAmt()).isEqualByComparingTo(Env.ZERO);
+		assertThat(invoiceDetails.getIBSCBSInTotalAmt()).isEqualByComparingTo(Env.ZERO);
+		assertThat(icms(invoiceDetails).getLBR_TaxBaseAmt()).as("ICMS sobre o preço").isEqualByComparingTo(GROSS);
 	}
 
 	// ------------------------------------------------------------ apoio

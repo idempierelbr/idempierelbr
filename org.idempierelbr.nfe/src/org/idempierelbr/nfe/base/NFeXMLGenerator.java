@@ -306,10 +306,10 @@ public class NFeXMLGenerator {
 		Timestamp datedoc = nf.getDateDoc();
 		Timestamp dateSaiEnt = nf.getDateDelivered();
 		
-		// Optante do Simples Nacional sem o regime regular do IBS/CBS, a partir de 2027: cAtivSN em todo
+		// Optante do Simples Nacional sem o regime regular do IBS/CBS, a partir de 01/03/2027: cAtivSN em todo
 		// item e gTribSN (NT 2026.005 v1.01)
 		boolean isSimplesNacional = "1".equals(CRT) && datedoc != null
-				&& datedoc.toLocalDateTime().getYear() >= TotalIBSCBS.ANO_INICIO;
+				&& TotalIBSCBS.isCobrado(datedoc.toLocalDateTime().toLocalDate());
 		String aamm = TextUtil.timeToString(datedoc, "yyMM");
 		String orgCPNJ = TextUtil.removeCNPJMask(bpLinked2Org.get_ValueAsString("LBR_CNPJ"));
 		String LBR_UnidentifiedCustomerCPF = TextUtil.formatStringCodes(nf.get_ValueAsString("LBR_UnidentifiedCustomerCPF"));

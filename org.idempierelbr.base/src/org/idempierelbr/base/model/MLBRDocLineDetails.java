@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.ResultSet;
 import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.GregorianCalendar;
@@ -61,7 +62,7 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details implements IDocLin
 	private static final CLogger log = CLogger.getCLogger(MLBRDocLineDetails.class);
 	public MLBRDocLineDetails m_DetailsFrom = null;
 
-	/**	SysConfig: o IBS e a CBS compõem a base do ICMS próprio, a partir de 2027 (por organização)	*/
+	/**	SysConfig: o IBS e a CBS compõem a base do ICMS próprio, a partir de 01/03/2027 (por organização)	*/
 	public static final String SYSCONFIG_ICMS_BASE_INCLUDES_IBSCBS = "LBR_ICMS_BASE_INCLUDES_IBSCBS";
 
 	/**	Máximo de passes do cálculo da linha com o IBS/CBS/IS extraído do preço ou na base do ICMS	*/
@@ -422,7 +423,7 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details implements IDocLin
 
 	/**
 	 * 	Como o IBS, a CBS e o IS da linha entram no total do documento ({@link TotalIBSCBS}): a
-	 * 	partir de 2027, no regime regular, somados ao preço ou extraídos dele.
+	 * 	partir de 01/03/2027, no regime regular, somados ao preço ou extraídos dele.
 	 * 	<p>
 	 * 	O emitente do documento fiscal é a organização na venda, na devolução e na Nota Fiscal
 	 * 	emitida por ela, e o fornecedor na compra, suposto do regime regular. A Nota Fiscal de
@@ -474,7 +475,7 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details implements IDocLin
 
 		if (date == null)
 			return TotalIBSCBS.Modo.INFORMATIVO;
-		return TotalIBSCBS.getModo(date.toLocalDateTime().getYear(), regularIssuer, taxIncluded);
+		return TotalIBSCBS.getModo(date.toLocalDateTime().toLocalDate(), regularIssuer, taxIncluded);
 	}
 
 	/**
@@ -494,7 +495,7 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details implements IDocLin
 
 	/**
 	 * 	O IBS e a CBS compõem a base do ICMS próprio quando a SysConfig
-	 * 	LBR_ICMS_BASE_INCLUDES_IBSCBS da organização está ligada, a partir de 2027, no regime
+	 * 	LBR_ICMS_BASE_INCLUDES_IBSCBS da organização está ligada, a partir de 01/03/2027, no regime
 	 * 	regular. A LC 214/2025 só tira o ICMS da base do IBS/CBS (art. 12, § 2º, V) e não trata
 	 * 	do caminho inverso. Fiscos estaduais, como o de SP (Resposta à Consulta 32.303/2025) e o
 	 * 	do ES (Parecer Normativo 770/2026), exigem a inclusão. O IS, o ICMS-ST e o DIFAL ficam
@@ -524,7 +525,7 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details implements IDocLin
 
 	/**
 	 * 	A organização emite o documento fiscal da linha como optante do Simples Nacional, sem o
-	 * 	regime regular do IBS/CBS (LBR_ICMS_REGIME = SN, CRT 1), a partir de 2027. A organização
+	 * 	regime regular do IBS/CBS (LBR_ICMS_REGIME = SN, CRT 1), a partir de 01/03/2027. A organização
 	 * 	emite na venda, na devolução e na Nota Fiscal emitida por ela, como em
 	 * 	{@link #getIBSCBSTotalMode()}.
 	 * 	<p>
@@ -554,7 +555,7 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details implements IDocLin
 			date = nf.getDateDoc();
 		}
 
-		return issuedByOrg && date != null && date.toLocalDateTime().getYear() >= TotalIBSCBS.ANO_INICIO;
+		return issuedByOrg && date != null && TotalIBSCBS.isCobrado(date.toLocalDateTime().toLocalDate());
 	}
 
 	/**
@@ -1023,13 +1024,13 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details implements IDocLin
 
 	/**
 	 * 	Os detalhes copiados de outro documento ({@link #copyFrom}) são calculados de novo, em vez
-	 * 	de copiar os filhos, quando o IBS/CBS é de outro ano e, neste, o cálculo da linha se repete
+	 * 	de copiar os filhos, quando o IBS/CBS é de outro período e, neste, o cálculo da linha se repete
 	 * 	({@link #isIBSCBSIterative()}): o ICMS e os demais impostos mudam junto com o IBS/CBS.
 	 * 	@param detailsFrom detalhes de onde a linha foi copiada
 	 * 	@return true se a linha deve ser calculada de novo
 	 */
 	public boolean isRecalculatedOnCopy(MLBRDocLineDetails detailsFrom) {
-		return isIBSCBSOfAnotherYear(detailsFrom) && isIBSCBSIterative();
+		return isIBSCBSOfAnotherPeriod(detailsFrom) && isIBSCBSIterative();
 	}
 
 	/**
@@ -1160,7 +1161,7 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details implements IDocLin
 	 * 	e dos demais impostos já calculados. ICMS, IPI, PIS, COFINS e os outros filhos não mudam.
 	 * 	<p>
 	 * 	A base unificada do IBS/CBS soma frete, seguro e outras despesas e desconta o desconto,
-	 * 	o ICMS e, em 2026, o PIS e a COFINS. Chame este método depois de alterar um desses valores
+	 * 	o ICMS e, até 28/02/2027, o PIS e a COFINS. Chame este método depois de alterar um desses valores
 	 * 	sem recalcular a linha inteira, como um processo que troca a CST do ICMS ou zera o PIS.
 	 * 	Frete, seguro e outras despesas gravados nos detalhes já disparam o recálculo sozinhos.
 	 * 	<p>
@@ -1365,7 +1366,7 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details implements IDocLin
 		// Extraído do preço, o IBS/CBS/IS sai dos valores da base (passe atual do calculateChildren)
 		BigDecimal base = calc.getBase(m_ibscbsExtracted != null ? current.getNetAmounts(m_ibscbsExtracted) : null);
 		BigDecimal sign = BigDecimal.valueOf(calc.getSign());
-		// Somado ao preço, o IBS/CBS não está incluído nele; antes de 2027 o destaque é informativo
+		// Somado ao preço, o IBS/CBS não está incluído nele; antes de 01/03/2027 o destaque é informativo
 		boolean included = getIBSCBSTotalMode() != TotalIBSCBS.Modo.POR_FORA;
 		// Optante do Simples (CRT 1): sem o IBS/CBS do regime regular, só a CST e a cClassTrib
 		boolean simples = isSimplesNacionalIssuer();
@@ -1655,7 +1656,7 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details implements IDocLin
 		}
 
 		is.setAD_Org_ID(getAD_Org_ID());
-		// Somado ao preço a partir de 2027, como o IBS/CBS; antes, a natureza da linha de imposto
+		// Somado ao preço a partir de 01/03/2027, como o IBS/CBS; antes, a natureza da linha de imposto
 		is.setIsTaxIncluded(tl.isTaxIncluded() && getIBSCBSTotalMode() != TotalIBSCBS.Modo.POR_FORA);
 		is.setLBR_CST_IS_ID(tl.get_ValueAsInt("LBR_CST_IS_ID"));
 		is.setLBR_ClassTrib_IS_ID(tl.get_ValueAsInt("LBR_ClassTrib_IS_ID"));		
@@ -2345,14 +2346,16 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details implements IDocLin
 		MLBRDocLineISSQN.copy(detailsFrom, this);
 		MLBRDocLineOTHER.copy(detailsFrom, this);
 		
-		if (isIBSCBSOfAnotherYear(detailsFrom))
+		if (isIBSCBSOfAnotherPeriod(detailsFrom))
 			recalculateIBSCBS();
 	}
 	
 	/**
-	 * 	O IBS/CBS copiado de outro documento é de outro ano e tem de ser recalculado pela data
-	 * 	deste. A alíquota tem vigência e a base muda de um ano para o outro na transição: um
-	 * 	pedido de um ano faturado no ano seguinte tem o IBS/CBS da data da fatura.
+	 * 	O IBS/CBS copiado de outro documento é de outro período e tem de ser recalculado pela
+	 * 	data deste. A alíquota tem vigência e a base muda de um ano para o outro na transição: um
+	 * 	pedido de um ano faturado no ano seguinte tem o IBS/CBS da data da fatura. O mesmo vale
+	 * 	dentro de 2027, entre o destaque informativo e a cobrança ({@link TotalIBSCBS#INICIO}):
+	 * 	um pedido de fevereiro faturado em março passa a ter o IBS/CBS no total.
 	 * 	<p>
 	 * 	Só na venda ou compra que segue de um pedido ou de uma fatura para uma fatura ou uma
 	 * 	Nota Fiscal emitida pela organização. A devolução (RMA) segue a operação original, e a
@@ -2360,7 +2363,7 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details implements IDocLin
 	 * 	@param detailsFrom detalhes de onde o IBS/CBS foi copiado
 	 * 	@return true se o IBS/CBS deve ser recalculado
 	 */
-	private boolean isIBSCBSOfAnotherYear(MLBRDocLineDetails detailsFrom) {
+	private boolean isIBSCBSOfAnotherPeriod(MLBRDocLineDetails detailsFrom) {
 		if (detailsFrom == null || !IBSCBSDocLineCalculator.isApplicable(this))
 			return false;
 		
@@ -2377,8 +2380,12 @@ public class MLBRDocLineDetails extends X_LBR_DocLine_Details implements IDocLin
 		Timestamp dateFrom = detailsFrom.getDocumentDate();
 		Timestamp date = getDocumentDate();
 		
-		return dateFrom != null && date != null
-				&& dateFrom.toLocalDateTime().getYear() != date.toLocalDateTime().getYear();
+		if (dateFrom == null || date == null)
+			return false;
+		
+		LocalDate from = dateFrom.toLocalDateTime().toLocalDate();
+		LocalDate to = date.toLocalDateTime().toLocalDate();
+		return from.getYear() != to.getYear() || TotalIBSCBS.isCobrado(from) != TotalIBSCBS.isCobrado(to);
 	}
 	
 	/**

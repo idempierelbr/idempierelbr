@@ -2,6 +2,7 @@
  * Adaptado da Calculadora RTC da Receita Federal (calculadora-rtc-regime-regular 1.7.2):
  * ElementoBaseCalculo e BaseCalculoUnificadaService. A tabela de elementos é a mesma, na
  * mesma ordem; na revisão periódica, compare com o enum ElementoBaseCalculo da Receita.
+ * Diferença: a virada de PIS, COFINS e IS é em 01/03/2027 (adiamento), e não em 01/01/2027.
  *
  * MIT License
  *
@@ -28,6 +29,8 @@
 package org.idempierelbr.base.ibscbs;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -40,13 +43,15 @@ import java.util.Set;
  * 	da NF-e/NFC-e.
  * 	<p>
  * 	Somam o valor dos produtos, frete, seguro, outras despesas, II (só NF-e de bem) e IS
- * 	(a partir de 2027). Subtraem o desconto e os tributos que saem da base: PIS e COFINS
- * 	(só em 2026); ICMS, DIFAL, FCP e ICMS monofásico (bens, até 2032) e ISSQN (serviços,
- * 	até 2032). Fonte: Calculadora RTC da Receita, enum {@code ElementoBaseCalculo}.
+ * 	(a partir de 01/03/2027). Subtraem o desconto e os tributos que saem da base: PIS e COFINS
+ * 	(até 28/02/2027, enquanto são cobrados); ICMS, DIFAL, FCP e ICMS monofásico (bens, até
+ * 	2032) e ISSQN (serviços, até 2032). Fonte: Calculadora RTC da Receita, enum {@code ElementoBaseCalculo}.
  * 	<p>
  * 	O resultado é a soma exata, sem arredondamento. Quem publica a base arredonda a 2 casas.
  */
 public final class BaseCalculoUnificada {
+
+	private static final DateTimeFormatter DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
 	/** Natureza da operação */
 	public enum Natureza { BEM, SERVICO }
@@ -61,10 +66,10 @@ public final class BaseCalculoUnificada {
 		V_SEG		("vSeg",		true,	Set.of(Base.RG, Base.IS, Base.SN),	null,				2026, 2033, Set.of(55, 65)),
 		V_OUTRO		("vOutro",		true,	Set.of(Base.RG, Base.IS, Base.SN),	null,				2026, 2033, Set.of(55, 65)),
 		V_II		("vII",			true,	Set.of(Base.RG, Base.IS),			Natureza.BEM,		2026, 2033, Set.of(55)),
-		V_IS		("vIS",			true,	Set.of(Base.RG, Base.SN),			null,				2027, 2033, Set.of(55, 65)),
+		V_IS		("vIS",			true,	Set.of(Base.RG, Base.SN),			null,				TotalIBSCBS.INICIO, fimDe(2033), Set.of(55, 65)),
 		V_DESC		("vDesc",		false,	Set.of(Base.RG, Base.IS, Base.SN),	null,				2026, 2033, Set.of(55, 65)),
-		V_PIS		("vPIS",		false,	Set.of(Base.RG, Base.IS),			null,				2026, 2026, Set.of(55, 65)),
-		V_COFINS	("vCOFINS",		false,	Set.of(Base.RG, Base.IS),			null,				2026, 2026, Set.of(55, 65)),
+		V_PIS		("vPIS",		false,	Set.of(Base.RG, Base.IS),			null,				inicioDe(2026), TotalIBSCBS.INICIO.minusDays(1), Set.of(55, 65)),
+		V_COFINS	("vCOFINS",		false,	Set.of(Base.RG, Base.IS),			null,				inicioDe(2026), TotalIBSCBS.INICIO.minusDays(1), Set.of(55, 65)),
 		V_ICMS		("vICMS",		false,	Set.of(Base.RG, Base.IS),			Natureza.BEM,		2026, 2032, Set.of(55, 65)),
 		V_ICMS_UF_DEST("vICMSUFDest", false, Set.of(Base.RG, Base.IS),			Natureza.BEM,		2026, 2032, Set.of(55)),
 		V_FCP		("vFCP",		false,	Set.of(Base.RG, Base.IS),			Natureza.BEM,		2026, 2032, Set.of(55, 65)),
@@ -76,19 +81,36 @@ public final class BaseCalculoUnificada {
 		private final boolean soma;
 		private final Set<Base> bases;
 		private final Natureza natureza;
-		private final int anoInicio;
-		private final int anoFim;
+		private final LocalDate inicio;
+		private final LocalDate fim;
 		private final Set<Integer> modelos;
 
 		Elemento(String tag, boolean soma, Set<Base> bases, Natureza natureza, int anoInicio, int anoFim,
+				Set<Integer> modelos) {
+			this(tag, soma, bases, natureza, inicioDe(anoInicio), fimDe(anoFim), modelos);
+		}
+
+		Elemento(String tag, boolean soma, Set<Base> bases, Natureza natureza, LocalDate inicio, LocalDate fim,
 				Set<Integer> modelos) {
 			this.tag = tag;
 			this.soma = soma;
 			this.bases = bases;
 			this.natureza = natureza;
-			this.anoInicio = anoInicio;
-			this.anoFim = anoFim;
+			this.inicio = inicio;
+			this.fim = fim;
 			this.modelos = modelos;
+		}
+
+		private static LocalDate inicioDe(int ano) {
+			return LocalDate.of(ano, 1, 1);
+		}
+
+		private static LocalDate fimDe(int ano) {
+			return LocalDate.of(ano, 12, 31);
+		}
+
+		private boolean isVigente(LocalDate data) {
+			return !data.isBefore(inicio) && !data.isAfter(fim);
 		}
 
 		/** Tag do campo no leiaute (ex.: vProd) */
@@ -97,21 +119,20 @@ public final class BaseCalculoUnificada {
 		}
 
 		/**
-		 * 	O elemento compõe a base no ano, natureza e modelo informados?
+		 * 	O elemento compõe a base na data, natureza e modelo informados?
 		 */
-		public boolean compoeBase(int ano, Natureza naturezaOperacao, int modelo) {
-			boolean anoValido = ano >= anoInicio && ano <= anoFim;
+		public boolean compoeBase(LocalDate data, Natureza naturezaOperacao, int modelo) {
 			boolean naturezaValida = natureza == null || natureza == naturezaOperacao;
-			return anoValido && naturezaValida && modelos.contains(modelo);
+			return isVigente(data) && naturezaValida && modelos.contains(modelo);
 		}
 
 		/**
 		 * 	Motivo de o elemento não compor a base (vigência, natureza ou modelo, nessa ordem)
 		 */
-		String motivoNaoComposicao(int ano, Natureza naturezaOperacao, int modelo) {
-			if (ano < anoInicio || ano > anoFim)
-				return "Campo " + tag + " não compõe a base em " + ano + " (vigência " + anoInicio + "–" + anoFim
-						+ ") e foi ignorado no cálculo";
+		String motivoNaoComposicao(LocalDate data, Natureza naturezaOperacao, int modelo) {
+			if (!isVigente(data))
+				return "Campo " + tag + " não compõe a base em " + DATA.format(data) + " (vigência "
+						+ DATA.format(inicio) + "–" + DATA.format(fim) + ") e foi ignorado no cálculo";
 			if (natureza != null && natureza != naturezaOperacao)
 				return "Campo " + tag + " não compõe a base para a natureza " + naturezaOperacao
 						+ " (só " + natureza + ") e foi ignorado no cálculo";
@@ -145,12 +166,12 @@ public final class BaseCalculoUnificada {
 	 * 	Calcula a base do regime regular (RG).
 	 *
 	 * 	@param valores valores do item por elemento; ausente ou nulo vale zero
-	 * 	@param ano ano do fato gerador
+	 * 	@param data data do fato gerador
 	 * 	@param natureza natureza da operação
 	 * 	@param modelo modelo do documento (55 ou 65)
 	 * 	@return base exata e avisos
 	 */
-	public static Resultado calcular(Map<Elemento, BigDecimal> valores, int ano, Natureza natureza, int modelo) {
+	public static Resultado calcular(Map<Elemento, BigDecimal> valores, LocalDate data, Natureza natureza, int modelo) {
 		if (modelo != 55 && modelo != 65)
 			throw new IllegalArgumentException("Modelo do documento deve ser 55 (NF-e) ou 65 (NFC-e): " + modelo);
 
@@ -164,8 +185,8 @@ public final class BaseCalculoUnificada {
 			if (valor == null || valor.signum() == 0 || !elemento.bases.contains(Base.RG))
 				continue;
 
-			if (!elemento.compoeBase(ano, natureza, modelo)) {
-				avisos.add(elemento.motivoNaoComposicao(ano, natureza, modelo));
+			if (!elemento.compoeBase(data, natureza, modelo)) {
+				avisos.add(elemento.motivoNaoComposicao(data, natureza, modelo));
 				continue;
 			}
 

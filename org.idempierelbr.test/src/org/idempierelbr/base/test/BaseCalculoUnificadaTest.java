@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.EnumMap;
 import java.util.Map;
 
@@ -14,8 +15,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Base unificada do IBS/CBS. Os casos são os do {@code BaseCalculoUnificadaServiceTest}
- * da Calculadora RTC da Receita (1.7.2), mais as vigências por ano do
- * {@code ElementoBaseCalculo}.
+ * da Calculadora RTC da Receita (1.7.2), mais as vigências do {@code ElementoBaseCalculo},
+ * com a virada de PIS, COFINS e IS adiada para 01/03/2027.
  */
 class BaseCalculoUnificadaTest {
 
@@ -55,7 +56,7 @@ class BaseCalculoUnificadaTest {
 		assertThat(base(v, 2026, Natureza.BEM, 55)).isEqualByComparingTo("1000");
 		assertThat(base(v, 2026, Natureza.SERVICO, 55)).isEqualByComparingTo("980");
 
-		BaseCalculoUnificada.Resultado r = BaseCalculoUnificada.calcular(v, 2026, Natureza.BEM, 55);
+		BaseCalculoUnificada.Resultado r = BaseCalculoUnificada.calcular(v, LocalDate.of(2026, 6, 15), Natureza.BEM, 55);
 		assertThat(r.getAvisos()).as("valor ignorado gera aviso").isNotEmpty();
 		assertThat(r.getAvisos().get(0)).contains("vISSQN");
 	}
@@ -78,7 +79,7 @@ class BaseCalculoUnificadaTest {
 	}
 
 	@Test
-	void pisCofinsSoSaemDaBaseEm2026() {
+	void pisCofinsSaemDaBaseAteFevereiroDe2027() {
 		Map<Elemento, BigDecimal> v = valores();
 		v.put(Elemento.V_PROD, new BigDecimal("1000"));
 		v.put(Elemento.V_PIS, new BigDecimal("16.50"));
@@ -86,8 +87,12 @@ class BaseCalculoUnificadaTest {
 		v.put(Elemento.V_ICMS, new BigDecimal("180"));
 
 		assertThat(base(v, 2026, Natureza.BEM, 55)).isEqualByComparingTo("727.50");
-		assertThat(base(v, 2027, Natureza.BEM, 55))
-				.as("de 2027 em diante só o ICMS sai da base")
+		assertThat(base(v, LocalDate.of(2027, 1, 1), Natureza.BEM, 55))
+				.as("PIS e COFINS seguem cobrados, e fora da base, até 28/02/2027")
+				.isEqualByComparingTo("727.50");
+		assertThat(base(v, LocalDate.of(2027, 2, 28), Natureza.BEM, 55)).isEqualByComparingTo("727.50");
+		assertThat(base(v, LocalDate.of(2027, 3, 1), Natureza.BEM, 55))
+				.as("de 01/03/2027 em diante só o ICMS sai da base")
 				.isEqualByComparingTo("820");
 		assertThat(base(v, 2033, Natureza.BEM, 55))
 				.as("em 2033 o ICMS deixa de existir")
@@ -95,18 +100,19 @@ class BaseCalculoUnificadaTest {
 	}
 
 	@Test
-	void isEntraNaBaseAPartirDe2027() {
+	void isEntraNaBaseAPartirDeMarcoDe2027() {
 		Map<Elemento, BigDecimal> v = valores();
 		v.put(Elemento.V_PROD, new BigDecimal("200"));
 		v.put(Elemento.V_IS, new BigDecimal("47.30"));
 
 		assertThat(base(v, 2026, Natureza.BEM, 55)).isEqualByComparingTo("200");
-		assertThat(base(v, 2027, Natureza.BEM, 55)).isEqualByComparingTo("247.30");
+		assertThat(base(v, LocalDate.of(2027, 2, 28), Natureza.BEM, 55)).isEqualByComparingTo("200");
+		assertThat(base(v, LocalDate.of(2027, 3, 1), Natureza.BEM, 55)).isEqualByComparingTo("247.30");
 	}
 
 	@Test
 	void modeloInvalido() {
-		assertThatThrownBy(() -> BaseCalculoUnificada.calcular(valores(), 2026, Natureza.BEM, 57))
+		assertThatThrownBy(() -> BaseCalculoUnificada.calcular(valores(), LocalDate.of(2026, 6, 15), Natureza.BEM, 57))
 				.isInstanceOf(IllegalArgumentException.class)
 				.hasMessageContaining("55");
 	}
@@ -116,6 +122,10 @@ class BaseCalculoUnificadaTest {
 	}
 
 	private static BigDecimal base(Map<Elemento, BigDecimal> v, int ano, Natureza natureza, int modelo) {
-		return BaseCalculoUnificada.calcular(v, ano, natureza, modelo).getBase();
+		return base(v, LocalDate.of(ano, 6, 15), natureza, modelo);
+	}
+
+	private static BigDecimal base(Map<Elemento, BigDecimal> v, LocalDate data, Natureza natureza, int modelo) {
+		return BaseCalculoUnificada.calcular(v, data, natureza, modelo).getBase();
 	}
 }
