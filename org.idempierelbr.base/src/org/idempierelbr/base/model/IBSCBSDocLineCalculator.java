@@ -183,7 +183,7 @@ public class IBSCBSDocLineCalculator {
 			vISSQN = vISSQN.add(abs(issqn.getLBR_TaxAmt()));
 		v.put(Elemento.V_ISSQN, vISSQN);
 
-		BaseCalculoUnificada.Resultado r = BaseCalculoUnificada.calcular(v, getYear(), getNatureza(), modelo);
+		BaseCalculoUnificada.Resultado r = BaseCalculoUnificada.calcular(v, dateDoc.toLocalDateTime().toLocalDate(), getNatureza(), modelo);
 		for (String aviso : r.getAvisos())
 			log.fine(aviso);
 
@@ -488,8 +488,8 @@ public class IBSCBSDocLineCalculator {
 		String cAtivSN = ibscbs.getLBR_cAtivSN();
 		if (cAtivSN == null || cAtivSN.isEmpty()) {
 			msgs.add("Informe o Código de Atividade do Simples Nacional no produto"
-					+ (product != null ? " " + product.getValue() : "") + ". A partir de 2027 o optante do Simples "
-					+ "informa o cAtivSN em cada item da NF-e (NT 2026.005).");
+					+ (product != null ? " " + product.getValue() : "") + ". A partir de 01/03/2027 o optante do "
+					+ "Simples informa o cAtivSN em cada item da NF-e (NT 2026.005).");
 			return msgs;
 		}
 
@@ -605,10 +605,6 @@ public class IBSCBSDocLineCalculator {
 		if (product != null && MProduct.PRODUCTTYPE_Service.equals(product.getProductType()))
 			return BaseCalculoUnificada.Natureza.SERVICO;
 		return BaseCalculoUnificada.Natureza.BEM;
-	}
-
-	private int getYear() {
-		return dateDoc.toLocalDateTime().getYear();
 	}
 
 	private X_LBR_CST_IBSCBS getCST(MLBRTaxLine tl) {

@@ -51,7 +51,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 
 /**
- * Contabilização da fatura com a CBS a partir de 2027 (Doc_Invoice do LBR): somada ao preço,
+ * Contabilização da fatura com a CBS a partir de 01/03/2027 (Doc_Invoice do LBR): somada ao preço,
  * vai para a conta a receber ou a pagar; extraída do preço, é despesa sobre a receita, como o
  * ICMS. Em todos os casos o lançamento fecha. Também a Nota Fiscal (vNF e vNFTot) e o custo de
  * aquisição do pedido de compra (PriceCost), com a CBS recuperável ou não.
@@ -68,7 +68,7 @@ import org.mockito.MockedStatic;
 class IBSCBSProviderTotal2027IT extends AbstractLBRTestCase {
 
 	/** Dentro do período aberto do GardenWorld (controle automático: até 100 dias à frente) */
-	private static final Timestamp DATE_2027 = TimeUtil.getDay(2027, 1, 11);
+	private static final Timestamp DATE_2027 = TimeUtil.getDay(2027, 3, 11);
 	private static final BigDecimal PRICE = new BigDecimal("100");
 	private static final BigDecimal GROSS = new BigDecimal("1000.00");
 	private static final BigDecimal ICMS = new BigDecimal("180.00");

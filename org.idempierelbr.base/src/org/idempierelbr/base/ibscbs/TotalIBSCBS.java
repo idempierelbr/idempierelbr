@@ -2,30 +2,37 @@ package org.idempierelbr.base.ibscbs;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 
 /**
- * 	IBS, CBS e IS no total do documento, a partir de 2027.
+ * 	IBS, CBS e IS no total do documento, a partir de 01/03/2027.
  * 	<p>
- * 	Em 2026 o destaque do IBS e da CBS é informativo: eles não compõem o total da nota (vNF).
- * 	A partir de 2027, no regime regular, eles são tributos por fora e compõem o total com os
- * 	tributos por fora (vNFTot), junto com o IS. O vNF continua sem eles. Referência: NT
- * 	2025.002-RTC v1.61, regras W16-10 e W60-10; NT 2026.008.
+ * 	Até 28/02/2027 o destaque do IBS e da CBS é informativo: eles não compõem o total da nota
+ * 	(vNF) nem o valor cobrado do cliente, mesmo com as alíquotas de 2027 no documento (NT
+ * 	2025.002-RTC v1.62, observação 2 do cronograma; comunicado conjunto RFB/CGIBS de
+ * 	23/12/2026). A partir de 01/03/2027, no regime regular, eles são tributos por fora e
+ * 	compõem o total com os tributos por fora (vNFTot), junto com o IS. O vNF continua sem eles.
+ * 	Referência: NT 2025.002-RTC, regras W16-10 e W60-10; NT 2026.008.
  * 	<p>
  * 	O preço da linha pode vir sem eles (lista de preços sem imposto: somados ao total) ou já
  * 	com eles (lista de preços com imposto: extraídos do preço, para que o total cobrado do
  * 	cliente continue o mesmo). Na extração, o valor dos produtos, o desconto, o frete, o seguro
  * 	e as outras despesas da linha saem sem o IBS/CBS/IS, na mesma proporção.
  * 	<p>
- * 	No Simples Nacional o total fica como em 2026 (NT 2026.005).
+ * 	No Simples Nacional o total fica como antes (NT 2026.005).
  */
 public final class TotalIBSCBS {
 
-	/** Ano em que o IBS, a CBS e o IS passam a compor o total do documento */
-	public static final int ANO_INICIO = 2027;
+	/**
+	 * 	Início da cobrança da CBS, das novas alíquotas do IBS e do IS, e dos campos do Simples
+	 * 	Nacional: 01/03/2027. A LC 214/2025 previa 01/01/2027; o acordo homologado no STF (ADIs
+	 * 	8.053 e 8.071) adiou a data.
+	 */
+	public static final LocalDate INICIO = LocalDate.of(2027, 3, 1);
 
 	/** Como o IBS/CBS/IS da linha entra no total do documento */
 	public enum Modo {
-		/** Destaque informativo, fora do total (até 2026 e no Simples Nacional) */
+		/** Destaque informativo, fora do total (até 28/02/2027 e no Simples Nacional) */
 		INFORMATIVO,
 		/** Somado ao preço da linha (lista de preços sem imposto) */
 		POR_FORA,
@@ -37,14 +44,22 @@ public final class TotalIBSCBS {
 	}
 
 	/**
-	 * 	@param ano ano do fato gerador
+	 * 	@param data data do fato gerador
+	 * 	@return true se o IBS, a CBS e o IS já são cobrados nessa data
+	 */
+	public static boolean isCobrado(LocalDate data) {
+		return data != null && !data.isBefore(INICIO);
+	}
+
+	/**
+	 * 	@param data data do fato gerador
 	 * 	@param emitenteRegimeRegular o emitente do documento fiscal está no regime regular do
 	 * 		IBS/CBS (no LBR, regime normal do ICMS: LBR_ICMS_REGIME = TN)
 	 * 	@param precoComImposto o preço da linha já inclui os tributos (lista de preços com imposto)
 	 * 	@return como o IBS/CBS/IS da linha entra no total
 	 */
-	public static Modo getModo(int ano, boolean emitenteRegimeRegular, boolean precoComImposto) {
-		if (ano < ANO_INICIO || !emitenteRegimeRegular)
+	public static Modo getModo(LocalDate data, boolean emitenteRegimeRegular, boolean precoComImposto) {
+		if (!isCobrado(data) || !emitenteRegimeRegular)
 			return Modo.INFORMATIVO;
 		return precoComImposto ? Modo.EXTRAIDO : Modo.POR_FORA;
 	}

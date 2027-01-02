@@ -3,40 +3,55 @@ package org.idempierelbr.base.test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 import org.idempierelbr.base.ibscbs.TotalIBSCBS;
 import org.idempierelbr.base.ibscbs.TotalIBSCBS.Modo;
 import org.junit.jupiter.api.Test;
 
 /**
- * IBS, CBS e IS no total do documento a partir de 2027 (NT 2025.002-RTC, regras W16-10 e
- * W60-10): o modo da linha e a extração do preço com imposto.
+ * IBS, CBS e IS no total do documento a partir de 01/03/2027 (NT 2025.002-RTC, regras W16-10
+ * e W60-10): o modo da linha e a extração do preço com imposto.
  */
 class TotalIBSCBSTest {
 
+	private static final LocalDate MARCO_2027 = LocalDate.of(2027, 3, 1);
+
 	@Test
-	void ate2026ODestaqueEInformativo() {
-		assertThat(TotalIBSCBS.getModo(2026, true, false)).isEqualTo(Modo.INFORMATIVO);
-		assertThat(TotalIBSCBS.getModo(2026, true, true)).isEqualTo(Modo.INFORMATIVO);
+	void ateFevereiroDe2027ODestaqueEInformativo() {
+		for (LocalDate data : new LocalDate[] { LocalDate.of(2026, 6, 15), LocalDate.of(2027, 1, 1),
+				LocalDate.of(2027, 2, 28) }) {
+			assertThat(TotalIBSCBS.getModo(data, true, false))
+					.as("NT 2025.002 v1.62: até 28/02/2027 não compõe o valor a pagar (%s)", data)
+					.isEqualTo(Modo.INFORMATIVO);
+			assertThat(TotalIBSCBS.getModo(data, true, true)).as("%s", data).isEqualTo(Modo.INFORMATIVO);
+			assertThat(TotalIBSCBS.isCobrado(data)).as("%s", data).isFalse();
+		}
+	}
+
+	@Test
+	void semDataNaoHaCobranca() {
+		assertThat(TotalIBSCBS.isCobrado(null)).isFalse();
+		assertThat(TotalIBSCBS.getModo(null, true, false)).isEqualTo(Modo.INFORMATIVO);
 	}
 
 	@Test
 	void simplesNacionalFicaComoAntes() {
-		assertThat(TotalIBSCBS.getModo(2027, false, false))
+		assertThat(TotalIBSCBS.getModo(MARCO_2027, false, false))
 				.as("NT 2026.005: o total do Simples fica sem o IBS/CBS")
 				.isEqualTo(Modo.INFORMATIVO);
-		assertThat(TotalIBSCBS.getModo(2028, false, true)).isEqualTo(Modo.INFORMATIVO);
+		assertThat(TotalIBSCBS.getModo(LocalDate.of(2028, 1, 1), false, true)).isEqualTo(Modo.INFORMATIVO);
 	}
 
 	@Test
-	void regimeRegularAPartirDe2027() {
-		assertThat(TotalIBSCBS.getModo(2027, true, false))
+	void regimeRegularAPartirDeMarcoDe2027() {
+		assertThat(TotalIBSCBS.getModo(MARCO_2027, true, false))
 				.as("lista de preços sem imposto: somado ao total")
 				.isEqualTo(Modo.POR_FORA);
-		assertThat(TotalIBSCBS.getModo(2027, true, true))
+		assertThat(TotalIBSCBS.getModo(MARCO_2027, true, true))
 				.as("lista de preços com imposto: extraído do preço")
 				.isEqualTo(Modo.EXTRAIDO);
-		assertThat(TotalIBSCBS.getModo(2033, true, false)).isEqualTo(Modo.POR_FORA);
+		assertThat(TotalIBSCBS.getModo(LocalDate.of(2033, 1, 1), true, false)).isEqualTo(Modo.POR_FORA);
 	}
 
 	@Test

@@ -226,8 +226,9 @@ schemas do pacote de liberação **PL_010h v1.03** do Portal da NF-e:
   operações originadas fora da ZFM/ALC (200022 e 200024), o IBS/CBS sai zerado e
   o XML informa como a operação seria tributada sem a condição, a partir da CST e
   da cClassTrib regulares informadas na Definição de Impostos.
-- **Total do documento a partir de 2027** — no regime regular, o IBS, a CBS e o
-  IS compõem o total do pedido, da fatura, da RMA e da Nota Fiscal: somados ao
+- **Total do documento a partir de 01/03/2027** — até 28/02/2027 o IBS e a CBS
+  são só destacados, com as alíquotas de 2027, sem compor o total (NT 2025.002
+  v1.62). Depois, no regime regular, o IBS, a CBS e o IS compõem o total do pedido, da fatura, da RMA e da Nota Fiscal: somados ao
   preço quando a lista de preços não inclui imposto, ou extraídos dele quando
   inclui. A NF-e informa o `vNF` sem eles, o `vNFTot` com eles e o `vItem` de cada
   item. O DANFE (retrato e NFC-e) imprime o preço comercial, com os tributos, e o
@@ -236,7 +237,7 @@ schemas do pacote de liberação **PL_010h v1.03** do Portal da NF-e:
   terceiro. Onde o Fisco estadual exige o IBS e a CBS na base do ICMS, ligue a
   SysConfig `LBR_ICMS_BASE_INCLUDES_IBSCBS` na organização
   (ver [docs/sysconfig.md](docs/sysconfig.md)).
-- **Simples Nacional a partir de 2027** (NT 2026.005) — o optante do Simples
+- **Simples Nacional a partir de 01/03/2027** (NT 2026.005) — o optante do Simples
   (CRT 1) não calcula o IBS/CBS do regime regular: a NF-e informa o
   **Código de Atividade do Simples Nacional** de cada item (campo do produto) e o
   grupo `gTribSN`, com o IBS e a CBS do Simples calculados como na calculadora da
